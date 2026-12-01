@@ -2,7 +2,7 @@
 // The hourglass and trees are original pixel drawings (Ethan's Study Clock app has the
 // same ones). They move with the block:
 // - hourglass: 48 grains drain at an even pace, one at a time (about one a minute in a
-//   50-minute block); a grain takes about a second to fall. The caller turns it over
+//   50-minute block); every grain takes the same 1.2 s to fall, so a shorter block just drops them more often. The caller turns it over
 //   between blocks (see turnOver in timer.js).
 // - tree: every leaf falls once over the block, swaying down onto a pile; at the end it's
 //   bare. When the next block starts there's a short rain and the leaves grow back.
@@ -12,6 +12,18 @@ const hash = (a, b, c = 0) => {
   h ^= h >>> 16; h = Math.imul(h, 0x45d9f3b); h ^= h >>> 16; h = Math.imul(h, 0x45d9f3b); h ^= h >>> 16;
   return ((h >>> 0) % 10000) / 10000;
 };
+// When each grain or leaf falls. Every one takes the same `fall` seconds whatever the block's
+// length; a shorter block only shortens the wait between them (in a very short one, several
+// are in the air at once). The k-th leaves at (k + ½)·gap, so the last lands as the block ends.
+function fallSchedule(e, total, n, fall) {
+  const f = Math.min(fall, total * 0.5), gap = Math.max(0.0001, (total - f) / n);
+  const left = Math.min(n, Math.max(0, Math.floor(e / gap + 0.5)));
+  const landed = Math.min(left, Math.max(0, Math.floor((e - f) / gap + 0.5)));
+  const flying = [];
+  for (let k = landed; k < left; k++) flying.push([k, Math.max(0, Math.min(1, (e - (k + 0.5) * gap) / f))]);
+  return { left, landed, flying };
+}
+
 const hex = (v) => '#' + v.toString(16).padStart(6, '0');
 
 /** A grid painter: fits a w × h pixel drawing into the canvas, crisp. */
@@ -75,21 +87,16 @@ export function drawHourglass(ctx, W, H, { elapsed, total, done, turning }) {
   for (const [x, y] of HG.glass) px(x, y, '#ffffff', 0.07);
   for (const [x, y] of HG.shine) px(x, y, '#ffffff', 0.13);
   const n = HG.pile.length;
-  let fallen = n, inBottom = n, grain = null;
+  // each grain takes 1.2 s to fall, whatever the block's length
+  let fallen = n, inBottom = n, grains = [];
   if (!turning && !done) {
-    const step = Math.max(0.001, total / n);
-    const moved = Math.min(n, Math.max(0, Math.floor(elapsed / step)));
-    fallen = inBottom = moved;
-    if (moved < n) {
-      const fall = Math.min(1.2, step * 0.6), into = elapsed - moved * step;
-      if (into >= step - fall) { fallen = moved + 1; grain = [HG.pile[moved], (into - (step - fall)) / fall]; }
-    }
+    const s = fallSchedule(elapsed, total, n, 1.2);
+    fallen = s.left; inBottom = s.landed; grains = s.flying.map(([k, p]) => [HG.pile[k], p]);
   }
   for (const [x, y] of HG.top.slice(Math.min(fallen, n))) px(x, y, sand(x, y));
   for (const [x, y] of HG.pile.slice(0, Math.min(inBottom, n))) px(x, y, sand(x, y));
   if (fallen < n) for (const [x, y] of HG.neck) px(x, y, sand(x, y + 1));
-  if (grain) {
-    const [[tx, ty], p] = grain;
+  for (const [[tx, ty], p] of grains) {
     const y = 14 + Math.floor((ty - 14) * Math.min(1, p));
     px(tx < 8 ? 7 : 8, Math.min(y, ty), sand(tx, ty));
   }
@@ -216,21 +223,14 @@ export function drawTree(ctx, W, H, { kind, elapsed, total, done, renewal = Infi
     return;
   }
 
-  let fallen = n, falling = null;
-  if (!done) {
-    const step = Math.max(0.001, total / n);
-    const gone = Math.min(n, Math.max(0, Math.floor(elapsed / step)));
-    fallen = gone;
-    if (gone < n) {
-      const fall = Math.min(t.fallTime, step * 0.8), into = elapsed - gone * step;
-      if (into >= step - fall) falling = [gone, (into - (step - fall)) / fall];
-    }
-  }
-  for (let i = 0; i < Math.min(fallen, t.slots.length); i++) px(t.slots[i][0], t.slots[i][1], t.leaves[i].c);
-  const hanging = falling ? falling[0] + 1 : fallen;
-  for (const l of t.leaves.slice(Math.min(hanging, n))) px(l.x, l.y, l.c);
-  if (falling) {
-    const [i, p] = falling, l = t.leaves[i];
+  // the leaves drift down at the same pace whatever the block's length; a short block just
+  // sends them more often (several at once if it's very short)
+  let landed = n, left = n, falling = [];
+  if (!done) ({ landed, left, flying: falling } = fallSchedule(elapsed, total, n, t.fallTime));
+  for (let i = 0; i < Math.min(landed, t.slots.length); i++) px(t.slots[i][0], t.slots[i][1], t.leaves[i].c);
+  for (const l of t.leaves.slice(Math.min(left, n))) px(l.x, l.y, l.c);
+  for (const [i, p] of falling) {
+    const l = t.leaves[i];
     const [tx, ty] = i < t.slots.length ? t.slots[i] : [l.x, 33];
     const e = p * p * (3 - 2 * p);
     at(l.x + (tx - l.x) * e + Math.sin(p * Math.PI * 3) * t.sway, l.y + (ty - l.y) * e, l.c);
