@@ -1,4 +1,4 @@
-// The study timer's faces, drawn on a canvas: a ring, a pixel hourglass and pixel trees.
+// The study timer's faces, drawn on a canvas: a ring, a pixel hourglass, pixel trees and a candle.
 // The hourglass and trees are original pixel drawings (Ethan's Study Clock app has the
 // same ones). They move with the block:
 // - hourglass: 48 grains drain at an even pace, one at a time (about one a minute in a
@@ -350,3 +350,119 @@ export function drawTree(ctx, W, H, { kind, elapsed, total, done, renewal = Infi
   }
 }
 export const TREE_RENEWAL = 3.2;
+
+// ── the candle (23 × 36) ─────────────────────────────────────────────────────────
+// A cream candle in a brass dish. Over the block it burns down from tall to a stub, a
+// flame flickering on top. Every so often a drip of wax runs down its side at a steady
+// pace (a shorter block just sends them more often) and the melted wax pools in the dish.
+// When the next block starts, the flame gutters out in a curl of smoke, the wax in the
+// dish flows back up into a tall candle, and a spark lights the wick again.
+export const CANDLE_RENEWAL = 3.4;
+const CD = { x0: 8, x1: 14, mid: 11, base: 31, full: 22, stub: 3, drips: 14, speed: 2.2 };
+const WAX = ['#FFF6E2', '#FFF6E2', '#F7E7C6', '#F7E7C6', '#F0DDB8', '#E6D0A6', '#CDB287'];   // x0 … x1, lit from the left
+const smooth = (v) => { const x = Math.max(0, Math.min(1, v)); return x * x * (3 - 2 * x); };
+
+function candleDish(px) {
+  for (let x = 3; x <= 19; x++) px(x, 32, x <= 6 ? '#F0C470' : x >= 18 ? '#B57A30' : '#D9A24A');
+  for (let x = 4; x <= 18; x++) px(x, 33, x === 4 || x === 18 ? '#8A5A22' : x <= 7 ? '#C98C3A' : '#B57A30');
+  for (let x = 6; x <= 16; x++) px(x, 34, '#8A5A22');
+  for (let x = 8; x <= 14; x++) px(x, 35, '#5E3C17');
+}
+
+/** The flame: `size` 0…1 grows it from the wick; `t` (seconds) makes it flicker. */
+function candleFlame(px, top, size, t) {
+  if (size <= 0) return;
+  const tick = Math.floor(t * 9), tall = 5 + (hash(tick, 3, 21) < 0.3 ? 1 : hash(tick, 4, 21) < 0.2 ? -1 : 0);
+  const lean = hash(tick, 5, 21) < 0.22 ? -1 : hash(tick, 6, 21) < 0.22 ? 1 : 0;
+  const rows = Math.max(1, Math.round(tall * size)), m = CD.mid, y0 = top - 2;
+  // a soft glow round it
+  const gy = top - 4;
+  for (let y = gy - 8; y <= gy + 8; y++) for (let x = m - 8; x <= m + 8; x++) {
+    const d = Math.hypot(x - m, (y - gy) * 0.9);
+    if (d < 8) px(x, y, '#FFB860', 0.16 * size * (1 - d / 8) ** 1.6);
+  }
+  const shape = [
+    [[-1, '#FFB347'], [0, '#8DB8FF'], [1, '#FFB347']],
+    [[-1, '#FFD34E'], [0, '#FFF6C8'], [1, '#FFD34E']],
+    [[-1, '#FFB347'], [0, '#FFF6C8'], [1, '#FFB347']],
+    [[0, '#FFD34E']], [[0, '#FF9A2E']], [[0, '#FF8A2A', 0.6]],
+  ];
+  for (let r = 0; r < Math.min(rows, shape.length); r++) {
+    const dx = r >= 3 ? lean : 0;
+    for (const [o, c, a = 1] of shape[r]) px(m + o + dx, y0 - r, c, a);
+  }
+}
+
+/** `renewal`: seconds since the block started if within the relight, else Infinity; `t`: a clock for the flicker. */
+export function drawCandle(ctx, W, H, { elapsed, total, done, renewal = Infinity, t = 0 }) {
+  const px = grid(ctx, W, H, 23, 36);
+  const { x0, x1, mid, base, full, stub } = CD;
+  const heightAt = (frac) => Math.round(full - (full - stub) * Math.max(0, Math.min(1, frac)));
+  const body = (h) => {
+    const top = base - h + 1;
+    for (let y = top; y <= base; y++) for (let x = x0; x <= x1; x++) px(x, y, WAX[x - x0]);
+    for (let x = x0 + 1; x < x1; x++) px(x, top, x === x0 + 1 ? '#FFF1D2' : '#FFE6B0');   // the melted pool on top
+    return top;
+  };
+  const pool = (frac) => {
+    const w = Math.round(frac * 6);
+    for (let k = 1; k <= w; k++) { px(x0 - k, base, k === w ? '#E6D0A6' : '#F4E2BE'); px(x1 + k, base, k === w ? '#D8BF92' : '#EAD6AE'); }
+    if (frac > 0.45) { px(x0 - 1, base - 1, '#F4E2BE'); px(x1 + 1, base - 1, '#EAD6AE'); }
+  };
+
+  const glowBehind = (top, size) => candleFlame((x, y, c, a) => { if (c === '#FFB860') px(x, y, c, a); }, top, size, t);
+  const flameOnly = (top, size) => candleFlame((x, y, c, a) => { if (c !== '#FFB860') px(x, y, c, a); }, top, size, t);
+
+  if (renewal < CANDLE_RENEWAL) {
+    const s = renewal;
+    const g = smooth((s - 1.0) / 1.4);                     // the wax flows back up into a tall candle
+    const h = Math.round(stub + (full - stub) * g);
+    const top = base - h + 1;
+    const lit = s < 0.6 ? 1 - s / 0.6 : s > 2.6 ? Math.min(1, (s - 2.6) / 0.6) : 0;
+    glowBehind(top, lit);
+    candleDish(px);
+    pool(1 - g);
+    body(h);
+    px(mid, top - 1, '#2A2018');
+    // smoke curling up from the wick as it goes out
+    for (let i = 0; i < 7; i++) {
+      const p = (s - 0.45 - i * 0.13) / 1.3;
+      if (p > 0 && p < 1) px(mid + Math.round(Math.sin(p * 5 + i * 0.7) * 1.6), top - 2 - Math.round(p * 13), '#BDB8B2', 0.6 * (1 - p));
+    }
+    if (s > 2.45 && s < 2.8) {                             // the spark
+      const a = 1 - (s - 2.45) / 0.35;
+      for (const [dx, dy, c] of [[0, -3, '#FFFFFF'], [0, -2, '#FFE58A'], [-1, -3, '#FFE58A'], [1, -3, '#FFE58A'], [0, -4, '#FFE58A'],
+                                 [-2, -5, '#FFB347'], [2, -5, '#FFB347']]) px(mid + dx, top + dy, c, a);
+    }
+    flameOnly(top, lit);
+    return;
+  }
+
+  const frac = done ? 1 : Math.max(0, Math.min(1, elapsed / total));
+  const h = heightAt(frac), top = base - h + 1;
+  if (!done) glowBehind(top, 1);
+  candleDish(px);
+  pool(frac);
+  body(h);
+  px(mid, top - 1, '#2A2018');
+
+  // drips: each starts at the top when its turn comes and runs down at the same speed in any block
+  const n = CD.drips, gap = total / n;
+  for (let k = 0; k < n; k++) {
+    const s0 = (k + 0.5) * gap, e = done ? Infinity : elapsed;
+    if (e < s0) break;
+    const y0 = base - heightAt(s0 / total) + 2;
+    const L = 3 + Math.floor(hash(k, 1, 22) * 8), len = Math.min(L, Math.floor((e - s0) * CD.speed) + 1);
+    const side = hash(k, 2, 22);
+    const x = side < 0.35 ? x0 - 1 : side < 0.7 ? x1 + 1 : x0 + 1 + Math.floor(hash(k, 3, 22) * 5);
+    const front = x >= x0 && x <= x1;
+    for (let i = 0; i < len; i++) {
+      const y = Math.min(base, y0 + i);
+      if (y <= top) continue;                              // melted away with the top
+      const tip = i === len - 1;
+      if (front) { px(x, y, tip ? '#FFFFFF' : '#FFFBF0'); px(x + 1, y, tip ? '#D9C399' : '#E6D0A6'); }
+      else px(x, y, tip ? '#D6BC8C' : '#F1E0BC');
+    }
+  }
+  if (!done) flameOnly(top, 1);
+}
