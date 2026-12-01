@@ -896,6 +896,10 @@ const pages = {
     (await import('./bell.js')).mountCountdown($('#cdx'));
   },
 
+  async timer() {
+    (await import('./timer.js')).mountTimer($('#tm'));
+  },
+
   async sat() {
     (await import('./sat.js')).mountSat(s);
   },

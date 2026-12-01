@@ -4384,6 +4384,7 @@ body:has(.look-fresh[data-p="credits"]) { --m-tone: #d4b3ad; --m-hl: rgba(212, 1
 body:has(.look-fresh[data-p="404"]) { --m-tone: #b9b3a8; --m-hl: rgba(185, 179, 168, 0.62); --m-tint: #f0eeea; --m-deep: #726c61; --m-marker: var(--mk-stone); --doodle: var(--dd-crumple); }
 body:has(.look-fresh[data-p="sat"]) { --m-tone: #a8b6c3; --m-hl: rgba(168, 182, 195, 0.62); --m-tint: #ebeff2; --m-deep: #5f7080; --m-marker: var(--mk-blue); --doodle: var(--dd-bubbles); }
 body:has(.look-fresh[data-p="calendar"]) { --m-tone: #d4b3ad; --m-hl: rgba(212, 179, 173, 0.62); --m-tint: #f5ecea; --m-deep: #8e6a63; --m-marker: var(--mk-rose); --doodle: var(--dd-calendar); }
+body:has(.look-fresh[data-p="timer"]) { --m-tone: #9fb6b2; --m-hl: rgba(159, 182, 178, 0.62); --m-tint: #e9f0ef; --m-deep: #5b7672; --m-marker: var(--mk-teal); --doodle: var(--dd-clock); }
 body:has(.look-fresh[data-p="inbox"]) { --m-tone: #d4b3ad; --m-hl: rgba(212, 179, 173, 0.62); --m-tint: #f5ecea; --m-deep: #8e6a63; --m-marker: var(--mk-rose); --doodle: var(--dd-envelope); }
 body:has(.look-fresh[data-p="review"]) { --m-tone: #b3c8b9; --m-hl: rgba(179, 200, 185, 0.62); --m-tint: #ecf1ed; --m-deep: #5f7867; --m-marker: var(--mk-sage); --doodle: var(--dd-clipboard); }
 body:has(.look-fresh[data-p="home"]) { --m-tone: #d8b862; --m-hl: rgba(216, 184, 98, 0.62); --m-tint: #f6f0dc; --m-deep: #86702f; --m-marker: var(--mk-mustard); }
@@ -4959,3 +4960,93 @@ b, strong { font-weight: 600; }
 body.home .today .bell-status { font-weight: 500 !important; } body.home .today .bell-status b { font-weight: 500 !important; }
 :is(.c-kicker, .set-kicker, .hx-kicker, .hx-date, .hx-k, .label, .label-h, .c-facts dt, .t-stats dt, .nm-label, .nm-title, .bell-day, .hs-label h2, .c-path-h) { font-weight: 500 !important; }
 .hx-v, .cl-subj b, .kind-card b, .c-todo-item b, .t-missing li a { font-weight: 500 !important; }
+
+/* ══ Study timer (timer/: timer.js + pixelfaces.js; 2026-11-30, a light web version of Ethan's Study Clock app).
+   Left: the stage (face, time, plan, buttons). Right: the setup panels. .tm-calm is the calm / full screen:
+   just the face and the time over a background, always dark. ══ */
+.tm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: var(--sp-5); align-items: start; margin-top: var(--sp-5); }
+@media (max-width: 900px) { .tm { grid-template-columns: 1fr; } }
+.tm > .meta { grid-column: 1 / -1; }
+.tm-stage, .tm-sec { background: var(--card); border-radius: var(--r-3); box-shadow: var(--sh-1), 0 0 0 1px var(--rule); }
+.tm-stage { padding: var(--sp-6) var(--sp-5) var(--sp-5); display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; position: sticky; top: 84px; }
+@media (max-width: 900px) { .tm-stage { position: static; } }
+.tm-name { margin: 0; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; min-height: 1.2em; }
+.tm-face { position: relative; display: grid; place-items: center; }
+.tm-face canvas { image-rendering: pixelated; }
+.tm-time { position: relative; font: 300 2.2rem/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.tm-face.is-paused .tm-time, .tm-calm.is-paused .tm-time { opacity: .5; }
+/* the ring: the time sits inside it */
+.tm-face[data-face="ring"] { width: min(280px, 70vw); aspect-ratio: 1; }
+.tm-face[data-face="ring"] canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tm-face[data-face="ring"] .tm-time { font-size: clamp(2.6rem, 8vw, 3.6rem); }
+/* the pixel faces: the time sits under them */
+.tm-face:is([data-face="hourglass"], [data-face="tree"]) { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
+.tm-face[data-face="hourglass"] canvas { width: 160px; height: 280px; }
+.tm-face[data-face="tree"] canvas { width: 256px; height: 288px; }
+.tm-sub { margin: 0; color: var(--muted); font-size: var(--fs-sm); min-height: 1.4em; }
+.tm-plan { display: flex; gap: 3px; width: min(320px, 80%); height: 5px; }
+.tm-plan span { flex: 1 1 0; background: color-mix(in srgb, var(--c) 25%, transparent); border-radius: 3px; overflow: hidden; }
+.tm-plan i { display: block; height: 100%; width: 0; background: var(--c); }
+.tm-ctl { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+.tm-ctl .btn { min-width: 92px; }
+
+.tm-setup { display: grid; gap: var(--sp-4); }
+.tm-sec { padding: var(--sp-4) var(--sp-5); }
+.tm-sec h2 { font-size: var(--fs-md); margin: 0 0 var(--sp-3); }
+.tm-presets { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+.tm-blocks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tm-blocks li { display: flex; align-items: center; gap: var(--sp-2); }
+.tm-kind { flex: none; width: 60px; border: 0; border-radius: var(--r-1); padding: 4px 0; font: 600 var(--fs-xs)/1.2 var(--sans); cursor: pointer; color: var(--ink);
+  background: color-mix(in srgb, #ff9f0a 20%, var(--card)); }
+.tm-kind.rest { background: color-mix(in srgb, #4fd1a5 24%, var(--card)); }
+.tm-bname { flex: 1; min-width: 0; }
+.tm-min { width: 4.4em; text-align: right; }
+.tm-u { color: var(--muted); font-size: var(--fs-sm); }
+.tm-del { border: 0; background: none; color: var(--faint); cursor: pointer; padding: 4px 6px; border-radius: var(--r-1); }
+.tm-del:hover { color: var(--ink); background: var(--sunk); }
+.tm-del:disabled { visibility: hidden; }
+.tm-add { display: flex; align-items: center; gap: var(--sp-4); margin: var(--sp-3) 0; }
+.tm-add button { border: 0; background: none; padding: 4px 0; font: 500 var(--fs-sm)/1.3 var(--sans); color: var(--ink); cursor: pointer; }
+.tm-add button:hover { color: var(--accent); }
+.tm-total { margin-left: auto; color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.tm-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: var(--sp-2) 0; }
+.tm-row label { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); }
+.tm-l { width: 100%; color: var(--muted); font-size: var(--fs-sm); margin-bottom: -2px; }   /* above its choices, so they fit on one line */
+.tm-check { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; font-size: var(--fs-sm); margin: var(--sp-2) 0; }
+.tm input[type="checkbox"] { width: auto; height: auto; margin: 0; flex: none; }
+.tm-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; background: var(--sunk); border-radius: var(--r-2); }
+.tm-seg button { border: 0; background: none; padding: 4px 10px; border-radius: var(--r-1); font: 500 var(--fs-sm)/1.3 var(--sans); color: var(--muted); cursor: pointer; }
+.tm-seg button[aria-checked="true"] { background: var(--card); color: var(--ink); box-shadow: var(--sh-1); }
+
+/* the calm / full screen */
+.tm-calm { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; color: #fff; background: #08090b;
+  opacity: 0; transition: opacity .6s ease; }
+.tm-calm.on { opacity: 1; }
+.tm-bg { position: absolute; inset: 0; overflow: hidden; background: #0b0c0e; }
+.tm-bg canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tm-bg .pano-bg.in { position: absolute; z-index: 0; }
+.tm-bg.bg-paint { background: #2a2622 url(img/home-scene.webp) center / cover; }
+:root[data-theme="dark"] .tm-bg.bg-paint { background-image: url(img/home-scene-night.webp); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tm-bg.bg-paint { background-image: url(img/home-scene-night.webp); } }
+/* a soft shade in the middle, so the white figures read on any background */
+.tm-bg::after { content: ""; position: absolute; inset: 0; z-index: 1;
+  background: radial-gradient(circle at 50% 48%, rgba(0,0,0,.34), rgba(0,0,0,.06) 42%, rgba(0,0,0,.16)); }
+.tm-calm .tm-face { z-index: 2; }
+.tm-calm[data-face="ring"] .tm-face { width: min(44vmin, 440px); aspect-ratio: 1; }
+.tm-calm[data-face="ring"] .tm-face canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tm-calm[data-face="ring"] .tm-time { font-size: clamp(2.8rem, 10vmin, 7rem); }
+.tm-calm:is([data-face="hourglass"], [data-face="tree"]) .tm-face { display: flex; flex-direction: column; align-items: center; gap: 2.4vmin; }
+.tm-calm[data-face="hourglass"] .tm-face canvas { width: 26vmin; height: 46vmin; }
+.tm-calm[data-face="tree"] .tm-face canvas { width: 46vmin; height: 52vmin; }
+.tm-calm:is([data-face="hourglass"], [data-face="tree"]) .tm-time { font-size: clamp(1.6rem, 5vmin, 3.2rem); }
+.tm-calm .tm-time { color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,.5); }
+.tm-c-ctl { position: absolute; bottom: 8vh; z-index: 2; display: flex; gap: 10px; transition: opacity .6s ease; }
+.tm-c-ctl button { border: 0; border-radius: var(--r-3); padding: 9px 18px; font: 500 var(--fs-sm)/1 var(--sans); color: #fff;
+  background: rgba(255,255,255,.14); cursor: pointer; backdrop-filter: blur(6px); }
+.tm-c-ctl button:hover { background: rgba(255,255,255,.24); }
+.tm-c-hint { position: absolute; bottom: 3vh; z-index: 2; margin: 0; font-size: .78rem; opacity: .45; transition: opacity .6s ease; }
+.tm-calm.idle .tm-c-ctl { display: none; }
+.tm-calm.still { cursor: none; }
+.tm-calm.still :is(.tm-c-ctl, .tm-c-hint) { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { html:not([data-motion="full"]) :is(.tm-calm, .tm-c-ctl, .tm-c-hint) { transition: none; } }
+html[data-motion="reduce"] :is(.tm-calm, .tm-c-ctl, .tm-c-hint) { transition: none; }

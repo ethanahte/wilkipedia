@@ -45,6 +45,7 @@ function checks(s) {
     ['Pages', 'Campus map', page('map/', '<h1')],
     ['Pages', '3D campus', page('campus/', 'main.js')],
     ['Pages', 'Bell schedule', page('bell/', '<h1')],
+    ['Pages', 'Study timer', page('timer/', 'id="tm"')],
     ['Pages', 'Calendar', page('calendar/', '<h1')],
     ['Pages', 'Cafeteria menu', page('menu/', '<h1')],
     ['Pages', 'Clubs', page('clubs/', '<h1')],

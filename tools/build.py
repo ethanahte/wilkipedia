@@ -39,7 +39,7 @@ DIRECTORY_SOURCE = "Wilcox High School staff directory, September 2026"
 
 GENERATED_DIRS = ["subjects", "courses", "teachers", "bounties", "submit", "review", "guides", "numbers",
                   "leaderboard", "summer", "school", "account", "rules", "about", "search", "privacy", "terms", "map",
-                  "menu", "clubs", "sports", "feedback", "credits", "bell", "calendar", "inbox", "dashboard", "sat"]
+                  "menu", "clubs", "sports", "feedback", "credits", "bell", "calendar", "inbox", "dashboard", "sat", "timer"]
 
 e = lambda s: html.escape(str(s if s is not None else ""), quote=True)
 
@@ -179,6 +179,7 @@ ICONS = {
     "sports": _I('<circle cx="12" cy="12" r="9"/><path d="M3.5 9.5c5 1 12 1 17 0M3.5 14.5c5-1 12-1 17 0M12 3c-3 5-3 13 0 18M12 3c3 5 3 13 0 18"/>'),
     "requests": _I('<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>'),
     "feedback": _I('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v4M12 14h.01"/>'),
+    "timer": _I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5M19 6l-1.5 1.5"/>'),
     "bell": _I('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'),
     "globe": _I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
     "heart": _I('<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>'),
@@ -203,7 +204,8 @@ MORE_GROUPS = [
                     ("menu/", "Cafeteria menu", "food", "Breakfast and lunch this week"),
                     ("school/", "School info", "school", "Counselors, passes, tech"),
                     ("summer/", "Summer homework", "summer", "What’s due before school starts"),
-                    ("sat/", "SAT", "target", "Test dates, a practice timer, students’ tips")]),
+                    ("sat/", "SAT", "target", "Test dates, a practice timer, students’ tips"),
+                    ("timer/", "Study timer", "timer", "Focus and break blocks, full screen")]),
     ("Get involved", [("clubs/", "Clubs", "clubs", "85 clubs and how to join"),
                       ("sports/", "Sports", "sports", "Chargers teams by season"),
                       ("requests/", "Requests", "requests", "What students are asking for"),
@@ -1166,6 +1168,15 @@ def build_static():
 <div class="cdx" id="cdx"><p class="meta">Loading…</p></div>""", active="bell/", data={"page": "countdown"},
          desc="How long is left in the current period at Wilcox High School, as a full-screen countdown.")
 
+    # The study timer (Ethan 2026-11-30): a light web version of his Study Clock app for the Mac.
+    # Everything happens in timer.js; this is the page and its no-JavaScript note.
+    page("timer/", "Study timer", """
+<h1>Study timer</h1>
+<p class="lede">Focus, then rest, then focus again. Build your own blocks or pick a preset, watch a ring, an hourglass or a tree, and go full screen when you study. Nothing to sign in to: it’s all kept in this browser.</p>
+<div class="tm" id="tm"><p class="meta">Loading the timer…</p><noscript><p>The study timer needs JavaScript turned on.</p></noscript></div>""",
+         active="timer/", data={"page": "timer"},
+         desc="A study timer for Wilcox students: focus and break blocks, rounds, an SAT practice plan, and a calm full screen with a pixel hourglass or tree.")
+
     # "By the numbers" was retired (its a–g chart moved to All classes, its coverage
     # chart to Contribute); the old address forwards to the a–g chart.
     (ROOT / "numbers").mkdir(exist_ok=True)
@@ -1287,6 +1298,7 @@ SEARCH_PAGES = [
     ("About Wilkipedia", "about/", "Who runs this", "about contact founders ethan liu jonathan lee"),
     ("Credits", "credits/", "Everyone who helped build Wilkipedia", "credits thanks thank you contributors helpers founders team"),
     ("Send feedback", "feedback/", "Ideas, bug reports, feature requests", "feedback bug report feature request idea suggestion contact problem broken"),
+    ("Study timer", "timer/", "Focus and break blocks, full screen", "study timer pomodoro focus break countdown hourglass tree full screen concentrate homework session minutes rounds"),
     ("SAT", "sat/", "Test dates, what’s on it, practice timer, students’ tips", "sat psat college board test prep study bluebook khan academy desmos score scores register registration test date practice test timer reading writing math"),
     ("Bell schedule", "bell/", "Period times, block days, finals", "bell schedule period times block day finals minimum day when does school start end"),
 ]
@@ -1431,7 +1443,7 @@ def build_seo(courses, teachers, depts):
             (ROOT / f).unlink(missing_ok=True)
         return
     base = SITE_URL.rstrip("/")
-    urls = ["", "subjects/", "bounties/", "summer/", "school/", "sat/", "teachers/", "about/", "rules/", "terms/", "privacy/", "map/", "campus/", "calendar/"]
+    urls = ["", "subjects/", "bounties/", "summer/", "school/", "sat/", "teachers/", "about/", "rules/", "terms/", "privacy/", "map/", "campus/", "calendar/", "timer/"]
     urls += [f"subjects/{d['slug']}/" for d in depts] + [f"courses/{s}/" for s in courses] + [f"teachers/{t['slug']}/" for t in teachers]
     (ROOT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                       + "".join(f"<url><loc>{e(base + '/' + u)}</loc></url>\n" for u in urls) + "</urlset>\n")

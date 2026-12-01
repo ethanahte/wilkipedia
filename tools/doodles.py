@@ -43,7 +43,7 @@ PAGE = {"subjects": ("backpack", "oat"), "teachers": ("apple", "clay"), "bountie
         "dashboard": ("envelope", "rose"), "account": ("sliders", "teal"), "search": ("lens", "blue"), "rules": ("clipboard", "sage"),
         "about": ("bulb", "mustard"), "terms": ("clipboard", "stone"), "privacy": ("shield", "sage"), "map": ("map", "sage"), "menu": ("tray", "clay"),
         "clubs": ("pennant", "rose"), "sports": ("ball", "teal"), "feedback": ("talk", "lilac"), "bell": ("clock", "blue"), "guides": ("notes", "mustard"),
-        "settings": ("sliders", "teal"), "credits": ("heart", "rose"), "404": ("crumple", "stone"), "sat": ("bubbles", "blue"), "calendar": ("calendar", "rose"),
+        "settings": ("sliders", "teal"), "credits": ("heart", "rose"), "404": ("crumple", "stone"), "sat": ("bubbles", "blue"), "calendar": ("calendar", "rose"), "timer": ("clock", "teal"),
         "inbox": ("envelope", "rose"), "review": ("clipboard", "sage"), "home": (None, "mustard"), "courses": (None, "mustard")}
 # drawings used outside page heads (empty states, the footer) and their tones
 EXTRA = {"talk": "lilac", "sun": "mustard", "notes": "mustard", "ask": "lilac", "pencil": "oat"}

@@ -138,6 +138,18 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     `THREADS` (ui.js: name and path, used by `courseUrl`, the dashboard and the review desk) and in
     `comment_link()` in SQL (notification links). Comments are still never about teachers.
   - The submit form takes `?kind=sat&type=…&section=…` (any select field's valid option).
+- **Study timer** (`timer/`: page in `build_static`, `timer.js` + `pixelfaces.js`, styles `.tm-*`; Ethan 2026-11-30:
+  "a light version" of his Study Clock Mac app). No account: the plan and look are localStorage `wilkipedia-timer`,
+  the running timer `wilkipedia-timer-state` (so a refresh keeps it). A plan is blocks (focus/break, name, minutes)
+  × rounds, with "skip the last break"; presets Study 15/10, Pomodoro, Deep work, SAT practice (the digital SAT's
+  timing, as in data/sat.json) and Single timer. Faces: a ring (just the arc, no track), a pixel hourglass (48 grains
+  drain one at a time, about one a minute in 50 minutes; turns over between blocks) or a pixel tree (maple, cherry
+  blossom, birch, oak, pine; the leaves fall one by one, then a short rain and they grow back). The drawings are
+  original pixel art, the same as the app's. Full screen, or idling while it runs (default 20 s), opens the calm
+  screen: just the face and time over a background: the turning Wilcox quad (`mountPano(root, into)` returns a stop
+  function), the painting, or a rain or cloud scene drawn in code. **No Apple Aerial videos** (Apple's, not ours to
+  host). A chime made with Web Audio. The tab title counts down, also from a background tab. `window.__timer.frame()`
+  draws one frame for testing in a browser that isn't drawing (like `__campus.frame`).
 - **Bell schedule vs Calendar** (2026-10-01, Ethan: date features "fit better under calendar";
   keep it simple and effective). The Bell schedule answers "what time is it", the Calendar
   "what day is it". Don't put countdowns to dates, the school-year bar or the special-days list

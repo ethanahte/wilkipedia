@@ -34,7 +34,9 @@ void main(){
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-export function mountPano(root) {
+/** Draws behind the page; or, given `into`, inside that element (the study timer's calm
+ *  screen), and returns a function that stops it. */
+export function mountPano(root, into = null) {
   const canvas = document.createElement('canvas');
   canvas.className = 'pano-bg';
   canvas.setAttribute('aria-hidden', 'true');
@@ -93,9 +95,10 @@ export function mountPano(root) {
     gl.viewport(0, 0, canvas.width, canvas.height);
   };
   let t0 = null;                          // the turn starts at the first frame, so it matches the still
+  let stopped = false;
   function draw(now) {
     raf = 0;
-    if (!ready) return;
+    if (!ready || stopped) return;
     t0 ??= now;
     const a = canvas.width / canvas.height;
     gl.uniform2f(uRes, canvas.width, canvas.height);
@@ -109,11 +112,12 @@ export function mountPano(root) {
   }
   addEventListener('resize', () => { resize(); if (!raf) draw(performance.now()); });
   // day or night follows the site's theme
-  const follow = () => { const want = isDark() ? 'night' : 'day'; if (want !== set) load(want); };
+  const follow = () => { if (stopped) return; const want = isDark() ? 'night' : 'day'; if (want !== set) load(want); };
   new MutationObserver(follow).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', follow);
 
   resize();
-  document.body.prepend(canvas);
+  if (into) { canvas.classList.add('in'); into.prepend(canvas); } else document.body.prepend(canvas);
   follow();
+  return () => { stopped = true; cancelAnimationFrame(raf); canvas.remove(); };
 }
