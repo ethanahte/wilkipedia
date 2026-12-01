@@ -1172,7 +1172,7 @@ def build_static():
     # Everything happens in timer.js; this is the page and its no-JavaScript note.
     page("timer/", "Study timer", """
 <h1>Study timer</h1>
-<p class="lede">Focus, then rest, then focus again. Build your own blocks or pick a preset, watch a ring, an hourglass, a candle or a tree, and go full screen when you study. Nothing to sign in to: it’s all kept in this browser.</p>
+<p class="lede">Focus, then rest, then focus again. Build your own blocks or pick a preset, watch a ring, an hourglass, a candle, a drink or a tree, and go full screen when you study. Nothing to sign in to: it’s all kept in this browser.</p>
 <div class="tm" id="tm"><p class="meta">Loading the timer…</p><noscript><p>The study timer needs JavaScript turned on.</p></noscript></div>""",
          active="timer/", data={"page": "timer"},
          desc="A study timer for Wilcox students: focus and break blocks, rounds, an SAT practice plan, and a calm full screen with a pixel hourglass or tree.")

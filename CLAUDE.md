@@ -144,12 +144,14 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   × rounds, with "skip the last break"; presets Study 15/10, Pomodoro, Deep work, SAT practice (the digital SAT's
   timing, as in data/sat.json) and Single timer. Faces: a ring (just the arc, no track), a pixel hourglass (48 grains
   drain one at a time, about one a minute in 50 minutes; turns over between blocks) a pixel candle (burns down and drips; at a new block it goes out in a curl of smoke, the wax flows back up into a
-  tall candle and a spark relights it; `drawCandle`), or a pixel tree (sixteen kinds,
+  tall candle and a spark relights it; `drawCandle`), a drink (boba tea, lemonade, iced matcha latte, `DRINKS`/`drawDrink`: it goes down as if
+  sipped, boba pearls last; at a new block it's remade like at a bar with no hands: straw out, ingredients in one by one,
+  pours, straw back in), or a pixel tree (sixteen kinds,
   `TREES`: maple, cherry blossom, birch, oak, pine, willow, ginkgo, jacaranda, apple, redwood, Japanese maple, banyan,
   palm, baobab, acacia, olive; the leaves fall one by
   one, then a short rain and they grow back). The drawings are original pixel art, the same as the app's. The face is
   changed with **two arrows beside the timer itself** (or a sideways swipe on it), which step through the ring,
-  hourglass, candle and every tree and wrap round; the face's name shows for a moment (Ethan 2026-12-01: a
+  hourglass, candle, each drink and every tree and wrap round; the face's name shows for a moment (Ethan 2026-12-01: a
   separate picker panel was "a little complex"; it was removed). Full screen, or idling while it runs (default
   20 s), opens the calm screen: just the face and time on **Dark or Light only** (Ethan 2026-12-01: "lighter… one dark,
   one light"; the quad, painting, rain and cloud backgrounds were removed). **No Apple Aerial videos** (Apple's, not

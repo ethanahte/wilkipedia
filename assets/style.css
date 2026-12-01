@@ -4980,9 +4980,10 @@ body.home .today .bell-status { font-weight: 500 !important; } body.home .today 
 .tm-face[data-face="ring"] canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tm-face[data-face="ring"] .tm-time { font-size: clamp(2.6rem, 8vw, 3.6rem); }
 /* the pixel faces: the time sits under them */
-.tm-face:is([data-face="hourglass"], [data-face="tree"], [data-face="candle"]) { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
+.tm-face:is([data-face="hourglass"], [data-face="tree"], [data-face="candle"], [data-face="drink"]) { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
 .tm-face[data-face="hourglass"] canvas { width: 160px; height: 280px; }
 .tm-face[data-face="candle"] canvas { width: 184px; height: 288px; }
+.tm-face[data-face="drink"] canvas { width: 192px; height: 288px; }
 .tm-face[data-face="tree"] canvas { width: 256px; height: 288px; }
 .tm-sub { margin: 0; color: var(--muted); font-size: var(--fs-sm); min-height: 1.4em; }
 .tm-plan { display: flex; gap: 3px; width: min(320px, 80%); height: 5px; }
@@ -5038,11 +5039,12 @@ body.home .today .bell-status { font-weight: 500 !important; } body.home .today 
 .tm-calm[data-face="ring"] .tm-face { width: min(44vmin, 440px); aspect-ratio: 1; }
 .tm-calm[data-face="ring"] .tm-face canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tm-calm[data-face="ring"] .tm-time { font-size: clamp(2.8rem, 10vmin, 7rem); }
-.tm-calm:is([data-face="hourglass"], [data-face="tree"], [data-face="candle"]) .tm-face { display: flex; flex-direction: column; align-items: center; gap: 2.4vmin; }
+.tm-calm:is([data-face="hourglass"], [data-face="tree"], [data-face="candle"], [data-face="drink"]) .tm-face { display: flex; flex-direction: column; align-items: center; gap: 2.4vmin; }
 .tm-calm[data-face="hourglass"] .tm-face canvas { width: 26vmin; height: 46vmin; }
 .tm-calm[data-face="candle"] .tm-face canvas { width: 32vmin; height: 50vmin; }
+.tm-calm[data-face="drink"] .tm-face canvas { width: 33vmin; height: 50vmin; }
 .tm-calm[data-face="tree"] .tm-face canvas { width: 46vmin; height: 52vmin; }
-.tm-calm:is([data-face="hourglass"], [data-face="tree"], [data-face="candle"]) .tm-time { font-size: clamp(1.6rem, 5vmin, 3.2rem); }
+.tm-calm:is([data-face="hourglass"], [data-face="tree"], [data-face="candle"], [data-face="drink"]) .tm-time { font-size: clamp(1.6rem, 5vmin, 3.2rem); }
 .tm-calm .tm-time { color: #fff; }
 /* light: warm paper, dark figures */
 .tm-calm[data-bg="light"] { background: #f4f2ed; color: #1d1d1f; }

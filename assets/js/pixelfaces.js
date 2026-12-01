@@ -1,4 +1,4 @@
-// The study timer's faces, drawn on a canvas: a ring, a pixel hourglass, pixel trees and a candle.
+// The study timer's faces, drawn on a canvas: a ring, a pixel hourglass, pixel trees, a candle and drinks.
 // The hourglass and trees are original pixel drawings (Ethan's Study Clock app has the
 // same ones). They move with the block:
 // - hourglass: 48 grains drain at an even pace, one at a time (about one a minute in a
@@ -465,4 +465,218 @@ export function drawCandle(ctx, W, H, { elapsed, total, done, renewal = Infinity
     }
   }
   if (!done) flameOnly(top, 1);
+}
+
+// ── the drinks (24 × 36) ─────────────────────────────────────────────────────────
+// Boba milk tea, lemonade in a mason jar, and an iced matcha latte. Over the block the
+// drink goes down as if sipped through the straw (the boba's pearls go last). When the
+// next block starts it's made again, like at a bar but with no hands: the straw comes
+// out, the ingredients go in one by one (pearls drop, syrup runs down the sides, the tea
+// pours), and the straw goes back in.
+export const DRINKS = [['boba', 'Boba tea'], ['lemonade', 'Lemonade'], ['matcha', 'Matcha latte']];
+export const DRINK_RENEWAL = 4.6;
+const drinkCache = {};
+
+function drinkShape(kind) {
+  if (drinkCache[kind]) return drinkCache[kind];
+  const cells = [];          // the drink: { x, y, c, cat }
+  const walls = [];          // the glass, drawn over the drink: [x, y, colour, alpha]
+  const objects = [];        // things in it that float and sink: { cells: [[dx, dy, c]], y, rest, half, drop: [from, to] }
+  let span, surface, straw = [], phases, pourX = 12, lastCat = null;
+
+  const strawLine = ([x0, y0], [x1, y1], colour) => {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+    for (let i = 0; i <= n; i++) {
+      const x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n);
+      straw.push([x, y, colour(i, 0)], [x + 1, y, colour(i, 1)]);
+    }
+  };
+  const disc = (r, rim, ring, inner, centre) => {
+    const out = [];
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const d = Math.hypot(dx, dy);
+      if (d > r + 0.3) continue;
+      out.push([dx, dy, d > r - 0.7 ? rim : d > r - 1.5 ? ring : d < 0.8 ? centre : inner]);
+    }
+    return out;
+  };
+  const cube = (light, mid, edge) => [[-1, -1, light], [0, -1, light], [1, -1, mid], [-1, 0, light], [0, 0, mid], [1, 0, edge], [-1, 1, mid], [0, 1, edge], [1, 1, edge]];
+
+  if (kind === 'lemonade') {
+    // a mason jar
+    const left = (y) => (y === 14 || y === 33 ? 6 : y === 15 || y === 32 ? 5 : 4);
+    span = [14, 33]; surface = 15;
+    for (let y = 9; y <= 13; y++) for (let x = 6; x <= 17; x++) {
+      walls.push([x, y, x === 6 || x === 17 ? '#CDB59E' : y % 2 ? '#DFCBB6' : '#F3E9DC', 1]);
+    }
+    for (let y = 14; y <= 33; y++) {
+      const l = left(y), r = 23 - l;
+      walls.push([l, y, '#E3CDBB', 1], [r, y, '#D6BCA6', 1]);
+      for (let x = l + 1; x < r; x++) {
+        if (y < surface) continue;
+        const c = x === l + 1 ? '#FBEFA8' : x === r - 1 ? '#EDCB55' : y === surface ? '#FFF3B5' : y >= 29 ? '#EFD35E' : '#F6DE6E';
+        cells.push({ x, y, c, cat: 'juice' });
+      }
+    }
+    for (let x = 6; x <= 17; x++) walls.push([x, 34, '#D8BFA9', 1]);
+    const leaf = [[0, 0, '#2F8540'], [1, 0, '#3FA34D'], [2, 0, '#5CBF5F'], [0, 1, '#3FA34D'], [1, 1, '#2F8540'], [2, 1, '#3FA34D'], [3, 1, '#5CBF5F'], [1, 2, '#3FA34D'], [2, 2, '#2F8540'], [1, -1, '#5CBF5F']];
+    const ice = cube('#FFFDF0', '#FFF7CF', '#F3E39A');
+    objects.push(
+      { cells: ice, y: 29, rest: 31, half: 1, x: 7, drop: [0.5, 1.0] },
+      { cells: ice, y: 30, rest: 31, half: 1, x: 16, drop: [0.65, 1.15] },
+      { cells: ice, y: 27, rest: 31, half: 1, x: 12, drop: [0.8, 1.3] },
+      { cells: disc(3, '#F2C200', '#FFE36B', '#FFF0A0', '#FFFBD9'), y: 23, rest: 29, half: 3, x: 8, drop: [1.1, 1.6] },
+      { cells: disc(3, '#3D9A35', '#7FC266', '#D9EDB2', '#BFE08F'), y: 20, rest: 29, half: 3, x: 15, drop: [1.25, 1.75] },
+      { cells: leaf, y: 17, rest: 31, half: 1, x: 6, drop: [1.4, 1.9] },
+      { cells: leaf, y: 25, rest: 31, half: 1, x: 12, drop: [1.5, 2.0] });
+    strawLine([11, 18], [4, 0], (i) => (Math.floor(i / 2) % 2 ? '#FFF3C4' : '#F7C21B'));
+    phases = [{ cat: 'juice', mode: 'fill', from: 2.0, to: 3.8, colour: '#F6DE6E' }];
+  } else if (kind === 'matcha') {
+    // a tall straight glass: milk below, matcha poured over it
+    span = [10, 33]; surface = 11;
+    for (let y = 10; y <= 33; y++) {
+      walls.push([6, y, '#C9D6D6', 0.9], [17, y, '#AFC0C0', 0.9]);
+      for (let x = 7; x <= 16; x++) {
+        if (y < surface) continue;
+        const h = hash(x, y, 41);
+        const matcha = y <= 19 || (y <= 23 && h > (y - 19) / 5);
+        if (matcha) cells.push({ x, y, cat: 'matcha', c: x === 7 ? '#A9CC6E' : x === 16 ? '#76A042' : y === surface ? '#B6D47E' : h < 0.3 ? '#8AB352' : '#93BB57' });
+        else cells.push({ x, y, cat: 'milk', c: x === 7 ? '#FFFFFA' : x === 16 ? '#E6E1D2' : h < 0.25 && y < 26 ? '#DCE6C4' : '#F5F2E8' });
+      }
+    }
+    for (let x = 6; x <= 17; x++) walls.push([x, 34, '#B7C6C6', 1], [x, 35, '#9FB0B0', 1]);
+    const ice = cube('#FFFFFF', '#E8F3EA', '#CFE0D2');
+    objects.push(
+      { cells: ice, y: 13, rest: 31, half: 1, x: 9, drop: [0.5, 1.0] },
+      { cells: ice, y: 12, rest: 31, half: 1, x: 13, drop: [0.65, 1.15] },
+      { cells: ice, y: 16, rest: 28, half: 1, x: 11, drop: [0.8, 1.3] });
+    strawLine([12, 22], [16, 2], (i, k) => (k ? '#DADAD2' : '#F2F2EE'));
+    phases = [{ cat: 'milk', mode: 'fill', from: 1.3, to: 2.5, colour: '#F5F2E8' },
+              { cat: 'matcha', mode: 'fill', from: 2.6, to: 3.8, colour: '#93BB57' }];
+    pourX = 11;
+  } else {
+    // boba milk tea: a clear cup with a pale rim; pearls, tiger stripes of brown sugar, milk tea
+    const left = (y) => 4 + Math.floor((y - 12) / 9);
+    span = [12, 33]; surface = 13;
+    for (let x = 3; x <= 20; x++) walls.push([x, 11, x === 3 || x === 20 ? '#86B9B6' : '#A8D3D0', 1]);
+    const flame = (x) => 28 - (2 + Math.floor(hash(x, 0, 31) * (x % 2 ? 10 : 6)));
+    const spots = new Set(['8,15', '9,15', '8,16', '9,16', '15,19', '16,19', '15,20', '16,20', '9,22', '10,22', '13,24', '14,24', '17,23', '17,24']);
+    for (let y = 12; y <= 33; y++) {
+      const l = left(y), r = 23 - l;
+      walls.push([l, y, '#BFE0DE', 0.85], [r, y, '#A3CBC8', 0.85]);
+      for (let x = l + 1; x < r; x++) {
+        if (y < surface) continue;
+        if (y >= 29 || (y === 28 && hash(x, y, 32) < 0.6)) {
+          const h = hash(x, y, 33);
+          cells.push({ x, y, cat: 'pearl', c: h < 0.2 ? '#6B3E28' : h < 0.6 ? '#43261A' : '#2B1810', k: hash(x, y, 34) });
+        } else if (y >= flame(x)) {
+          const up = (y - flame(x)) / Math.max(1, 28 - flame(x));
+          cells.push({ x, y, cat: 'syrup', c: up < 0.3 ? '#F0A040' : up < 0.7 ? '#DC7A22' : '#B5561A' });
+        } else {
+          const c = spots.has(x + ',' + y) ? '#3A2116' : x <= l + 2 ? '#FAF3E6' : x === r - 1 ? '#E2CFB2' : y === surface ? '#FFF8EC' : '#F1E3CC';
+          cells.push({ x, y, cat: 'tea', c });
+        }
+      }
+    }
+    for (let x = left(33); x <= 23 - left(33); x++) walls.push([x, 34, '#A3CBC8', 1]);
+    strawLine([13, 27], [18, 3], (i, k) => (i === 0 ? '#6E4522' : k ? '#A8743F' : '#8A5A2E'));
+    phases = [{ cat: 'pearl', mode: 'drop', from: 0.5, to: 1.7 },
+              { cat: 'syrup', mode: 'drizzle', from: 1.7, to: 2.5 },
+              { cat: 'tea', mode: 'fill', from: 2.5, to: 3.9, colour: '#F1E3CC' }];
+    lastCat = 'pearl';
+  }
+  // each layer's top and bottom, for pouring and drizzling
+  const extent = {};
+  for (const c of cells) {
+    const e = (extent[c.cat] ??= { top: 99, bottom: 0 });
+    e.top = Math.min(e.top, c.y); e.bottom = Math.max(e.bottom, c.y);
+  }
+  const colTop = {};
+  for (const c of cells) if (c.cat === 'syrup') colTop[c.x] = Math.min(colTop[c.x] ?? 99, c.y);
+  return (drinkCache[kind] = { cells, walls, objects, straw, phases, extent, colTop, span, surface, pourX, lastCat });
+}
+
+/** `renewal`: seconds since the block started if it's being made again, else Infinity. */
+export function drawDrink(ctx, W, H, { kind, elapsed, total, done, renewal = Infinity, glass = '#ffffff' }) {
+  const d = drinkShape(kind);
+  const px = grid(ctx, W, H, 24, 36);
+  const [top, bottom] = d.span;
+  const remake = renewal < DRINK_RENEWAL, s = renewal;
+
+  // how full it is: the surface's row (bottom + 1 = empty), and how many of the last layer are left
+  const frac = done ? 1 : Math.max(0, Math.min(1, elapsed / total));
+  const drainTo = d.lastCat ? d.extent[d.lastCat].top : bottom + 1;
+  const sip = d.lastCat ? Math.min(1, frac / 0.82) : frac;
+  const level = sip >= 1 ? bottom + 1 : Math.round(d.surface + (drainTo - d.surface) * sip);
+  const lastGone = d.lastCat ? Math.max(0, (frac - 0.82) / 0.18) : 0;
+
+  // the empty glass
+  for (const c of d.cells) px(c.x, c.y, glass, 0.07);
+  for (let y = top; y < d.surface; y++) for (const c of d.cells) if (c.y === d.surface) px(c.x, y, glass, 0.07);
+
+  let surfaceNow = level;
+  if (remake) {
+    surfaceNow = bottom + 1;
+    for (const ph of d.phases) {
+      const e = d.extent[ph.cat], p = (s - ph.from) / (ph.to - ph.from);
+      for (const c of d.cells) {
+        if (c.cat !== ph.cat || s < ph.from) continue;
+        if (ph.mode === 'fill') {
+          const fy = Math.round(e.bottom + 1 - (e.bottom + 1 - e.top) * smooth(p));
+          if (c.y >= fy) px(c.x, c.y, c.c);
+        } else if (ph.mode === 'drop') {
+          // bottom first, each falling in from above the glass
+          const t0 = ph.from + (e.bottom - c.y) / Math.max(1, e.bottom - e.top) * (ph.to - ph.from) * 0.65 + c.k * 0.12;
+          const q = Math.min(1, Math.max(0, (s - t0) / 0.35));
+          if (s >= t0) px(c.x, Math.round(-2 + (c.y + 2) * q * q), c.c);
+        } else {
+          // syrup runs down the sides from the top of each stripe
+          const t0 = ph.from + hash(c.x, 0, 35) * (ph.to - ph.from) * 0.3;
+          const len = e.bottom - (d.colTop[c.x] ?? e.top) + 1;
+          if ((s - t0) / ((ph.to - ph.from) * 0.7) * len >= c.y - (d.colTop[c.x] ?? e.top)) px(c.x, c.y, c.c);
+        }
+      }
+      if (ph.mode === 'fill' && p > 0 && p < 1) {
+        const fy = Math.round(e.bottom + 1 - (e.bottom + 1 - e.top) * smooth(p));
+        for (let y = 0; y < fy; y++) px(d.pourX, y, ph.colour, 0.95);            // the pour
+        surfaceNow = Math.min(surfaceNow, fy);
+      } else if (ph.mode === 'fill' && p >= 1) surfaceNow = Math.min(surfaceNow, e.top);
+    }
+  } else {
+    const order = d.lastCat ? d.cells.filter((c) => c.cat === d.lastCat).sort((a, b) => a.k - b.k) : [];
+    const gone = new Set(order.slice(0, Math.round(order.length * lastGone)));
+    for (const c of d.cells) {
+      if (c.cat === d.lastCat) { if (!gone.has(c)) px(c.x, c.y, c.c); }
+      else if (c.y >= level) px(c.x, c.y, c.c);
+    }
+  }
+
+  // things in the drink float at the surface or rest on the bottom
+  for (const o of d.objects) {
+    let y = Math.min(o.rest, Math.max(o.y, surfaceNow + o.half));
+    if (remake) {
+      if (s < o.drop[0]) continue;
+      const q = Math.min(1, (s - o.drop[0]) / (o.drop[1] - o.drop[0]));
+      y = Math.min(y, Math.round(-4 + (y + 4) * q * q));
+    }
+    for (const [dx, dy, c] of o.cells) px(o.x + dx, y + dy, c);
+  }
+
+  // the straw: out at the start of the remake, back in at the end; seen through the drink
+  let lift = 0, alpha = 1;
+  if (remake) {
+    if (s < 0.6) { lift = Math.round(16 * smooth(s / 0.6)); alpha = 1 - smooth(s / 0.6); }
+    else if (s < 3.95) alpha = 0;
+    else { lift = Math.round(16 * (1 - smooth((s - 3.95) / 0.6))); alpha = smooth((s - 3.95) / 0.35); }
+  }
+  if (alpha > 0) {
+    for (const [x, y, c] of d.straw) {
+      const yy = y - lift;
+      const inside = yy >= surfaceNow && yy <= bottom && d.cells.some((q) => q.x === x && q.y === yy);
+      px(x, yy, c, alpha * (inside ? 0.45 : 1));
+    }
+  }
+  for (const [x, y, c, a] of d.walls) px(x, y, c, a);
+  // a glint down the glass
+  for (let y = top + 2; y < bottom - 2; y++) if (y % 7 < 4) px(d.cells.find((c) => c.y === y)?.x ?? 0, y, '#ffffff', 0.18);
 }
