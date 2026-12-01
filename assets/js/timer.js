@@ -2,11 +2,11 @@
 // A plan is a list of blocks (focus or break, any name and length) repeated for some
 // rounds. The face is a ring, a pixel hourglass or a pixel tree (pixelfaces.js). Full
 // screen, or leaving the page alone for a while as the timer runs, opens a calm screen:
-// just the face and the time over a background (the turning Wilcox quad, the painted
-// courtyard, or a rain or cloud scene drawn here). Everything is kept in this browser
+// just the face and the time on plain dark or light. The face is picked from a row you
+// swipe through, like picking a character in a game. Everything is kept in this browser
 // (localStorage `wilkipedia-timer`, `wilkipedia-timer-state`), so no account is needed.
 
-import { $, esc, lessMotion, root } from './ui.js';
+import { $, esc, lessMotion } from './ui.js';
 import { drawRing, drawHourglass, drawTree, TREES, TREE_RENEWAL } from './pixelfaces.js';
 
 const KEY = 'wilkipedia-timer', STATE = 'wilkipedia-timer-state';
@@ -21,15 +21,18 @@ const PRESETS = [
   ['Single timer', [['Timer', 60]], 1],
 ].map(([name, blocks, rounds]) => ({ name, rounds, blocks: blocks.map(([n, min, rest]) => ({ name: n, min, rest: !!rest })) }));
 
-const FACES = [['ring', 'Ring'], ['hourglass', 'Hourglass'], ['tree', 'Tree']];
-const BACKS = [['quad', 'Wilcox quad'], ['paint', 'Painting'], ['rain', 'Rain'], ['clouds', 'Clouds'], ['plain', 'Plain']];
+// Every face in one row for the picker: the ring, the hourglass, then each tree.
+const PICKS = [['ring', null, 'Ring'], ['hourglass', null, 'Hourglass'], ...TREES.map(([k, n]) => ['tree', k, n])];
+const BACKS = [['dark', 'Dark'], ['light', 'Light']];
 
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage off: still works */ } };
 
 const P = Object.assign({ blocks: PRESETS[0].blocks, rounds: 4, skipLast: true, face: 'ring', tree: 'maple',
-                          bg: 'quad', sound: true, calm: true, calmAfter: 20 }, read(KEY) || {});
+                          bg: 'dark', sound: true, calm: true, calmAfter: 20 }, read(KEY) || {});
 if (!Array.isArray(P.blocks) || !P.blocks.length) P.blocks = PRESETS[0].blocks;
+if (!BACKS.some(([v]) => v === P.bg)) P.bg = 'dark';                 // the old picture backgrounds are gone
+if (!TREES.some(([v]) => v === P.tree)) P.tree = 'maple';
 const S = Object.assign({ i: 0, cycle: 1, running: false, end: null, left: null, fresh: true, done: false, gen: 0 }, read(STATE) || {});
 const savePrefs = () => write(KEY, P);
 const saveState = () => write(STATE, S);
@@ -114,7 +117,7 @@ function nextLine() {
 // ── faces ────────────────────────────────────────────────────────────────────────
 // Each canvas remembers the last block it drew, so it can turn the hourglass over or
 // rain on the tree when a new one starts.
-function drawFace(canvas, now) {
+function drawFace(canvas, now, glass = '#ffffff') {
   const dpr = Math.min(devicePixelRatio || 1, 2);
   const W = Math.round(canvas.clientWidth * dpr), H = Math.round(canvas.clientHeight * dpr);
   if (!W || !H) return;
@@ -132,7 +135,7 @@ function drawFace(canvas, now) {
   }
   const left = leftNow(), el = total() - left;
   if (P.face === 'hourglass') {
-    drawHourglass(ctx, W, H, { elapsed: el, total: total(), done: S.done, turning: now < f.turnUntil });
+    drawHourglass(ctx, W, H, { elapsed: el, total: total(), done: S.done, turning: now < f.turnUntil, glass });
   } else if (P.face === 'tree') {
     drawTree(ctx, W, H, { kind: P.tree, elapsed: el, total: total(), done: S.done, gen: S.gen,
                           renewal: (now - f.renewed) / 1000 < TREE_RENEWAL ? (now - f.renewed) / 1000 : Infinity });
@@ -192,8 +195,9 @@ function loop() {
 window.__timer = { frame: () => step(performance.now()) };
 function step(now) {
   lastPaint = now;
-  drawFace($('#tm-main canvas'), now);
-  if (calm) { drawFace(calm.el.querySelector('.tm-face canvas'), now); scene(now); }
+  drawFace($('#tm-main canvas'), now, siteDark() ? '#ffffff' : '#000000');
+  if (calm) drawFace(calm.el.querySelector('.tm-face canvas'), now, P.bg === 'light' ? '#000000' : '#ffffff');
+  drawPicks(now);
   text();
   idleCheck(now);
 }
@@ -250,8 +254,7 @@ function setup() {
         <label class="tm-check"><input type="checkbox" id="tm-skiplast"${P.skipLast ? ' checked' : ''}${P.rounds === 0 ? ' disabled' : ''}> Skip the break at the very end</label></div>
     </div>
     <div class="tm-sec"><h2>Look</h2>
-      <div class="tm-row"><span class="tm-l">Timer</span>${seg('face', FACES, P.face)}</div>
-      ${P.face === 'tree' ? `<div class="tm-row"><span class="tm-l">Tree</span>${seg('tree', TREES, P.tree)}</div>` : ''}
+      ${pickerHtml()}
       <div class="tm-row"><span class="tm-l">Full screen</span>${seg('bg', BACKS, P.bg)}</div>
     </div>
     <div class="tm-sec"><h2>Options</h2>
@@ -275,6 +278,8 @@ function setup() {
   box.onclick = (e) => {
     const t = e.target.closest('button');
     if (!t) return;
+    if (t.dataset.dir) { pickGo(pick.pos + +t.dataset.dir); return; }
+    if (t.dataset.dot) { pickGo(nearest(+t.dataset.dot)); return; }
     if (t.dataset.preset) {
       const p = PRESETS[+t.dataset.preset];
       P.blocks = p.blocks.map((b) => ({ ...b })); P.rounds = p.rounds;
@@ -291,9 +296,9 @@ function setup() {
     } else if (t.closest('.tm-seg')) {
       const which = t.closest('.tm-seg').dataset.set;
       P[which] = t.dataset.v;
-      changed(which === 'face');
-      if (which !== 'face') box.querySelectorAll(`[data-set=${which}] button`).forEach((b) => b.setAttribute('aria-checked', b === t));
-      if (which === 'bg' && calm) background();
+      changed(false);
+      box.querySelectorAll(`[data-set=${which}] button`).forEach((b) => b.setAttribute('aria-checked', b === t));
+      if (which === 'bg' && calm) calm.el.dataset.bg = P.bg;
     }
   };
   box.oninput = (e) => {
@@ -310,10 +315,11 @@ function setup() {
     else if (t.id === 'tm-calmafter') { P.calmAfter = num(t.value, 5, 600); t.value = P.calmAfter; savePrefs(); }
     else if (t.dataset.min) { t.value = P.blocks[+t.dataset.min].min; setup(); }
   };
+  wirePicker();
 }
 
 // ── the calm screen ──────────────────────────────────────────────────────────────
-let calm = null;               // { el, manual, stopBg }
+let calm = null;               // { el, manual }
 let lastInput = performance.now(), lastMove = performance.now();
 
 function openCalm(manual) {
@@ -321,15 +327,15 @@ function openCalm(manual) {
   const el = document.createElement('div');
   el.className = manual ? 'tm-calm' : 'tm-calm idle';   // from idling: no buttons, any input ends it
   el.dataset.face = P.face;
+  el.dataset.bg = P.bg;
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', 'Study timer, full screen');
-  el.innerHTML = `<div class="tm-bg"></div>
+  el.innerHTML = `
     <div class="tm-face"><canvas aria-hidden="true"></canvas><span class="tm-time"></span></div>
     <div class="tm-c-ctl"><button type="button" data-a="go">Pause</button><button type="button" data-a="skip">Skip</button><button type="button" data-a="exit">Exit</button></div>
     <p class="tm-c-hint">${manual ? 'Space to start or pause · Esc to leave' : 'Move the mouse or press a key to go back'}</p>`;
   document.body.append(el);
-  calm = { el, manual, stopBg: null };
-  background();
+  calm = { el, manual };
   el.onclick = (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'go') S.running ? pause() : start();
@@ -343,10 +349,9 @@ function openCalm(manual) {
 }
 function closeCalm() {
   if (!calm) return;
-  const { el, stopBg } = calm;
+  const { el } = calm;
   calm = null;
   if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-  stopBg?.();
   el.classList.remove('on');
   setTimeout(() => el.remove(), lessMotion() ? 0 : 350);
 }
@@ -374,57 +379,143 @@ function idleCheck(now) {
   if (P.calm && S.running && !typing && now - lastInput > P.calmAfter * 1000) openCalm(false);
 }
 
-// Backgrounds: the turning quad (the home page's), the painting, or a scene drawn here.
-let sceneState = null;
-async function background() {
-  if (!calm) return;
-  const bg = calm.el.querySelector('.tm-bg');
-  calm.stopBg?.(); calm.stopBg = null; sceneState = null;
-  bg.innerHTML = ''; bg.className = `tm-bg bg-${P.bg}`;
-  if (P.bg === 'quad') {
-    const { mountPano } = await import('./pano.js');
-    if (calm && P.bg === 'quad') calm.stopBg = mountPano(root, bg) || null;
-  } else if (P.bg === 'rain' || P.bg === 'clouds') {
-    const c = document.createElement('canvas');
-    bg.append(c);
-    sceneState = { kind: P.bg, c, t0: performance.now(), drops: null };
-  }
+const siteDark = () => {
+  const t = document.documentElement.dataset.theme;
+  return t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+};
+
+// ── the face picker ──────────────────────────────────────────────────────────────
+// One row of every face, like picking a character in a game: the chosen one big in the
+// middle (and moving, as a preview), its neighbours smaller and turned away on either side.
+// Swipe or drag it, use the arrows, a trackpad's sideways scroll, the arrow keys, or click
+// a face on the side. The row goes round, so after the last tree comes the ring again.
+const N = PICKS.length;
+const mod = (k) => ((k % N) + N) % N;
+const pickIndex = () => Math.max(0, PICKS.findIndex(([f, k]) => f === P.face && (f !== 'tree' || k === P.tree)));
+const pick = { pos: pickIndex(), drag: null, wheel: 0, wheelAt: 0 };
+/** The way round to item k from where the row is now, the short way. */
+const nearest = (k) => { let d = mod(k - pick.pos); if (d > N / 2) d -= N; return pick.pos + d; };
+
+function pickerHtml() {
+  return `<div class="tm-pick" id="tm-pick" tabindex="0" role="group" aria-roledescription="carousel" aria-label="Timer face (arrow keys to change)">
+    <div class="tm-pick-stage">${PICKS.map((_, k) => `<div class="tm-pick-item" data-k="${k}"><canvas aria-hidden="true"></canvas></div>`).join('')}
+      <button type="button" class="tm-pick-arrow" data-dir="-1" aria-label="Previous face">‹</button>
+      <button type="button" class="tm-pick-arrow next" data-dir="1" aria-label="Next face">›</button></div>
+    <p class="tm-pick-name" aria-live="polite"></p>
+    <div class="tm-pick-dots">${PICKS.map(([, , n], k) => `<button type="button" data-dot="${k}" aria-label="${esc(n)}"></button>`).join('')}</div>
+  </div>`;
 }
 
-function scene(now) {
-  if (!sceneState) return;
-  const { c, kind } = sceneState;
-  const dpr = Math.min(devicePixelRatio || 1, 1.5), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
-  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; sceneState.drops = null; }
-  const g = c.getContext('2d');
-  const t = lessMotion() ? 0 : (now - sceneState.t0) / 1000;
-  if (kind === 'rain') {
-    const sky = g.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#0a1120'); sky.addColorStop(1, '#17263b');
-    g.fillStyle = sky; g.fillRect(0, 0, W, H);
-    // a faint glow low down, like a window at night
-    const glow = g.createRadialGradient(W * 0.7, H * 1.05, 0, W * 0.7, H * 1.05, H * 0.8);
-    glow.addColorStop(0, 'rgba(255,190,120,.16)'); glow.addColorStop(1, 'rgba(255,190,120,0)');
-    g.fillStyle = glow; g.fillRect(0, 0, W, H);
-    sceneState.drops ??= Array.from({ length: 160 }, (_, k) => ({ x: Math.random() * W, y: Math.random() * H, v: (0.6 + Math.random() * 0.6) * H, l: (8 + Math.random() * 16) * dpr, a: 0.12 + Math.random() * 0.25 }));
-    g.lineCap = 'round'; g.lineWidth = 1.2 * dpr;
-    for (const d of sceneState.drops) {
-      const y = (d.y + t * d.v) % (H + d.l) - d.l, x = d.x - (y / H) * 30 * dpr;
-      g.strokeStyle = `rgba(190,215,255,${d.a})`;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x - 2 * dpr, y + d.l); g.stroke();
+function layoutPick() {
+  const box = $('#tm-pick');
+  if (!box) return;
+  box.querySelectorAll('.tm-pick-item').forEach((el) => {
+    let d = mod(+el.dataset.k - pick.pos);
+    if (d > N / 2) d -= N;
+    const a = Math.abs(d);
+    el._d = d;
+    el.style.transform = `translateX(${d * 92}%) scale(${Math.max(0.3, 1 - a * 0.3)}) rotateY(${Math.max(-70, Math.min(70, -d * 34))}deg)`;
+    el.style.opacity = a > 2.3 ? 0 : 1 - a * 0.34;
+    el.style.zIndex = String(10 - Math.round(a));
+    el.style.visibility = a > 2.6 ? 'hidden' : '';
+  });
+  const k = mod(Math.round(pick.pos));
+  box.querySelector('.tm-pick-name').innerHTML = `${esc(PICKS[k][2])} <span>${k + 1} / ${N}</span>`;
+  box.querySelectorAll('[data-dot]').forEach((b) => b.classList.toggle('on', +b.dataset.dot === k));
+}
+
+/** Glide to `pos` (a whole number) and choose that face. */
+function pickGo(pos) {
+  pick.pos = Math.round(pos);
+  $('#tm-pick')?.classList.remove('dragging');
+  layoutPick();
+  const [face, tree] = PICKS[mod(pick.pos)];
+  if (face === P.face && (!tree || tree === P.tree)) return;
+  P.face = face;
+  if (tree) P.tree = tree;
+  savePrefs();
+  paint();
+}
+
+function wirePicker() {
+  const box = $('#tm-pick');
+  if (!box) return;
+  const stage = box.querySelector('.tm-pick-stage');
+  const step = () => (box.querySelector('.tm-pick-item')?.offsetWidth || 150) * 0.92;
+  pick.pos = nearest(pickIndex());
+  layoutPick();
+  stage.onpointerdown = (e) => {
+    if (e.button || e.target.closest('button')) return;
+    pick.drag = { x: e.clientX, pos: pick.pos, moved: false, item: e.target.closest('.tm-pick-item') };
+    stage.setPointerCapture(e.pointerId);
+  };
+  stage.onpointermove = (e) => {
+    const g = pick.drag;
+    if (!g) return;
+    const dx = e.clientX - g.x;
+    if (!g.moved && Math.abs(dx) < 6) return;
+    g.moved = true;
+    box.classList.add('dragging');
+    pick.pos = g.pos - dx / step();
+    layoutPick();
+  };
+  const up = () => {
+    const g = pick.drag;
+    if (!g) return;
+    pick.drag = null;
+    if (g.moved) pickGo(pick.pos);
+    else if (g.item) pickGo(pick.pos + g.item._d);            // a click on a face beside it
+  };
+  stage.onpointerup = up;
+  stage.onpointercancel = up;
+  // a trackpad's sideways swipe: one face per stroke
+  stage.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    const now = performance.now();
+    if (now - pick.wheelAt < 380) return;
+    pick.wheel += e.deltaX;
+    if (Math.abs(pick.wheel) > 30) { pickGo(pick.pos + Math.sign(pick.wheel)); pick.wheel = 0; pick.wheelAt = now; }
+  }, { passive: false });
+  box.onkeydown = (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); pickGo(pick.pos + (e.key === 'ArrowLeft' ? -1 : 1)); }
+  };
+}
+
+/** The faces in the picker: the middle one plays a short loop, the others stand still. */
+function drawPicks(now) {
+  const box = $('#tm-pick');
+  if (!box) return;
+  const t = lessMotion() ? 0 : now / 1000;
+  box.querySelectorAll('.tm-pick-item').forEach((el) => {
+    if (el.style.visibility === 'hidden') return;
+    const live = Math.abs(el._d ?? 9) < 0.5 && !pick.drag;
+    const canvas = el.firstChild, key = live ? 'live' : 'still';
+    if (!live && canvas._drawn === key) return;
+    canvas._drawn = key;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const W = Math.round(canvas.clientWidth * dpr), H = Math.round(canvas.clientHeight * dpr);
+    if (!W || !H) return;
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    ctx.imageSmoothingEnabled = false;
+    const [face, tree] = PICKS[+el.dataset.k];
+    if (face === 'ring') {
+      const fr = live ? 1 - (t % 12) / 12 : 0.7, d = Math.min(W, H) * 0.78;
+      ctx.save(); ctx.translate((W - d) / 2, (H - d) / 2);
+      drawRing(ctx, d, d, { fraction: fr, color: FOCUS });
+      ctx.fillStyle = '#fff'; ctx.font = `300 ${Math.round(d * 0.2)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(live ? fmt(fr * 1500) : '25:00', d / 2, d / 2);
+      ctx.restore();
+    } else if (face === 'hourglass') {
+      drawHourglass(ctx, W, H, { elapsed: live ? t % 24 : 9, total: 24, done: false, turning: false });
+    } else {
+      // rain and regrowth, then the leaves fall over 24 s, round and round
+      const s = live ? t % 28 : 99;
+      drawTree(ctx, W, H, { kind: tree, elapsed: live ? s - 3.2 : 0, total: 24.8, done: false, gen: Math.floor(t / 28),
+                            renewal: s < TREE_RENEWAL ? s : Infinity });
     }
-  } else {
-    const sky = g.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#24365c'); sky.addColorStop(0.55, '#b98aa0'); sky.addColorStop(1, '#f2c79c');
-    g.fillStyle = sky; g.fillRect(0, 0, W, H);
-    // soft clouds drifting right, wrapping round
-    for (let k = 0; k < 9; k++) {
-      const r = (0.18 + (k % 3) * 0.07) * Math.max(W, H);
-      const x = ((k * 0.37 * W + t * (6 + k * 2) * dpr) % (W + 2 * r)) - r;
-      const y = H * (0.15 + ((k * 0.29) % 0.6));
-      const cg = g.createRadialGradient(x, y, 0, x, y, r);
-      cg.addColorStop(0, 'rgba(255,240,235,.30)'); cg.addColorStop(1, 'rgba(255,240,235,0)');
-      g.fillStyle = cg; g.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-  }
+  });
 }

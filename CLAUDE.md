@@ -143,12 +143,16 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   the running timer `wilkipedia-timer-state` (so a refresh keeps it). A plan is blocks (focus/break, name, minutes)
   × rounds, with "skip the last break"; presets Study 15/10, Pomodoro, Deep work, SAT practice (the digital SAT's
   timing, as in data/sat.json) and Single timer. Faces: a ring (just the arc, no track), a pixel hourglass (48 grains
-  drain one at a time, about one a minute in 50 minutes; turns over between blocks) or a pixel tree (maple, cherry
-  blossom, birch, oak, pine; the leaves fall one by one, then a short rain and they grow back). The drawings are
-  original pixel art, the same as the app's. Full screen, or idling while it runs (default 20 s), opens the calm
-  screen: just the face and time over a background: the turning Wilcox quad (`mountPano(root, into)` returns a stop
-  function), the painting, or a rain or cloud scene drawn in code. **No Apple Aerial videos** (Apple's, not ours to
-  host). A chime made with Web Audio. The tab title counts down, also from a background tab. `window.__timer.frame()`
+  drain one at a time, about one a minute in 50 minutes; turns over between blocks) or a pixel tree (sixteen kinds,
+  `TREES`: maple, cherry blossom, birch, oak, pine, willow, ginkgo, jacaranda, apple, redwood, Japanese maple, banyan,
+  palm, baobab, acacia, olive; the leaves fall one by
+  one, then a short rain and they grow back). The drawings are original pixel art, the same as the app's. The face is
+  chosen in a **character-select picker** (Ethan 2026-12-01: "like choosing characters in a game"): every face in one
+  looping row on a dark stage, the chosen one big and playing a preview, neighbours turned away; drag/swipe, arrows,
+  trackpad sideways scroll, arrow keys, dots, or click a side face. Full screen, or idling while it runs (default
+  20 s), opens the calm screen: just the face and time on **Dark or Light only** (Ethan 2026-12-01: "lighter… one dark,
+  one light"; the quad, painting, rain and cloud backgrounds were removed). **No Apple Aerial videos** (Apple's, not
+  ours to host). A chime made with Web Audio. The tab title counts down, also from a background tab. `window.__timer.frame()`
   draws one frame for testing in a browser that isn't drawing (like `__campus.frame`).
 - **Bell schedule vs Calendar** (2026-10-01, Ethan: date features "fit better under calendar";
   keep it simple and effective). The Bell schedule answers "what time is it", the Calendar

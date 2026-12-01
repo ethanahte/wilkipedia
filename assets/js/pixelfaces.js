@@ -4,7 +4,7 @@
 // - hourglass: 48 grains drain at an even pace, one at a time (about one a minute in a
 //   50-minute block); every grain takes the same 1.2 s to fall, so a shorter block just drops them more often. The caller turns it over
 //   between blocks (see turnOver in timer.js).
-// - tree: every leaf falls once over the block, swaying down onto a pile; at the end it's
+// - tree (sixteen kinds, TREES): every leaf falls once over the block, swaying down onto a pile; at the end it's
 //   bare. When the next block starts there's a short rain and the leaves grow back.
 
 const hash = (a, b, c = 0) => {
@@ -82,9 +82,9 @@ const HG = (() => {
 const SAND = ['#FFD18A', '#FFB87F', '#FA9E6E'];
 const sand = (x, y) => { const h = (x * 7 + y * 13 + x * y) % 7; return SAND[h < 3 ? 0 : h < 6 ? 1 : 2]; };
 
-export function drawHourglass(ctx, W, H, { elapsed, total, done, turning }) {
+export function drawHourglass(ctx, W, H, { elapsed, total, done, turning, glass = '#ffffff' }) {
   const px = grid(ctx, W, H, 16, 28);
-  for (const [x, y] of HG.glass) px(x, y, '#ffffff', 0.07);
+  for (const [x, y] of HG.glass) px(x, y, glass, 0.07);
   for (const [x, y] of HG.shine) px(x, y, '#ffffff', 0.13);
   const n = HG.pile.length;
   // each grain takes 1.2 s to fall, whatever the block's length
@@ -105,7 +105,9 @@ export function drawHourglass(ctx, W, H, { elapsed, total, done, turning }) {
 
 // ── the trees (32 × 36) ──────────────────────────────────────────────────────────
 
-export const TREES = [['maple', 'Maple'], ['cherry', 'Cherry blossom'], ['birch', 'Birch'], ['oak', 'Oak'], ['pine', 'Pine']];
+export const TREES = [['maple', 'Maple'], ['cherry', 'Cherry blossom'], ['birch', 'Birch'], ['oak', 'Oak'], ['pine', 'Pine'],
+  ['willow', 'Willow'], ['ginkgo', 'Ginkgo'], ['jacaranda', 'Jacaranda'], ['apple', 'Apple'], ['redwood', 'Redwood'],
+  ['jmaple', 'Japanese maple'], ['banyan', 'Banyan'], ['palm', 'Palm'], ['baobab', 'Baobab'], ['acacia', 'Acacia'], ['olive', 'Olive']];
 const treeCache = {};
 
 function treeShape(kind) {
@@ -124,8 +126,8 @@ function treeShape(kind) {
       if (e2 <= dx) { err += dx; y0 += sy; }
     }
   };
-  const clumps = (list) => (x, y) => list.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r - hash(x, y, 1) * 1.6);
-  let inCrown, tones, holes = 0.05, base = [14, 17], sway = 1.6, fallTime = 3;
+  const clumps = (list, squash = 1) => (x, y) => list.some(([cx, cy, r]) => Math.hypot(x - cx, (y - cy) * squash) < r - hash(x, y, 1) * 1.6);
+  let inCrown, tones, holes = 0.05, base = [14, 17], sway = 1.6, fallTime = 3, fruit = null, fruitRate = 0.07;
 
   if (kind === 'cherry') {
     const bark = '#3F2B28', lit = '#5A3F3A';
@@ -161,6 +163,115 @@ function treeShape(kind) {
     const tiers = [[0, 9, 4.5], [4, 15, 7.5], [9, 21, 10.5], [14, 27, 13]];
     inCrown = (x, y) => tiers.some(([a, b, w]) => y >= a && y <= b && Math.abs(x - 15.5) < w * (y - a) / (b - a) + 0.6 - hash(x, y, 1));
     tones = [0x163D25, 0x1F5232, 0x2A673F, 0x3A7F50, 0x56A06A]; holes = 0.04;
+  } else if (kind === 'willow') {
+    // a low dome with long curtains of thin leaves hanging almost to the ground
+    const bark = '#4A3A28', lit = '#6B5538';
+    column(15, 16, 33, lit); column(16, 16, 33, bark); column(14, 31, 33, bark); column(17, 31, 33, bark);
+    line([15, 18], [9, 9], bark); line([16, 18], [22, 9], bark); line([15, 16], [14, 6], bark);
+    line([16, 16], [18, 6], bark); line([9, 9], [6, 8], bark); line([22, 9], [25, 8], bark);
+    inCrown = (x, y) => {
+      const dx = x - 15.5, dy = y - 9;
+      if ((dx * dx) / 156.25 + (dy * dy) / 56.25 < 1 - hash(x, y, 1) * 0.25) return true;
+      if (!(y > 8 && Math.abs(dx) < 13.5 && (Math.abs(dx) > 3.5 || y < 15) && hash(x, 0, 10) < 0.72)) return false;
+      return y <= 21 + hash(x, 0, 11) * 7 - Math.abs(dx) * 0.15;
+    };
+    tones = [0x4C7323, 0x648F2E, 0x80AA3C, 0xA0C553, 0xC4DC7A]; holes = 0.06; sway = 1.2; fallTime = 3.4;
+  } else if (kind === 'ginkgo') {
+    // an upright, uneven crown of golden fan leaves
+    const bark = '#5A4632', lit = '#7A6146';
+    column(15, 15, 33, lit); column(16, 15, 33, bark); column(14, 31, 33, bark); column(17, 31, 33, bark);
+    line([15, 24], [10, 17], bark); line([16, 22], [22, 15], bark); line([15, 19], [11, 11], bark);
+    line([16, 18], [20, 9], bark); line([15, 16], [15, 4], bark);
+    inCrown = clumps([[16, 11, 7.5], [10, 17, 5], [22, 15, 5], [11, 10, 5.2], [21, 8, 5], [15, 4, 4.6], [16, 17, 5]]);
+    tones = [0xC4850C, 0xDDA118, 0xEEBC2B, 0xF8D452, 0xFFE88A]; sway = 2; fallTime = 3.4;
+  } else if (kind === 'jacaranda') {
+    // a wide, flat umbrella of purple flowers on a forked trunk
+    const bark = '#47362D', lit = '#634C3F';
+    column(15, 19, 33, lit); column(16, 19, 33, bark); column(14, 31, 33, bark); column(17, 31, 33, bark);
+    line([15, 23], [8, 15], bark); line([8, 15], [4, 13], bark); line([16, 22], [23, 15], bark);
+    line([23, 15], [27, 13], bark); line([15, 19], [12, 9], bark); line([16, 19], [20, 9], bark);
+    inCrown = clumps([[16, 10, 6.5], [9, 12, 5.5], [23, 12, 5.5], [4, 13, 3.8], [28, 13, 3.8], [12, 7, 5], [20, 7, 5], [16, 6, 4.5]], 1.35);
+    tones = [0x55389A, 0x6E4FB4, 0x8B6CCB, 0xAA8EDD, 0xCBB5EE]; holes = 0.08; sway = 2.4; fallTime = 3.6;
+  } else if (kind === 'apple') {
+    // a round, compact crown with red apples in it (they fall too)
+    const bark = '#4E3524', lit = '#6E4C34';
+    column(15, 21, 33, lit); column(16, 21, 33, bark); column(14, 31, 33, bark); column(17, 31, 33, bark);
+    line([15, 24], [10, 18], bark); line([16, 23], [22, 17], bark); line([15, 21], [13, 12], bark); line([16, 21], [19, 11], bark);
+    inCrown = clumps([[16, 13, 8.6], [9, 15, 6], [23, 15, 6], [11, 9, 6], [21, 9, 6], [16, 7, 5.6]]);
+    tones = [0x2C5A1E, 0x3A7027, 0x4E8832, 0x69A140, 0x8FBD5A]; fruit = [0xC8302A, 0xE8493A];
+  } else if (kind === 'redwood') {
+    // very tall and narrow: a red-brown trunk and dark sprays in layers
+    const dark = '#5E2616', bark = '#7F3720', lit = '#A04B2C';
+    column(15, 4, 33, lit); column(16, 4, 33, bark);
+    column(14, 25, 33, lit); column(17, 25, 33, dark); column(13, 31, 33, dark); column(18, 31, 33, dark);
+    for (let y = 8; y <= 22; y += 4) {
+      const w = 3 + Math.floor((y - 8) / 3);
+      line([15, y], [15 - w, y + 1], bark); line([16, y], [16 + w, y + 1], bark);
+    }
+    inCrown = (x, y) => y >= 1 && y <= 25 && Math.abs(x - 15.5) < 1.5 + (y - 1) * 0.27 + Math.sin(y * 1.3) * 1.3 - hash(x, y, 1) * 1.2;
+    tones = [0x16381F, 0x1E4A2A, 0x2A5F36, 0x3A7546, 0x558E5C]; base = [13, 18]; sway = 1.2; fallTime = 3.2;
+  } else if (kind === 'jmaple') {
+    // a low, layered crown of deep red on a curving trunk
+    const bark = '#3E2A22', lit = '#5C4034';
+    column(15, 22, 33, lit); column(16, 22, 33, bark); column(14, 31, 33, bark); column(17, 31, 33, bark);
+    line([15, 24], [8, 17], bark); line([16, 23], [24, 16], bark); line([15, 22], [12, 12], bark);
+    line([16, 22], [20, 11], bark); line([8, 17], [4, 17], bark); line([24, 16], [28, 16], bark);
+    inCrown = clumps([[16, 11, 8], [8, 15, 6], [24, 14, 6], [11, 8, 5], [21, 8, 5], [4, 17, 3.5], [28, 16, 3.5]], 1.4);
+    tones = [0x7E1420, 0xA51E2A, 0xC92E35, 0xE24A45, 0xF27A62]; holes = 0.08; sway = 1.8;
+  } else if (kind === 'banyan') {
+    // a huge flat crown on a thick trunk, with roots hanging down from the branches
+    const bark = '#4F3B28', lit = '#6E5438', root = '#7A6246';
+    for (let x = 13; x <= 18; x++) column(x, 20, 33, x < 16 ? lit : bark);
+    column(12, 30, 33, bark); column(19, 30, 33, bark);
+    line([14, 22], [6, 15], bark); line([17, 22], [25, 15], bark); line([15, 20], [11, 8], bark); line([16, 20], [21, 8], bark);
+    for (const [x, top] of [[6, 16], [8, 17], [10, 18], [21, 18], [23, 17], [25, 16]]) column(x, top, hash(x, 0, 13) < 0.5 ? 33 : 28, root);
+    inCrown = clumps([[16, 10, 8], [7, 12, 6.5], [25, 12, 6.5], [3, 13, 4], [29, 13, 4], [11, 6, 5.5], [21, 6, 5.5]], 1.3);
+    tones = [0x1F4A1C, 0x2B6125, 0x3B7A30, 0x55963F, 0x7BB25A]; base = [12, 19];
+  } else if (kind === 'palm') {
+    // a leaning, ringed trunk with long fronds and coconuts at the top
+    const ring = '#8A6A45', lit = '#A8875C';
+    for (let y = 9; y <= 33; y++) {
+      const x = 14 + Math.round(((33 - y) / 24) ** 2 * 5);
+      put(x, y, y % 2 === 0 ? ring : lit); put(x + 1, y, y % 2 === 0 ? lit : ring);
+    }
+    for (const [x, y] of [[18, 10], [20, 10], [19, 11]]) put(x, y, '#6B4A2A');
+    const fronds = new Set();
+    for (const [deg, len] of [[-160, 11], [-125, 10], [-80, 7], [-40, 10], [-10, 12], [15, 11], [165, 12], [190, 11]]) {
+      const a = deg * Math.PI / 180;
+      for (let i = 0; i <= len * 2; i++) {
+        const t = i / 2, x = Math.round(19.5 + Math.cos(a) * t), y = Math.round(8 + Math.sin(a) * t + 0.045 * t * t);
+        fronds.add(x + ',' + y);
+        if (i % 2 === 0 && t > 2) fronds.add(x + ',' + (y + 1));
+      }
+    }
+    inCrown = (x, y) => fronds.has(x + ',' + y);
+    tones = [0x2E6B2A, 0x3D8533, 0x52A03F, 0x6FBA4F, 0x96D06A]; holes = 0; sway = 1.4;
+  } else if (kind === 'baobab') {
+    // a huge bottle-shaped trunk with a small crown of branches at the top
+    const bark = '#8C6F5A', lit = '#AC8F78', dark = '#6E5444';
+    for (let y = 13; y <= 33; y++) {
+      const half = 3 + (y - 13) / 20 * 2.2;
+      for (let x = Math.round(15.5 - half); x <= Math.round(15.5 + half); x++) put(x, y, x < 14.5 ? lit : x > 17 ? dark : bark);
+    }
+    line([13, 13], [8, 8], bark); line([8, 8], [5, 9], bark); line([13, 13], [10, 5], bark);
+    line([18, 13], [23, 8], bark); line([23, 8], [26, 9], bark); line([18, 13], [21, 5], bark); line([15, 13], [15, 3], bark);
+    inCrown = clumps([[8, 7, 3.5], [10, 4, 3], [23, 7, 3.5], [21, 4, 3], [15, 3, 3.2], [5, 9, 2.6], [26, 9, 2.6]]);
+    tones = [0x3D5A1E, 0x4F7027, 0x678A33, 0x83A444, 0xA6BF62]; holes = 0.1; base = [10, 21];
+  } else if (kind === 'acacia') {
+    // the savanna's flat umbrella on a thin, forked trunk
+    const bark = '#4A3626', lit = '#6A5038';
+    column(15, 18, 33, lit); column(16, 18, 33, bark); column(14, 31, 33, bark); column(17, 31, 33, bark);
+    line([15, 19], [9, 10], bark); line([16, 19], [23, 10], bark); line([15, 21], [12, 11], bark); line([16, 20], [19, 10], bark);
+    inCrown = (x, y) => ((x - 16) ** 2) / 210.25 + ((y - 8) ** 2) / 14.44 < 1 - hash(x, y, 1) * 0.3;
+    tones = [0x4F6B23, 0x66832C, 0x7F9C38, 0x9DB44C, 0xBFCC6E]; sway = 1.4;
+  } else if (kind === 'olive') {
+    // a gnarled, twisting trunk under a soft, silvery crown with dark olives
+    const bark = '#5A4C3C', lit = '#7E6E5A';
+    for (let x = 14; x <= 17; x++) for (let y = 24; y <= 33; y++) if (hash(x, y, 14) > 0.15 || y > 30) put(x, y, x < 16 ? lit : bark);
+    line([14, 26], [12, 20], lit); line([12, 20], [14, 15], lit); line([17, 25], [19, 19], bark); line([19, 19], [17, 14], bark);
+    line([14, 15], [10, 11], bark); line([17, 14], [22, 10], bark); line([15, 18], [16, 8], bark);
+    inCrown = clumps([[16, 11, 7.5], [10, 13, 5.5], [22, 13, 5.5], [12, 7, 5], [20, 7, 5]]);
+    tones = [0x4E5E3C, 0x66764F, 0x7F9066, 0x9CAB84, 0xBFCBA8]; holes = 0.12; fruit = [0x2E2A3A, 0x45395A]; fruitRate = 0.04;
   } else {                                                    // maple
     const bark = '#4E2C1B', lit = '#6E4129';
     column(15, 18, 33, lit); column(16, 18, 33, bark); column(14, 30, 33, bark); column(17, 30, 33, bark);
@@ -181,7 +292,9 @@ function treeShape(kind) {
     for (let x = 0; x < 32; x++) {
       if (!inCrown(x, y) || hash(x, y, 2) <= holes) continue;
       const shade = 2 + (hash(x, y, 3) - 0.5) * 2.2 - (x - 16) / 16 * 0.9 - (y - 11) / 12;
-      leaves.push({ x, y, c: hex(tones[Math.max(0, Math.min(4, Math.round(shade)))]), k: hash(x, y, 4), d: Math.hypot(x - 15.5, y - 14) });
+      let tone = tones[Math.max(0, Math.min(4, Math.round(shade)))];
+      if (fruit && hash(x, y, 11) < fruitRate) tone = fruit[hash(x, y, 12) < 0.5 ? 0 : 1];
+      leaves.push({ x, y, c: hex(tone), k: hash(x, y, 4), d: Math.hypot(x - 15.5, y - 14) });
     }
   }
   leaves.sort((a, b) => a.k - b.k);                         // a scattered order, so the crown thins evenly
@@ -190,7 +303,7 @@ function treeShape(kind) {
 
   const inBase = (x) => x >= base[0] && x <= base[1];
   const slots = [];
-  for (let x = 7; x <= 24; x++) if (!(kind === 'oak' && inBase(x))) slots.push([x, 33]);
+  for (let x = 7; x <= 24; x++) if (!(['oak', 'redwood', 'banyan', 'baobab'].includes(kind) && inBase(x))) slots.push([x, 33]);
   for (let x = 10; x <= 21; x++) if (!inBase(x)) slots.push([x, 32]);
   for (let x = 12; x <= 19; x++) if (!inBase(x)) slots.push([x, 31]);
   slots.sort((a, b) => b[1] - a[1] || Math.abs(a[0] - 15.5) - Math.abs(b[0] - 15.5));
