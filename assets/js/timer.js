@@ -140,7 +140,7 @@ function drawFace(canvas, now, glass = '#ffffff') {
     drawHourglass(ctx, W, H, { elapsed: el, total: total(), done: S.done, turning: now < f.turnUntil, glass });
   } else if (P.face === 'drink') {
     const r = (now - f.renewed) / 1000;
-    drawDrink(ctx, W, H, { kind: P.drink, elapsed: el, total: total(), done: S.done, glass,
+    drawDrink(ctx, W, H, { kind: P.drink, elapsed: el, total: total(), done: S.done, glass, t: lessMotion() ? 0 : now / 1000,
                            renewal: r < DRINK_RENEWAL ? r : Infinity });
   } else if (P.face === 'candle') {
     const r = (now - f.renewed) / 1000;

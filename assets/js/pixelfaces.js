@@ -468,12 +468,14 @@ export function drawCandle(ctx, W, H, { elapsed, total, done, renewal = Infinity
 }
 
 // ── the drinks (24 × 36) ─────────────────────────────────────────────────────────
-// Boba milk tea, lemonade in a mason jar, and an iced matcha latte. Over the block the
+// Boba milk tea, lemonade in a mason jar, an iced matcha latte, iced coffee, strawberry
+// milk and hot cocoa. Over the block the
 // drink goes down as if sipped through the straw (the boba's pearls go last). When the
 // next block starts it's made again, like at a bar but with no hands: the straw comes
 // out, the ingredients go in one by one (pearls drop, syrup runs down the sides, the tea
 // pours), and the straw goes back in.
-export const DRINKS = [['boba', 'Boba tea'], ['lemonade', 'Lemonade'], ['matcha', 'Matcha latte']];
+export const DRINKS = [['boba', 'Boba tea'], ['lemonade', 'Lemonade'], ['matcha', 'Matcha latte'],
+  ['coffee', 'Iced coffee'], ['strawberry', 'Strawberry milk'], ['cocoa', 'Hot cocoa']];
 export const DRINK_RENEWAL = 4.6;
 const drinkCache = {};
 
@@ -482,7 +484,7 @@ function drinkShape(kind) {
   const cells = [];          // the drink: { x, y, c, cat }
   const walls = [];          // the glass, drawn over the drink: [x, y, colour, alpha]
   const objects = [];        // things in it that float and sink: { cells: [[dx, dy, c]], y, rest, half, drop: [from, to] }
-  let span, surface, straw = [], phases, pourX = 12, lastCat = null;
+  let span, surface, straw = [], phases, pourX = 12, lastCat = null, steam = false;
 
   const strawLine = ([x0, y0], [x1, y1], colour) => {
     const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
@@ -502,7 +504,70 @@ function drinkShape(kind) {
   };
   const cube = (light, mid, edge) => [[-1, -1, light], [0, -1, light], [1, -1, mid], [-1, 0, light], [0, 0, mid], [1, 0, edge], [-1, 1, mid], [0, 1, edge], [1, 1, edge]];
 
-  if (kind === 'lemonade') {
+  if (kind === 'coffee') {
+    // a tumbler of iced coffee with cream swirled in from the top
+    span = [13, 33]; surface = 14;
+    for (let y = 13; y <= 33; y++) {
+      walls.push([5, y, '#D3D9DA', 0.9], [18, y, '#B9C2C3', 0.9]);
+      if (y < surface) continue;
+      for (let x = 6; x <= 17; x++) {
+        const h = hash(x, y, 51), wisp = hash(x, 0, 52) < 0.35 && y <= 24 && h < (25 - y) / 9;
+        if (h < (20 - y) / 6 || wisp) cells.push({ x, y, cat: 'cream', c: h < 0.15 ? '#E3CDB0' : '#F2E6D3' });
+        else cells.push({ x, y, cat: 'coffee', c: x === 6 ? '#6A4326' : x === 17 ? '#2C190F' : h < 0.3 ? '#4A2C1A' : '#3A2214' });
+      }
+    }
+    for (let x = 5; x <= 18; x++) walls.push([x, 34, '#C3CBCC', 1], [x, 35, '#A9B3B4', 1]);
+    const ice = cube('#EFE6DA', '#D3C2AE', '#B8A48D');
+    objects.push(
+      { cells: ice, y: 16, rest: 31, half: 1, x: 8, drop: [0.5, 1.0] },
+      { cells: ice, y: 15, rest: 31, half: 1, x: 14, drop: [0.65, 1.15] },
+      { cells: ice, y: 19, rest: 28, half: 1, x: 11, drop: [0.8, 1.3] });
+    strawLine([13, 26], [17, 3], (i, k) => (k ? '#4A4A4A' : '#2A2A2A'));
+    phases = [{ cat: 'coffee', mode: 'fill', from: 1.3, to: 2.8, colour: '#4A2C1A' },
+              { cat: 'cream', mode: 'drizzle', from: 2.9, to: 3.8 }];
+  } else if (kind === 'strawberry') {
+    // a round-bottomed glass: strawberry purée at the bottom, pink milk over it
+    const left = (y) => (y === 33 ? 7 : y === 32 ? 6 : 5);
+    span = [12, 33]; surface = 13;
+    for (let y = 12; y <= 33; y++) {
+      const l = left(y), r = 23 - l;
+      walls.push([l, y, '#E4D6DA', 0.9], [r, y, '#CDBCC1', 0.9]);
+      if (y < surface) continue;
+      for (let x = l + 1; x < r; x++) {
+        const h = hash(x, y, 61);
+        if (y >= 29 || (y >= 27 && h < (y - 26) / 3)) cells.push({ x, y, cat: 'berry', c: h < 0.12 ? '#FFE08A' : h < 0.5 ? '#D8344A' : '#E85A6B' });
+        else cells.push({ x, y, cat: 'milk', c: x === l + 1 ? '#FFF0F3' : x === r - 1 ? '#EBB3BF' : y < 19 ? '#FBE0E5' : '#F7C9D2' });
+      }
+    }
+    for (let x = 7; x <= 16; x++) walls.push([x, 34, '#CDBCC1', 1]);
+    const slice = disc(2, '#E0435A', '#F27C8C', '#FFC9D2', '#FFEFF2');
+    objects.push(
+      { cells: slice, y: 17, rest: 27, half: 2, x: 9, drop: [0.5, 1.0] },
+      { cells: slice, y: 21, rest: 27, half: 2, x: 15, drop: [0.65, 1.15] },
+      { cells: slice, y: 24, rest: 27, half: 2, x: 11, drop: [0.8, 1.3] });
+    strawLine([13, 24], [18, 2], (i) => (Math.floor(i / 2) % 2 ? '#FFFFFF' : '#F06A8A'));
+    phases = [{ cat: 'berry', mode: 'fill', from: 1.4, to: 2.2, colour: '#D8344A' },
+              { cat: 'milk', mode: 'fill', from: 2.3, to: 3.8, colour: '#FBE0E5' }];
+  } else if (kind === 'cocoa') {
+    // a glass mug of hot cocoa under whipped cream, marshmallows and steam
+    span = [9, 32]; surface = 9; steam = true;
+    for (let y = 12; y <= 32; y++) walls.push([5, y, '#E2D8CF', 0.9], [17, y, '#CBBFB4', 0.9]);
+    for (let x = 5; x <= 17; x++) walls.push([x, 33, '#CBBFB4', 1]);
+    for (const [x, y] of [[18, 15], [19, 15], [20, 16], [20, 17], [20, 18], [20, 19], [19, 20], [18, 20]]) walls.push([x, y, '#D5CABF', 0.9]);
+    for (let y = 14; y <= 32; y++) for (let x = 6; x <= 16; x++) {
+      cells.push({ x, y, cat: 'cocoa', c: x === 6 ? '#8E5A38' : x === 16 ? '#5A2F1A' : y === 14 ? '#8A5636' : hash(x, y, 71) < 0.3 ? '#6B3A22' : '#7A4429' });
+    }
+    for (const [y, a, b] of [[13, 6, 16], [12, 6, 16], [11, 7, 15], [10, 8, 14], [9, 10, 12]]) for (let x = a; x <= b; x++) {
+      const h = hash(x, y, 72);
+      cells.push({ x, y, cat: 'cream', air: y < 12, k: hash(x, y, 73), c: h < 0.15 ? '#8A5A3A' : x >= b - 1 ? '#EFE7DA' : '#FFFDF7' });
+    }
+    const mallow = [[0, 0, '#FFFFFF'], [1, 0, '#F6E3E8'], [0, 1, '#F6E3E8'], [1, 1, '#E9CFD6']];
+    objects.push({ cells: mallow, y: 9, rest: 31, half: 1, x: 7, drop: [3.6, 4.0], melts: true },
+                 { cells: mallow, y: 10, rest: 31, half: 1, x: 14, drop: [3.75, 4.15], melts: true });
+    phases = [{ cat: 'cocoa', mode: 'fill', from: 0.6, to: 2.5, colour: '#7A4429' },
+              { cat: 'cream', mode: 'drop', from: 2.6, to: 3.5 }];
+    pourX = 11;
+  } else if (kind === 'lemonade') {
     // a mason jar
     const left = (y) => (y === 14 || y === 33 ? 6 : y === 15 || y === 32 ? 5 : 4);
     span = [14, 33]; surface = 15;
@@ -592,12 +657,13 @@ function drinkShape(kind) {
     e.top = Math.min(e.top, c.y); e.bottom = Math.max(e.bottom, c.y);
   }
   const colTop = {};
-  for (const c of cells) if (c.cat === 'syrup') colTop[c.x] = Math.min(colTop[c.x] ?? 99, c.y);
-  return (drinkCache[kind] = { cells, walls, objects, straw, phases, extent, colTop, span, surface, pourX, lastCat });
+  for (const c of cells) colTop[c.cat + c.x] = Math.min(colTop[c.cat + c.x] ?? 99, c.y);
+  for (const c of cells) c.k ??= hash(c.x, c.y, 34);
+  return (drinkCache[kind] = { cells, walls, objects, straw, phases, extent, colTop, span, surface, pourX, lastCat, steam });
 }
 
 /** `renewal`: seconds since the block started if it's being made again, else Infinity. */
-export function drawDrink(ctx, W, H, { kind, elapsed, total, done, renewal = Infinity, glass = '#ffffff' }) {
+export function drawDrink(ctx, W, H, { kind, elapsed, total, done, renewal = Infinity, glass = '#ffffff', t = 0 }) {
   const d = drinkShape(kind);
   const px = grid(ctx, W, H, 24, 36);
   const [top, bottom] = d.span;
@@ -611,7 +677,7 @@ export function drawDrink(ctx, W, H, { kind, elapsed, total, done, renewal = Inf
   const lastGone = d.lastCat ? Math.max(0, (frac - 0.82) / 0.18) : 0;
 
   // the empty glass
-  for (const c of d.cells) px(c.x, c.y, glass, 0.07);
+  for (const c of d.cells) if (!c.air) px(c.x, c.y, glass, 0.07);
   for (let y = top; y < d.surface; y++) for (const c of d.cells) if (c.y === d.surface) px(c.x, y, glass, 0.07);
 
   let surfaceNow = level;
@@ -632,15 +698,15 @@ export function drawDrink(ctx, W, H, { kind, elapsed, total, done, renewal = Inf
         } else {
           // syrup runs down the sides from the top of each stripe
           const t0 = ph.from + hash(c.x, 0, 35) * (ph.to - ph.from) * 0.3;
-          const len = e.bottom - (d.colTop[c.x] ?? e.top) + 1;
-          if ((s - t0) / ((ph.to - ph.from) * 0.7) * len >= c.y - (d.colTop[c.x] ?? e.top)) px(c.x, c.y, c.c);
+          const start = d.colTop[c.cat + c.x] ?? e.top, len = e.bottom - start + 1;
+          if ((s - t0) / ((ph.to - ph.from) * 0.7) * len >= c.y - start) px(c.x, c.y, c.c);
         }
       }
       if (ph.mode === 'fill' && p > 0 && p < 1) {
         const fy = Math.round(e.bottom + 1 - (e.bottom + 1 - e.top) * smooth(p));
         for (let y = 0; y < fy; y++) px(d.pourX, y, ph.colour, 0.95);            // the pour
         surfaceNow = Math.min(surfaceNow, fy);
-      } else if (ph.mode === 'fill' && p >= 1) surfaceNow = Math.min(surfaceNow, e.top);
+      } else if (p >= 1) surfaceNow = Math.min(surfaceNow, e.top);
     }
   } else {
     const order = d.lastCat ? d.cells.filter((c) => c.cat === d.lastCat).sort((a, b) => a.k - b.k) : [];
@@ -653,6 +719,7 @@ export function drawDrink(ctx, W, H, { kind, elapsed, total, done, renewal = Inf
 
   // things in the drink float at the surface or rest on the bottom
   for (const o of d.objects) {
+    if (o.melts && !remake && level > bottom - 8) continue;     // marshmallows melt into the last of it
     let y = Math.min(o.rest, Math.max(o.y, surfaceNow + o.half));
     if (remake) {
       if (s < o.drop[0]) continue;
@@ -677,6 +744,13 @@ export function drawDrink(ctx, W, H, { kind, elapsed, total, done, renewal = Inf
     }
   }
   for (const [x, y, c, a] of d.walls) px(x, y, c, a);
+  // steam off a hot drink, while there's some left and it isn't being made
+  if (d.steam && !remake && !done && level <= bottom - 6) {
+    for (let i = 0; i < 3; i++) for (let k = 0; k < 5; k++) {
+      const ph = (t * 0.7 + i * 0.33 + k * 0.2) % 1;
+      px(8 + i * 3 + Math.round(Math.sin(ph * 6 + i) * 1.2), Math.round(level - 2 - ph * 9), '#ffffff', 0.22 * (1 - ph));
+    }
+  }
   // a glint down the glass
   for (let y = top + 2; y < bottom - 2; y++) if (y % 7 < 4) px(d.cells.find((c) => c.y === y)?.x ?? 0, y, '#ffffff', 0.18);
 }
