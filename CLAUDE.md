@@ -143,8 +143,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   the running timer `wilkipedia-timer-state` (so a refresh keeps it). A plan is blocks (focus/break, name, minutes)
   × rounds, with "skip the last break"; presets Study 15/10, Pomodoro, Deep work, SAT practice (the digital SAT's
   timing, as in data/sat.json) and Single timer. Faces: a ring (just the arc, no track), a pixel hourglass (48 grains
-  drain one at a time, about one a minute in 50 minutes; turns over between blocks) a pixel candle (burns down and drips; at a new block it goes out in a curl of smoke, the wax flows back up into a
-  tall candle and a spark relights it; `drawCandle`), a drink (boba tea, lemonade, iced matcha latte, iced coffee, strawberry milk, hot cocoa with steam, `DRINKS`/`drawDrink`: it goes down as if
+  drain one at a time, about one a minute in 50 minutes; turns over between blocks, and the sand then slides down onto
+  the slopes, each grain keeping its colour, so there's no jump) a pixel candle (burns down and drips; at a new block it goes out in a curl of smoke, the wax flows back up into a
+  tall candle and a spark relights it; `drawCandle`), a drink (boba tea, lemonade, iced matcha latte, iced coffee, strawberry milk, hot cocoa with steam, cherry lemonade, a sunset mocktail, fizzy pink lemonade, a pumpkin spice latte; `DRINKS`/`drawDrink`: it goes down as if
   sipped, boba pearls last; at a new block it's remade like at a bar with no hands: straw out, ingredients in one by one,
   pours, straw back in), or a pixel tree (sixteen kinds,
   `TREES`: maple, cherry blossom, birch, oak, pine, willow, ginkgo, jacaranda, apple, redwood, Japanese maple, banyan,
