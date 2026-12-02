@@ -488,16 +488,22 @@ export function drawCandle(ctx, W, H, { elapsed, total, done, renewal = Infinity
 
 // ── the drinks (24 × 36) ─────────────────────────────────────────────────────────
 // Boba milk tea, lemonade in a mason jar, an iced matcha latte, iced coffee, strawberry
-// milk, hot cocoa, cherry lemonade, a sunset mocktail, pink lemonade and a pumpkin spice latte. Over the block the
+// milk, hot cocoa, cherry lemonade, a sunset mocktail, pink lemonade, a pumpkin spice latte, and three hot
+// teas (green, black and oolong) that steep from clear water to their colour when they're made. Over the block the
 // drink goes down as if sipped through the straw (the boba's pearls go last). When the
 // next block starts it's made again, like at a bar but with no hands: the straw comes
 // out, the ingredients go in one by one (pearls drop, syrup runs down the sides, the tea
 // pours), and the straw goes back in.
 export const DRINKS = [['boba', 'Boba tea'], ['lemonade', 'Lemonade'], ['matcha', 'Matcha latte'],
   ['coffee', 'Iced coffee'], ['strawberry', 'Strawberry milk'], ['cocoa', 'Hot cocoa'], ['cherry', 'Cherry lemonade'],
-  ['sunset', 'Sunset mocktail'], ['pink', 'Pink lemonade'], ['pumpkin', 'Pumpkin spice latte']];
+  ['sunset', 'Sunset mocktail'], ['pink', 'Pink lemonade'], ['pumpkin', 'Pumpkin spice latte'],
+  ['greentea', 'Green tea'], ['blacktea', 'Black tea'], ['oolong', 'Oolong']];
 export const DRINK_RENEWAL = 4.6;
 const drinkCache = {};
+const mixHex = (a, b, t) => {
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('');
+};
 
 function drinkShape(kind) {
   if (drinkCache[kind]) return drinkCache[kind];
@@ -526,7 +532,31 @@ function drinkShape(kind) {
 
   const berry = (light, mid, dark) => [[0, -1, mid], [-1, 0, mid], [0, 0, light], [1, 0, dark], [0, 1, dark], [-1, -1, light], [1, -1, mid], [-1, 1, mid], [1, 1, dark]];
   const ball = (light, mid, edge) => [[0, -1, light], [-1, 0, light], [0, 0, light], [1, 0, mid], [0, 1, mid], [-1, -1, mid], [1, -1, mid], [-1, 1, mid], [1, 1, edge]];
-  if (kind === 'cherry') {
+  const TEAS = {
+    greentea: { tea: ['#E8EFAE', '#D4DE7A', '#B9C65A', '#C6D26A'], pale: '#F4F6E4', leaf: ['#7DBE4E', '#5E9E3A', '#3F7A28'] },
+    blacktea: { tea: ['#D2683A', '#B5471E', '#8E3415', '#A23E19'], pale: '#F3E7DC', leaf: ['#5A3A24', '#3A2618', '#2A1A10'] },
+    oolong: { tea: ['#F0C070', '#E0A040', '#C07F25', '#D3923A'], pale: '#F7EEDC', leaf: ['#8C8640', '#6E6A2E', '#4E4A20'] },
+  };
+  if (TEAS[kind]) {
+    // hot tea in a glass teacup on a saucer: leaves drop in, the water pours clear, then it steeps
+    const T = TEAS[kind], left = (y) => (y >= 31 ? 7 : y >= 28 ? 6 : 5);
+    span = [14, 31]; surface = 15; steam = true;
+    for (let y = 14; y <= 31; y++) {
+      const l = left(y), r = 23 - l;
+      walls.push([l, y, '#E6E2DC', 0.9], [r, y, '#CBC5BD', 0.9]);
+      if (y < surface) continue;
+      for (let x = l + 1; x < r; x++) cells.push({ x, y, cat: 'tea', c: x === l + 1 ? T.tea[0] : x === r - 1 ? T.tea[2] : y >= 27 ? T.tea[3] : T.tea[1] });
+    }
+    for (let x = 7; x <= 16; x++) walls.push([x, 32, '#CBC5BD', 1]);
+    for (const [x, y] of [[19, 17], [20, 18], [20, 19], [20, 20], [19, 21]]) walls.push([x, y, '#D8D2CA', 0.9]);
+    for (let x = 3; x <= 20; x++) walls.push([x, 33, x <= 5 ? '#F4F0EA' : '#E8E2DA', 1]);
+    for (let x = 5; x <= 18; x++) walls.push([x, 34, '#CFC6BB', 1]);
+    const leaf = [[-1, 0, T.leaf[1]], [0, 0, T.leaf[0]], [1, 0, T.leaf[1]], [0, 1, T.leaf[2]], [1, -1, T.leaf[2]]];
+    for (const [x, y, rest, a] of [[8, 19, 30, 0.5], [14, 22, 30, 0.65], [11, 25, 29, 0.8], [16, 28, 30, 0.95], [9, 29, 30, 1.1]]) {
+      objects.push({ cells: leaf, y, rest, half: 1, x, drop: [a, a + 0.45] });
+    }
+    phases = [{ cat: 'tea', mode: 'fill', from: 1.5, to: 2.7, colour: T.pale, steep: [2.7, 4.3], pale: T.pale }];
+  } else if (kind === 'cherry') {
     // a mason jar of lemon water with cherries, under a lid with mint sticking out
     const left = (y) => (y === 14 || y === 33 ? 6 : y === 15 || y === 32 ? 5 : 4);
     span = [14, 33]; surface = 15;
@@ -820,7 +850,9 @@ export function drawDrink(ctx, W, H, { kind, elapsed, total, done, renewal = Inf
         if (c.cat !== ph.cat || s < ph.from) continue;
         if (ph.mode === 'fill') {
           const fy = Math.round(e.bottom + 1 - (e.bottom + 1 - e.top) * smooth(p));
-          if (c.y >= fy) px(c.x, c.y, c.c);
+          // tea: clear water first, then its colour comes through as it steeps
+          const col = ph.steep ? mixHex(ph.pale, c.c, smooth((s - ph.steep[0]) / (ph.steep[1] - ph.steep[0]))) : c.c;
+          if (c.y >= fy) px(c.x, c.y, col);
         } else if (ph.mode === 'drop') {
           // bottom first, each falling in from above the glass
           const t0 = ph.from + (e.bottom - c.y) / Math.max(1, e.bottom - e.top) * (ph.to - ph.from) * 0.65 + c.k * 0.12;
