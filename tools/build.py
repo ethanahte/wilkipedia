@@ -709,17 +709,28 @@ def _long_date(iso):
     return f"{d:%B} {d.day}, {d.year}"
 
 
-def vocab_tool_rows(slug):
-    m = vocab_maps().get(slug)
-    if not m:
-        return ""
+def _vocab_row(m, href, class_link=""):
     terms = sum(1 for d in m["defs"] if d[3] == "term")
-    return (f'<ol class="gl-rows tool-rows"><li class="gl-row"><div class="gl-text">'
-            f'<a class="gl-title" href="vocab-map/">{e(m["title"])}</a>'
+    return (f'<li class="gl-row"><div class="gl-text">'
+            f'<a class="gl-title" href="{href}">{e(m["title"])}</a>'
             f'<p class="gl-note">{terms} terms from {e(m["covers"])}, as a tree you open branch by branch. '
             f'Click a term to read its definition; tick the ones you know.</p>'
-            f'<p class="gl-who">Study tool · By {e(m["by"])} · {e(_long_date(m["made"]))}</p></div>'
-            f'<div class="gl-files"><a href="vocab-map/">Open</a></div></li></ol>')
+            f'<p class="gl-who">Study tool{" · " + class_link if class_link else ""} · By {e(m["by"])} · {e(_long_date(m["made"]))}</p></div>'
+            f'<div class="gl-files"><a href="{href}">Open</a></div></li>')
+
+
+def vocab_tool_rows(slug):
+    """The class page's row (its "Study guides & resources" section)."""
+    m = vocab_maps().get(slug)
+    return f'<ol class="gl-rows tool-rows">{_vocab_row(m, "vocab-map/")}</ol>' if m else ""
+
+
+def vocab_tool_section(courses):
+    """The Study guides page's "Study tools" section: every vocabulary map, with its class."""
+    rows = "".join(_vocab_row(m, f"../courses/{slug}/vocab-map/", f'<a href="../courses/{slug}/">{e(courses[slug]["name"])}</a>')
+                   for slug, m in vocab_maps().items() if slug in courses)
+    return (f'<section class="entry-sec"><h2>Study tools</h2><p class="sec-sub">Interactive tools students made for a class.</p>'
+            f'<ol class="gl-rows">{rows}</ol></section>') if rows else ""
 
 
 def _outline_list(text):
@@ -838,7 +849,7 @@ def build_teachers(teachers, courses):
 """, desc=f"{t['name']} at Wilcox High School: classes, room and schedule, and what students say about each class.", data={"page": "teacher"})
 
 
-def build_static():
+def build_static(courses):
     page("bounties/", "Bounty board", """
 <h1>Bounty board</h1>
 <div id="gate" class="card gate" hidden>
@@ -1292,6 +1303,7 @@ def build_static():
     <div class="gv-legend" id="gv-legend" role="group" aria-label="What the dots are. Click a kind of resource to hide or show it."></div>
   </div>
 </div>
+{vocab_tool_section(courses)}
 <section class="entry-sec"><h2>All study guides</h2><p class="sec-sub">The same guides as a list, by subject and class.</p><div id="gv-list"><div class="meta">Loading…</div></div>
   <p class="gl-acts"><a class="add-link" href="../submit/?kind=resource">Share a study guide →</a> <a class="add-link" href="../requests/">See what students are asking for →</a></p></section>""", active="guides/", script="guides.js",
          desc="Every study guide Wilcox students have shared, shown as a connected graph by class and topic.")
@@ -1753,7 +1765,7 @@ def main():
     build_vocab_maps(depts, courses)
     build_merged_redirects(courses)
     build_teachers(teachers, courses)
-    build_static()
+    build_static(courses)
     build_sat()
     build_seo(courses, teachers, depts)
     build_campus()
