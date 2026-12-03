@@ -668,7 +668,7 @@ def build_courses(depts, courses):
   <div id="teachers" class="teachers dyn"></div>
 </section>
 
-<section id="s-resources" class="c-sec">{sec_head("resources", "Study guides &amp; resources")}<div id="resources" class="dyn"></div></section>
+<section id="s-resources" class="c-sec">{sec_head("resources", "Study guides &amp; resources")}{vocab_tool_rows(c["slug"])}<div id="resources" class="dyn"></div></section>
 <section id="s-requests" class="c-sec">{sec_head("requests", "Requests", "What students in this class are asking for. Tap “Me too” on the ones you need too, so the people who make guides know what to make next.")}<div id="class-requests" class="dyn rq-class"></div></section>
 <section id="s-tips" class="c-sec">{sec_head("tips", "Tips from past students")}<div id="tips" class="dyn"></div></section>
 <section id="s-summer" class="c-sec">{sec_head("summer", "Summer homework")}<div id="summer" class="dyn"></div></section>
@@ -691,6 +691,96 @@ def build_courses(depts, courses):
              active="subjects/", script="course.js",
              data={"slug": c["slug"], "name": c["name"], "teachers": c["teachers"],
                    "teacherSlugs": {t: slugify(t) for t in c["teachers"]}})
+
+
+# Vocabulary maps (Ethan, 2026-12-02): a class's vocabulary as a tree with each term's definition,
+# from data/vocab/<course slug>.json (tools/vocab_map.py explains the file). A study tool, so it sits
+# with the class's study guides: a row in its "Study guides & resources" section, and its own page at
+# courses/<slug>/vocab-map/. vocabmap.js draws the tree; the page also lists every term as plain HTML
+# so it reads without JavaScript.
+def vocab_maps():
+    return {m["course"]: m for m in (json.loads(p.read_text(encoding="utf-8"))
+                                     for p in sorted((DATA / "vocab").glob("*.json")))}
+
+
+def _long_date(iso):
+    import datetime as dt
+    d = dt.date.fromisoformat(iso)
+    return f"{d:%B} {d.day}, {d.year}"
+
+
+def vocab_tool_rows(slug):
+    m = vocab_maps().get(slug)
+    if not m:
+        return ""
+    terms = sum(1 for d in m["defs"] if d[3] == "term")
+    return (f'<ol class="gl-rows tool-rows"><li class="gl-row"><div class="gl-text">'
+            f'<a class="gl-title" href="vocab-map/">{e(m["title"])}</a>'
+            f'<p class="gl-note">{terms} terms from {e(m["covers"])}, as a tree you open branch by branch. '
+            f'Click a term to read its definition; tick the ones you know.</p>'
+            f'<p class="gl-who">Study tool · By {e(m["by"])} · {e(_long_date(m["made"]))}</p></div>'
+            f'<div class="gl-files"><a href="vocab-map/">Open</a></div></li></ol>')
+
+
+def _outline_list(text):
+    """The outline as nested lists, for reading without JavaScript."""
+    root, stack = {"name": "", "kids": []}, []
+    stack.append((-1, root))
+    for raw in text.split("\n"):
+        if not raw.strip():
+            continue
+        depth = (len(raw) - len(raw.lstrip(" "))) // 2
+        t = re.sub(r"^\[[^\]]+\]\s*", "", raw.strip()).rstrip("*").strip()
+        group = t.startswith("# ")
+        node = {"name": t[2:] if group else t, "group": group, "kids": []}
+        while stack[-1][0] >= depth:
+            stack.pop()
+        stack[-1][1]["kids"].append(node)
+        stack.append((depth, node))
+
+    def ul(nodes):
+        return "<ul>" + "".join(f'<li>{"<b>" + e(n["name"]) + "</b>" if n["group"] else e(n["name"])}'
+                                 f'{ul(n["kids"]) if n["kids"] else ""}</li>' for n in nodes) + "</ul>"
+    top = root["kids"][0]["kids"] if root["kids"] else []
+    return "".join(f'<section><h3>{e(u["name"])}</h3>{ul(u["kids"])}</section>' for u in top)
+
+
+def build_vocab_maps(depts, courses):
+    dept_name = {d["slug"]: short_dept(d["name"]) for d in depts}
+    for slug, m in vocab_maps().items():
+        c = courses.get(slug)
+        if not c:
+            continue
+        path = f"courses/{slug}/vocab-map/"
+        terms = sum(1 for d in m["defs"] if d[3] == "term")
+        page(path, m["title"], f"""
+{crumbs([("All classes", "../../../subjects/"), (dept_name[c["department"]], f"../../../subjects/{c['department']}/"), (c["name"], "../")], m["title"], path)}
+<header class="vm-head">
+  <p class="vm-kicker">Study tool · {e(c["name"])}</p>
+  <h1>{e(m["title"])}</h1>
+  <p class="vm-lede">{terms} terms from {e(m["covers"])}, grouped into a tree. Open a branch, click a term to read its definition, and tick the box once you know it. Dashed lines show how ideas connect across units.</p>
+  <p class="vm-by">By {e(m["by"])} · {e(_long_date(m["made"]))} · {e(m["schoolYear"])} school year. The definitions are a student’s own words, so check them against your class notes.</p>
+</header>
+<div class="vm-bar">
+  <div class="vm-search"><label class="sr" for="vm-q">Find a term</label><input id="vm-q" type="search" placeholder="Find a term, e.g. hippocampus" autocomplete="off" aria-controls="vm-results"><ul id="vm-results" hidden></ul></div>
+  <button class="btn ghost small" type="button" id="vm-open">Open everything</button>
+  <button class="btn ghost small" type="button" id="vm-close">Close to groups</button>
+  <button class="btn ghost small" type="button" id="vm-fit">Fit to screen</button>
+  <button class="btn ghost small" type="button" id="vm-hide" aria-pressed="false">Hide terms I know</button>
+  <span class="vm-count" id="vm-count"></span>
+</div>
+<div class="vm-progress" id="vm-progress"></div>
+<div class="vm-stage" id="vm-stage">
+  <svg id="vm-svg" role="group" aria-label="Vocabulary tree. Each group and term is a button."></svg>
+  <aside id="vm-panel" class="vm-panel" hidden aria-live="polite"></aside>
+  <p class="vm-hint">Drag to move · scroll or pinch to zoom · click a term to read it</p>
+  <noscript><p class="vm-nojs">The interactive map needs JavaScript. Every term is listed below.</p></noscript>
+</div>
+<details class="vm-list"><summary>Every term as a list</summary>{_outline_list(m["outline"])}</details>
+<p class="gl-acts"><a class="add-link" href="../#s-resources">More {e(c["name"])} study guides →</a></p>""",
+             desc=f"{m['title']}: {terms} terms from {m['covers']} with definitions, as an interactive tree. Made by a Wilcox student.",
+             active="subjects/", script="vocabmap.js",
+             data={"course": slug, "outline": m["outline"], "xlinks": m["xlinks"], "defs": m["defs"]})
 
 
 def build_teachers(teachers, courses):
@@ -1172,7 +1262,7 @@ def build_static():
     # Everything happens in timer.js; this is the page and its no-JavaScript note.
     page("timer/", "Study timer", """
 <h1>Study timer</h1>
-<p class="lede">Focus, then rest, then focus again. Build your own blocks or pick a preset, watch a ring, an hourglass, a candle, a drink or a tree, and go full screen when you study. Nothing to sign in to: it’s all kept in this browser.</p>
+<p class="lede">Focus, then rest, then focus again. Build your own blocks or pick a preset, watch a ring, an hourglass, a candle, a drink, an ice cream or a tree, and go full screen when you study. Nothing to sign in to: it’s all kept in this browser.</p>
 <div class="tm" id="tm"><p class="meta">Loading the timer…</p><noscript><p>The study timer needs JavaScript turned on.</p></noscript></div>""",
          active="timer/", data={"page": "timer"},
          desc="A study timer for Wilcox students: focus and break blocks, rounds, an SAT practice plan, and a calm full screen with a pixel hourglass or tree.")
@@ -1300,6 +1390,7 @@ SEARCH_PAGES = [
     ("Send feedback", "feedback/", "Ideas, bug reports, feature requests", "feedback bug report feature request idea suggestion contact problem broken"),
     ("Study timer", "timer/", "Focus and break blocks, full screen", "study timer pomodoro focus break countdown hourglass tree full screen concentrate homework session minutes rounds"),
     ("SAT", "sat/", "Test dates, what’s on it, practice timer, students’ tips", "sat psat college board test prep study bluebook khan academy desmos score scores register registration test date practice test timer reading writing math"),
+    ("AP Psychology vocabulary map", "courses/ap-psychology/vocab-map/", "Every term from research methods, Unit 1 and Unit 2, with definitions", "ap psych psychology vocabulary vocab terms words concept map tree definitions research methods biological bases brain neurons neurotransmitters sleep sensation vision hearing perception cognition memory thinking intelligence study review final"),
     ("Bell schedule", "bell/", "Period times, block days, finals", "bell schedule period times block day finals minimum day when does school start end"),
 ]
 
@@ -1659,6 +1750,7 @@ def main():
     build_home(depts, courses, teachers)
     build_subjects(depts)
     build_courses(depts, courses)
+    build_vocab_maps(depts, courses)
     build_merged_redirects(courses)
     build_teachers(teachers, courses)
     build_static()

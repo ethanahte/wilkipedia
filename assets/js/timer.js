@@ -1,13 +1,13 @@
 // The study timer (timer/): a light web version of Ethan's Study Clock app for the Mac.
 // A plan is a list of blocks (focus or break, any name and length) repeated for some
-// rounds. The face is a ring, a pixel hourglass, a candle, a drink or a tree (pixelfaces.js). Full
+// rounds. The face is a ring, a pixel hourglass, a candle, a drink, an ice cream or a tree (pixelfaces.js). Full
 // screen, or leaving the page alone for a while as the timer runs, opens a calm screen:
 // just the face and the time on plain dark or light. The arrows beside the timer change
 // its face. Everything is kept in this browser
 // (localStorage `wilkipedia-timer`, `wilkipedia-timer-state`), so no account is needed.
 
 import { $, esc, lessMotion } from './ui.js';
-import { drawRing, drawHourglass, drawTree, drawCandle, drawDrink, TREES, DRINKS, TREE_RENEWAL, CANDLE_RENEWAL, DRINK_RENEWAL } from './pixelfaces.js';
+import { drawRing, drawHourglass, drawTree, drawCandle, drawDrink, drawIceCream, TREES, DRINKS, ICECREAMS, TREE_RENEWAL, CANDLE_RENEWAL, DRINK_RENEWAL, ICE_RENEWAL } from './pixelfaces.js';
 
 const KEY = 'wilkipedia-timer', STATE = 'wilkipedia-timer-state';
 const FOCUS = '#ff9f0a', REST = '#4fd1a5', DONE = '#34c759';
@@ -21,20 +21,21 @@ const PRESETS = [
   ['Single timer', [['Timer', 60]], 1],
 ].map(([name, blocks, rounds]) => ({ name, rounds, blocks: blocks.map(([n, min, rest]) => ({ name: n, min, rest: !!rest })) }));
 
-// Every face in turn: the ring, the hourglass, the candle, each drink, then each tree.
+// Every face in turn: the ring, the hourglass, the candle, each drink, each ice cream, then each tree.
 const PICKS = [['ring', null, 'Ring'], ['hourglass', null, 'Hourglass'], ['candle', null, 'Candle'],
-  ...DRINKS.map(([k, n]) => ['drink', k, n]), ...TREES.map(([k, n]) => ['tree', k, n])];
+  ...DRINKS.map(([k, n]) => ['drink', k, n]), ...ICECREAMS.map(([k, n]) => ['ice', k, n]), ...TREES.map(([k, n]) => ['tree', k, n])];
 const BACKS = [['dark', 'Dark'], ['light', 'Light']];
 
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage off: still works */ } };
 
-const P = Object.assign({ blocks: PRESETS[0].blocks, rounds: 4, skipLast: true, face: 'ring', tree: 'maple', drink: 'boba',
+const P = Object.assign({ blocks: PRESETS[0].blocks, rounds: 4, skipLast: true, face: 'ring', tree: 'maple', drink: 'boba', ice: 'vanilla',
                           bg: 'dark', sound: true, calm: true, calmAfter: 20 }, read(KEY) || {});
 if (!Array.isArray(P.blocks) || !P.blocks.length) P.blocks = PRESETS[0].blocks;
 if (!BACKS.some(([v]) => v === P.bg)) P.bg = 'dark';                 // the old picture backgrounds are gone
 if (!TREES.some(([v]) => v === P.tree)) P.tree = 'maple';
 if (!DRINKS.some(([v]) => v === P.drink)) P.drink = 'boba';
+if (!ICECREAMS.some(([v]) => v === P.ice)) P.ice = 'vanilla';
 const S = Object.assign({ i: 0, cycle: 1, running: false, end: null, left: null, fresh: true, done: false, gen: 0 }, read(STATE) || {});
 const savePrefs = () => write(KEY, P);
 const saveState = () => write(STATE, S);
@@ -132,7 +133,7 @@ function drawFace(canvas, now, glass = '#ffffff') {
     f.gen = S.gen;
     if (!lessMotion() && !S.done) {
       if (P.face === 'hourglass') turnOver(canvas, f, now);
-      if (P.face === 'tree' || P.face === 'candle' || P.face === 'drink') f.renewed = now;
+      if (P.face === 'tree' || P.face === 'candle' || P.face === 'drink' || P.face === 'ice') f.renewed = now;
     }
   }
   const left = leftNow(), el = total() - left;
@@ -143,6 +144,10 @@ function drawFace(canvas, now, glass = '#ffffff') {
     const r = (now - f.renewed) / 1000;
     drawDrink(ctx, W, H, { kind: P.drink, elapsed: el, total: total(), done: S.done, glass, t: lessMotion() ? 0 : now / 1000,
                            renewal: r < DRINK_RENEWAL ? r : Infinity });
+  } else if (P.face === 'ice') {
+    const r = (now - f.renewed) / 1000;
+    drawIceCream(ctx, W, H, { kind: P.ice, elapsed: el, total: total(), done: S.done, glass,
+                              renewal: r < ICE_RENEWAL ? r : Infinity });
   } else if (P.face === 'candle') {
     const r = (now - f.renewed) / 1000;
     drawCandle(ctx, W, H, { elapsed: el, total: total(), done: S.done, t: lessMotion() ? 0 : now / 1000,
@@ -405,13 +410,14 @@ function idleCheck(now) {
 // hourglass, the candle, then each tree, and round again. The new one slides in from that
 // side and its name shows for a moment.
 const N = PICKS.length;
-const pickIndex = () => Math.max(0, PICKS.findIndex(([f, k]) => f === P.face && (f === 'tree' ? k === P.tree : f === 'drink' ? k === P.drink : true)));
+const pickIndex = () => Math.max(0, PICKS.findIndex(([f, k]) => f === P.face && (f === 'tree' ? k === P.tree : f === 'drink' ? k === P.drink : f === 'ice' ? k === P.ice : true)));
 let nameTimer = 0;
 function stepFace(dir) {
   const k = (((pickIndex() + dir) % N) + N) % N, [face, tree, name] = PICKS[k];
   P.face = face;
   if (face === 'tree') P.tree = tree;
   if (face === 'drink') P.drink = tree;
+  if (face === 'ice') P.ice = tree;
   savePrefs();
   paint();
   if (!lessMotion()) {

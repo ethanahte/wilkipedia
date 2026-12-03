@@ -925,3 +925,314 @@ export function drawDrink(ctx, W, H, { kind, elapsed, total, done, renewal = Inf
   // a glint down the glass
   for (let y = top + 2; y < bottom - 2; y++) if (y % 7 < 4) px(d.cells.find((c) => c.y === y)?.x ?? 0, y, '#ffffff', 0.18);
 }
+
+// ── ice cream (24 × 36) ──────────────────────────────────────────────────────────
+// Cones and cups, original pixel drawings. A cone melts over the block: the scoop sinks
+// from the top with a wet shine, the melt spreads over the cone's lip, and drips run down
+// the waffle. At the cone's edge each drip hangs for a moment, then drops off and falls
+// out of the picture. A cup goes down a little at a time from the top (no spoon), the
+// cherry early and the wafer late. When the next block starts a new one is made with no
+// hands: scoops drop in one by one, soft serve swirls out of the machine, sauce runs in,
+// then the sprinkles, cherry and wafer.
+export const ICECREAMS = [['vanilla', 'Vanilla cone'], ['double', 'Strawberry & chocolate cone'], ['mint', 'Mint chip cone'],
+  ['twist', 'Soft serve twist'], ['sundae', 'Sundae'], ['chococup', 'Chocolate cup'], ['mango', 'Mango sorbet']];
+export const ICE_RENEWAL = 4.2;
+const FLAVOUR = {                        // light, base, shade, edge
+  vanilla: ['#FFFBEF', '#FCEBC4', '#EED29E', '#CFAE76'],
+  strawberry: ['#FFE0E6', '#F8AFC0', '#E68AA0', '#C0657E'],
+  chocolate: ['#B78A70', '#8F5E46', '#714531', '#522F20'],
+  mint: ['#E8FBF1', '#BDEED8', '#93D8BA', '#63B392'],
+  mango: ['#FFEDB8', '#FFCF6E', '#F7AE48', '#D8892C'],
+  cream: ['#FFFFFF', '#FBF6EE', '#ECE3D4', '#D2C6B1'],
+};
+const SPRINKLES = ['#FF7A8A', '#FFC94D', '#7FC8F8', '#8EDB8A', '#C79BF2'];
+const ICE = { lip: 16, coneTop: 18, drips: 8, run: 1.4, hang: 0.7, g: 70 };
+const coneHW = (y) => (y < ICE.coneTop ? -1 : 4.5 - (y - ICE.coneTop) * 0.3);   // slim: 9 wide, 14 rows long
+const onCone = (x, y) => Math.abs(x + 0.5 - 12) <= coneHW(y);
+const DUR = { drop: 0.75, swirl: 1.5, drizzle: 0.8, bits: 0.7 };
+
+const iceCache = {};
+function iceShape(kind) {
+  if (iceCache[kind]) return iceCache[kind];
+  const cells = new Map(), bits = new Map(), parts = [], back = [], front = [], objects = [];
+  const key = (x, y) => x * 100 + y;
+  const part = (mode) => (parts.push({ mode }), parts.length - 1);
+  // a cell keeps the one it covers (`under`), so a scoop still looks whole before the next lands on it
+  const put = (x, y, c, p, l) => {
+    if (x < 0 || x >= 24 || y < 0) return;
+    const old = cells.get(key(x, y));
+    cells.set(key(x, y), { x, y, c, p, l, under: old && old.p !== p ? old : old?.under });
+  };
+  const scoop = (cx, cy, rx, ry, fl, p, cut = 99) => {
+    const [L, B, S, D] = FLAVOUR[fl];
+    const inside = (x, y) => y < cut && ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1;
+    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+      if (!inside(x, y)) continue;
+      const nx = (x + 0.5 - cx) / rx, ny = (y + 0.5 - cy) / ry, l = -0.55 * nx - 0.8 * ny;
+      const edge = (!inside(x + 1, y) && nx > 0.1) || (!inside(x, y + 1) && ny > 0.2);
+      put(x, y, edge ? D : l > 0.45 ? L : l > -0.15 ? B : S, p, L);
+    }
+  };
+  // tiers of soft serve or whipped cream, bottom row first: [y, half width]
+  const swirl = (rows, cx, p, pick) => {
+    rows.forEach(([y, hw], i) => {
+      for (let x = 0; x < 24; x++) {
+        const rel = (x + 0.5 - cx) / hw;
+        if (Math.abs(rel) > 1) continue;
+        const [L, B, S, D] = pick(x, y);
+        const ledge = i + 1 < rows.length && Math.abs(x + 0.5 - cx) > rows[i + 1][1];   // the top of a tier
+        put(x, y, rel > 0.75 ? D : rel > 0.4 ? S : ledge || rel < -0.5 ? L : B, p, L);
+      }
+    });
+  };
+  const sprinkle = (p, n, colours, salt, test = () => true) => {
+    const pool = [...cells.values()].filter((c) => test(c)).sort((a, b) => hash(a.x, a.y, salt) - hash(b.x, b.y, salt));
+    pool.slice(0, n).forEach((c, i) => bits.set(key(c.x, c.y), { c: colours[i % colours.length], p, k: hash(c.x, c.y, salt + 1) }));
+  };
+  const skirt = (fl, p) => {              // the scoop's edge resting over the cone's lip
+    const [, B, S, D] = FLAVOUR[fl];
+    for (let x = 6; x <= 17; x++) put(x, ICE.lip, x === 6 || x === 17 ? D : S, p, B);
+    for (let x = 7; x <= 16; x++) if (x % 3 === 1) put(x, ICE.lip + 1, D, p, B);
+  };
+  let type = 'cone', melt = null, floor = 30;
+
+  if (['vanilla', 'double', 'mint', 'twist'].includes(kind)) {
+    // the waffle cone: a lip, then a lattice narrowing to the tip
+    for (let x = 7; x <= 16; x++) {
+      back.push([x, ICE.lip, x === 7 || x === 16 ? '#D9A45E' : '#F4CF8F']);
+      back.push([x, ICE.lip + 1, x === 7 || x === 16 ? '#B77A3C' : '#D69A55']);
+    }
+    for (let y = ICE.coneTop; y < 34; y++) for (let x = 0; x < 24; x++) {
+      if (!onCone(x, y)) continue;
+      const hw = coneHW(y), rel = x + 0.5 - 12;
+      const line = (x + y) % 3 === 0 || (x - y + 42) % 3 === 0;
+      back.push([x, y, rel < -hw + 1 ? '#F1BE74' : rel > hw - 1 ? '#B9773A' : line ? '#C98B45' : '#E5A85F']);
+    }
+    if (kind === 'vanilla') {
+      const p = part('drop'); scoop(12, 11.2, 5.8, 5.4, 'vanilla', p, ICE.lip); skirt('vanilla', p);
+      sprinkle(part('bits'), 12, SPRINKLES, 71, (c) => c.y < 14 && c.y > 5);
+      melt = FLAVOUR.vanilla;
+    } else if (kind === 'double') {
+      const p0 = part('drop'); scoop(12, 11.8, 5.6, 4.6, 'chocolate', p0, ICE.lip); skirt('chocolate', p0);
+      const p1 = part('drop'); scoop(12, 5.9, 5.0, 4.6, 'strawberry', p1);
+      melt = FLAVOUR.chocolate;
+    } else if (kind === 'mint') {
+      const p = part('drop'); scoop(12, 11.2, 5.8, 5.4, 'mint', p, ICE.lip); skirt('mint', p);
+      sprinkle(part('bits'), 11, ['#4A3226', '#6B4A38'], 72, (c) => c.y < 15 && c.y > 5);
+      melt = FLAVOUR.mint;
+    } else {
+      const p = part('swirl');
+      const rows = [[15, 5.4], [14, 5.2], [13, 4.8], [12, 4.2], [11, 4.2], [10, 3.8], [9, 3.3], [8, 3.3], [7, 2.9], [6, 2.3],
+                    [5, 2.0], [4, 1.5], [3, 1.0]];
+      const pick = (x, y) => (Math.floor((x + y * 1.3) / 2.5) % 2 ? FLAVOUR.chocolate : FLAVOUR.vanilla);
+      for (let x = 6; x <= 17; x++) put(x, ICE.lip, x === 6 || x === 17 ? '#CFAE76' : pick(x, ICE.lip)[2], p, '#FFFBEF');
+      for (let x = 7; x <= 16; x++) if (x % 3 === 1) put(x, ICE.lip + 1, pick(x, ICE.lip + 1)[3], p, '#FFFBEF');
+      swirl(rows, 12, p, pick);
+      put(12, 2, FLAVOUR.vanilla[1], p, FLAVOUR.vanilla[0]);
+      put(13, 1, FLAVOUR.vanilla[2], p, FLAVOUR.vanilla[0]);
+      melt = FLAVOUR.vanilla;
+    }
+  } else {
+    type = 'cup';
+    const cherry = [[-1, 0, '#A8263C'], [0, 0, '#C8324A'], [1, 0, '#9E1F35'], [-1, -1, '#F06A7A'], [0, -1, '#E04A5E'],
+                    [1, -1, '#C8324A'], [0, -2, '#E04A5E'], [-1, -2, '#FFB0B8'], [1, -3, '#6E9A45'], [1, -4, '#6E9A45'], [2, -4, '#5C8A3A']];
+    if (kind === 'sundae') {
+      // a tulip glass on a stem, drawn in the glass colour
+      const hw = (y) => 8 - (y - 15) * 0.45;
+      for (let y = 15; y <= 26; y++) for (let x = 0; x < 24; x++) {
+        const d = Math.abs(x + 0.5 - 12);
+        if (d > hw(y)) continue;
+        if (d > hw(y) - 1 || y === 26) front.push([x, y, null, x < 12 && y > 16 && y < 23 && d > hw(y) - 1 ? 0.75 : 0.5]);
+        else back.push([x, y, null, 0.07]);
+      }
+      for (let y = 27; y <= 29; y++) for (const x of [11, 12]) front.push([x, y, null, 0.5]);
+      for (let x = 8; x <= 15; x++) front.push([x, 30, null, 0.5]);
+      for (let x = 6; x <= 17; x++) front.push([x, 31, null, 0.55]);
+      const inside = (x, y) => Math.abs(x + 0.5 - 12) <= hw(y) - 1;
+      const p0 = part('drizzle'), p1 = part('drizzle'), p2 = part('swirl');
+      for (let y = 16; y <= 25; y++) for (let x = 0; x < 24; x++) {
+        if (!inside(x, y)) continue;
+        const fudge = y >= 23 || (y === 22 && hash(x, 1, 73) < 0.4);
+        const sauce = !fudge && (y >= 21 || (y === 20 && hash(x, 2, 73) < 0.5));
+        if (fudge) put(x, y, x < 11 ? '#8F5E46' : '#714531', p0, '#B78A70');
+        else if (sauce) put(x, y, hash(x, y, 74) < 0.25 ? '#FF8A9C' : '#E24C66', p1, '#FF8A9C');
+        else put(x, y, x < 9 ? '#FFFBEF' : x > 15 ? '#EED29E' : '#FCEBC4', p2, '#FFFBEF');
+      }
+      const p3 = part('drop'); scoop(8.6, 12.4, 4.7, 4.2, 'strawberry', p3, 16);
+      const p4 = part('drop'); scoop(15.4, 12.4, 4.7, 4.2, 'chocolate', p4, 16);
+      const p5 = part('swirl');
+      swirl([[10, 4.8], [9, 4.6], [8, 3.8], [7, 3.0], [6, 2.0], [5, 1.0]], 12, p5, () => FLAVOUR.cream);
+      sprinkle(part('bits'), 7, SPRINKLES, 75, (c) => c.p === p5 && c.y < 10);
+      objects.push({ x: 12, y: 4, cells: cherry, p: part('drop'), gone: 0.25 });
+      const wafer = [];
+      for (let i = 0; i < 8; i++) { const x = Math.round(i * 0.6); wafer.push([x, -i, i % 3 ? '#E9B866' : '#C98B45'], [x + 1, -i, '#B9773A']); }
+      objects.push({ x: 16, y: 9, cells: wafer, p: part('drop'), gone: 0.8 });
+      floor = 25;
+    } else if (kind === 'chococup') {
+      // a striped paper cup
+      for (let y = 21; y <= 31; y++) for (let x = 0; x < 24; x++) {
+        const hwy = y === 21 ? 7.6 : 7.2 - (y - 21) * 0.2, rel = x + 0.5 - 12;
+        if (Math.abs(rel) > hwy) continue;
+        front.push([x, y, y === 21 ? (rel > 5 ? '#DCD3EE' : '#FFFFFF') : rel > hwy - 1.2 ? '#9A84C9' : rel < -hwy + 1.2 ? '#F1EAFD' : x % 3 === 0 ? '#B9A3E3' : '#E7DDFB']);
+      }
+      const p0 = part('drop'); scoop(8.8, 18.2, 4.3, 3.9, 'chocolate', p0, 21);
+      const p1 = part('drop'); scoop(15.2, 18.2, 4.3, 3.9, 'chocolate', p1, 21);
+      const p2 = part('drop'); scoop(12, 13.6, 4.6, 4.1, 'chocolate', p2);
+      sprinkle(part('bits'), 10, ['#F6E7D2', '#FFF6EA'], 76, (c) => c.y < 16 && c.y > 9);
+      floor = 20;
+    } else {
+      // mango sorbet in a round bowl with a blue band
+      const hws = { 23: 9.2, 24: 8.8, 25: 8.4, 26: 7.8, 27: 7.0, 28: 6.0, 29: 4.6, 30: 3.4 };
+      for (let y = 23; y <= 30; y++) for (let x = 0; x < 24; x++) {
+        const rel = x + 0.5 - 12, hwy = hws[y];
+        if (Math.abs(rel) > hwy) continue;
+        front.push([x, y, y === 30 ? '#D9D2C6' : y === 23 ? '#FFFFFF' : y === 25 ? '#9DB9DE' : rel > hwy - 1.5 ? '#D9D2C6' : rel < -hwy + 1.5 ? '#FFFFFF' : '#F3EFE8']);
+      }
+      const p0 = part('drop'); scoop(8.2, 20.0, 4.3, 3.8, 'mango', p0, 23);
+      const p1 = part('drop'); scoop(15.8, 20.0, 4.3, 3.8, 'mango', p1, 23);
+      const p2 = part('drop'); scoop(12, 15.6, 4.6, 4.1, 'mango', p2);
+      objects.push({ x: 12, y: 11, cells: [[0, 0, '#4E9A55'], [1, 0, '#7BC67E'], [-1, -1, '#7BC67E'], [0, -1, '#A8E0A0'], [1, -1, '#7BC67E'], [-1, -2, '#4E9A55']],
+                     p: part('drop'), gone: 0.25 });
+      floor = 22;
+    }
+  }
+
+  // when each part goes in during the remake
+  const T = parts.reduce((t, ph) => t + DUR[ph.mode], 0), k = Math.min(1, 3.0 / T);
+  let at = 0.6;
+  for (const ph of parts) { ph.from = at; ph.to = at + DUR[ph.mode] * k; at = ph.to - 0.1 * k; }
+  const list = [...cells.values()];
+  for (const c of list) for (let u = c; u; u = u.under) u.k = hash(u.x, u.y, 77);
+  for (const ph of parts.keys()) {
+    const all = list.flatMap((c) => { const out = []; for (let u = c; u; u = u.under) out.push(u); return out; });
+    const mine = all.filter((c) => c.p === ph).sort((a, b) => b.y - a.y || (b.y % 2 ? a.x - b.x : b.x - a.x));
+    mine.forEach((c, i) => { c.rank = i / Math.max(1, mine.length); });
+  }
+  // it goes from the top down, each column at its own pace; on a cone the scoop's edge on the lip stays as the puddle
+  const meltOrder = list.filter((c) => type === 'cup' || c.y < ICE.lip).sort((a, b) => (a.y + hash(a.x, 0, 80) * 2.5) - (b.y + hash(b.x, 0, 80) * 2.5));
+  return (iceCache[kind] = { type, cells: list, bits, parts, back, front, objects, melt, meltOrder, floor, key });
+}
+
+/** `renewal`: seconds since the block started if it's being made again, else Infinity; `glass` tints a glass dish. */
+export function drawIceCream(ctx, W, H, { kind, elapsed, total, done, renewal = Infinity, glass = '#ffffff' }) {
+  const d = iceShape(kind);
+  const px = grid(ctx, W, H, 24, 36);
+  const remake = renewal < ICE_RENEWAL, s = renewal;
+  const frac = done ? 1 : Math.max(0, Math.min(1, elapsed / total));
+  const e = done ? Infinity : elapsed;
+  for (const [x, y, c, a = 1] of d.back) px(x, y, c ?? glass, a);
+
+  let gone = new Set();
+  if (remake) {
+    if (d.type === 'cone' && s < 0.6) {                      // what was left of the last one fades away
+      const a = 1 - s / 0.6;
+      for (const c of d.cells) if (c.y >= ICE.lip) px(c.x, c.y, c.c, a);
+    }
+    // draws a cell as its part goes in; false if it isn't there yet
+    const made = (c) => {
+      const ph = d.parts[c.p];
+      if (s < ph.from) return false;
+      const len = ph.to - ph.from, p = (s - ph.from) / len;
+      if (ph.mode === 'drop') {                              // the whole scoop falls in, then settles with a little bounce
+        const q = Math.min(1, p / 0.7), land = ph.from + len * 0.7;
+        let off = -Math.round(32 * (1 - q * q));
+        if (q >= 1 && s - land < 0.2) off = -Math.round(1.4 * Math.sin(Math.PI * (s - land) / 0.2));
+        px(c.x, c.y + off, c.c);
+        return q >= 1;
+      }
+      if (ph.mode === 'swirl') {                             // row by row from the bottom, out of the machine
+        if (p < c.rank) return false;
+        px(c.x, c.y, c.c);
+        return true;
+      }
+      const t0 = ph.from + c.rank * len * 0.65 + c.k * 0.1, q = Math.min(1, Math.max(0, (s - t0) / 0.3));
+      if (s < t0) return false;                              // sauce: bottom first, each drop falling in
+      px(c.x, Math.round(-2 + (c.y + 2) * q * q), c.c);
+      return q >= 1;
+    };
+    for (const c of d.cells) if (!made(c) && c.under) made(c.under);
+    // the soft serve's stream from the top while it swirls
+    for (const ph of d.parts) {
+      if (ph.mode !== 'swirl' || s < ph.from || s > ph.to) continue;
+      const p = (s - ph.from) / (ph.to - ph.from);
+      const next = d.cells.filter((c) => d.parts[c.p] === ph && c.rank > p).sort((a, b) => a.rank - b.rank)[0];
+      if (next) for (let y = 0; y < next.y; y++) px(12, y, next.c, 0.95);
+    }
+  } else {
+    gone = new Set(d.meltOrder.slice(0, Math.round(frac * (d.type === 'cone' ? 0.96 : 1) * d.meltOrder.length)));
+  }
+
+  if (!remake) {
+    // a wet shine on the top of what's melting
+    const shine = new Map();
+    if (d.type === 'cone' && frac > 0.04) for (const c of d.cells) if (!gone.has(c) && c.y < ICE.lip && c.y < (shine.get(c.x)?.y ?? 99)) shine.set(c.x, c);
+    for (const c of d.cells) if (!gone.has(c)) px(c.x, c.y, shine.get(c.x) === c ? c.l : c.c);
+  }
+  // sprinkles, chips and drizzle sit on their cell
+  for (const c of d.cells) {
+    const b = d.bits.get(d.key(c.x, c.y));
+    if (!b || gone.has(c)) continue;
+    if (!remake) { px(c.x, c.y, b.c); continue; }
+    const ph = d.parts[b.p];
+    const t0 = ph.from + b.k * (ph.to - ph.from) * 0.7, q = Math.min(1, Math.max(0, (s - t0) / 0.3));
+    if (s >= t0) px(c.x, Math.round(-2 + (c.y + 2) * q * q), b.c);
+  }
+
+  if (d.type === 'cone' && !remake) {
+    // the melt spreads over the lip
+    const [L, B, S, D] = d.melt;
+    // and slumps into the cone's mouth, so what's left never floats above it
+    const slump = [[15, 7, 16, 0.25, 2], [14, 8, 15, 0.5, 0.92], [13, 10, 13, 0.65, 0.85]];
+    for (const [y, a0, a1, from, to] of slump) {
+      if (frac < from || frac > to) continue;
+      for (let x = a0; x <= a1; x++) if (!d.cells.some((c) => c.x === x && c.y === y && !gone.has(c))) {
+        const higher = d.cells.some((c) => c.x === x && c.y === y - 1 && !gone.has(c));
+        px(x, y, higher ? B : x > 14 ? S : y === 15 && frac > 0.85 ? S : L);
+      }
+    }
+    if (frac > 0.5) for (let x = 7; x <= 16; x++) if (x % 3 === 2) px(x, ICE.lip + 1, D);
+    // drips run down the cone; at its edge each one hangs, then falls out of the picture
+    const gap = total / ICE.drips;
+    for (let k = 0; k < ICE.drips; k++) {
+      const s0 = (k + 0.7) * gap;
+      if (e < s0) break;
+      const x = 6 + Math.floor(hash(k, 1, 79) * 12), y0 = ICE.coneTop;
+      const L0 = 2 + Math.floor(hash(k, 2, 79) * 6);
+      let yd = y0;
+      while (yd < 36 && onCone(x, yd)) yd++;                   // the first row past the cone's edge
+      const head = y0 + Math.floor((e - s0) * ICE.run);
+      const runs = yd - y0 <= L0;                            // reaches the edge before it runs out
+      const end = Math.min(head, runs ? yd - 1 : y0 + L0 - 1);
+      for (let y = y0; y <= end; y++) if (onCone(x, y)) px(x, y, y === end && end === head ? L : B);
+      if (!runs || head < yd) continue;
+      const t1 = s0 + (yd - y0) / ICE.run;                   // when it reached the edge
+      const u = e - t1;
+      if (u < ICE.hang) {                                    // a bead swelling under the edge
+        px(x, yd, B);
+        if (u > ICE.hang * 0.5) px(x, yd + 1, S);
+      } else {
+        const f = u - ICE.hang, y = yd + 1 + Math.round(0.5 * ICE.g * f * f);
+        if (y < 40) { px(x, y, B); if (f > 0.15) px(x, y - 1, L, 0.5); }
+      }
+    }
+  }
+
+  // the cherry, the wafer, a leaf: they ride down on what's under them, and go part way through
+  const tops = {};
+  for (const c of d.cells) if (!gone.has(c)) tops[c.x] = Math.min(tops[c.x] ?? 99, c.y);
+  for (const o of d.objects) {
+    if (!remake && frac >= o.gone) continue;
+    const xs = [...new Set(o.cells.filter(([, dy]) => dy === 0).map(([dx]) => o.x + dx))];
+    const under = Math.min(...xs.map((x) => tops[x] ?? d.floor + 1));
+    let y = remake ? o.y : Math.min(d.floor, Math.max(o.y, under - 1));
+    if (remake) {
+      const ph = d.parts[o.p];
+      if (s < ph.from) continue;
+      const q = Math.min(1, (s - ph.from) / ((ph.to - ph.from) * 0.7));
+      y = o.y - Math.round(30 * (1 - q * q));
+    }
+    for (const [dx, dy, c] of o.cells) px(o.x + dx, y + dy, c);
+  }
+
+  for (const [x, y, c, a = 1] of d.front) px(x, y, c ?? glass, a);
+}

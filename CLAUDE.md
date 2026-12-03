@@ -147,17 +147,25 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   the slopes, each grain keeping its colour, so there's no jump) a pixel candle (burns down and drips; at a new block it goes out in a curl of smoke, the wax flows back up into a
   tall candle and a spark relights it; `drawCandle`), a drink (boba tea, lemonade, iced matcha latte, iced coffee, strawberry milk, hot cocoa with steam, cherry lemonade, a sunset mocktail, fizzy pink lemonade, a pumpkin spice latte, and green, black and oolong tea that steep from clear water to their colour; `DRINKS`/`drawDrink`: it goes down as if
   sipped, boba pearls last; at a new block it's remade like at a bar with no hands: straw out, ingredients in one by one,
-  pours, straw back in), or a pixel tree (sixteen kinds,
+  pours, straw back in), an ice cream (`ICECREAMS`/`drawIceCream`: vanilla, strawberry & chocolate, mint chip and soft serve twist slim cones (Ethan 2026-12-02: the first ones were too wide), which melt from the top, slump into the cone and drip down the waffle, each drip hanging at the edge then falling out of the picture; a sundae, a chocolate cup and mango sorbet, which go down from the top with no spoon (Ethan: no spoon effect), cherry early, wafer late; remade with scoops dropping in one by one, soft serve swirling out of the machine, then toppings; the Mac app's IceCream.swift is the same drawing), or a pixel tree (sixteen kinds,
   `TREES`: maple, cherry blossom, birch, oak, pine, willow, ginkgo, jacaranda, apple, redwood, Japanese maple, banyan,
   palm, baobab, acacia, olive; the leaves fall one by
   one, then a short rain and they grow back). The drawings are original pixel art, the same as the app's. The face is
   changed with **two arrows beside the timer itself** (or a sideways swipe on it), which step through the ring,
-  hourglass, candle, each drink and every tree and wrap round; the face's name shows for a moment (Ethan 2026-12-01: a
+  hourglass, candle, each drink, each ice cream and every tree and wrap round; the face's name shows for a moment (Ethan 2026-12-01: a
   separate picker panel was "a little complex"; it was removed). Full screen, or idling while it runs (default
   20 s), opens the calm screen: just the face and time on **Dark or Light only** (Ethan 2026-12-01: "lighter… one dark,
-  one light"; the quad, painting, rain and cloud backgrounds were removed). **No Apple Aerial videos** (Apple's, not
-  ours to host). A chime made with Web Audio. The tab title counts down, also from a background tab. `window.__timer.frame()`
+  one light"; the quad, painting, rain and cloud backgrounds were removed), and **no video of the reader's own** (Ethan 2026-12-02: the web timer is meant to be light; that's the Mac app's). **No Apple Aerial videos**
+  (Apple's, not ours to host). A chime made with Web Audio. The tab title counts down, also from a background tab. `window.__timer.frame()`
   draws one frame for testing in a browser that isn't drawing (like `__campus.frame`).
+- **Vocabulary maps** (`courses/<slug>/vocab-map/`: `build_vocab_maps` in build.py, `vocabmap.js`, styles `.vm-*`;
+  Ethan 2026-12-02, first one AP Psychology). A class's vocabulary as a tree you open branch by branch, with each term's
+  definition in a side panel, "I know this" ticks (localStorage `wilkipedia-vocab-<slug>`), search, and dashed
+  cross-branch links. Data: `data/vocab/<slug>.json` (outline, xlinks, defs, by/made/schoolYear; format in
+  `tools/vocab_map.py`). The definitions come from Ethan's own Obsidian notes; refresh them with
+  `python3 tools/vocab_map.py <slug> "<notes folder>"`, which drops sentences linking to his other classes' notes.
+  It's a study tool, so the class page shows it as the first row of "Study guides & resources" (`vocab_tool_rows`;
+  course.js moves it into the guides' list and counts it). No libraries: layout, pan and zoom are hand-written.
 - **Bell schedule vs Calendar** (2026-10-01, Ethan: date features "fit better under calendar";
   keep it simple and effective). The Bell schedule answers "what time is it", the Calendar
   "what day is it". Don't put countdowns to dates, the school-year bar or the special-days list

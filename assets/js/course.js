@@ -123,6 +123,8 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
 
   // ── Study guides and resources ──
   const res = subs.filter((x) => x.kind === 'resource');
+  // study tools written into the page at build time (a vocabulary map: build_vocab_maps in build.py)
+  const tools = document.querySelectorAll('.tool-rows > .gl-row').length;
   // A guide shared across classes says which others it's for
   const classNames = res.some((r) => r.payload.also?.length) ? Object.fromEntries((await courses()).courses.map((c) => [c.slug, c.name])) : {};
   const alsoFor = (r) => { const o = [r.course_slug, ...(r.payload.also || [])].filter((x) => x && x !== page.slug);
@@ -152,7 +154,11 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
         ${r.payload.note ? `<p class="gl-note">${esc(r.payload.note)}</p>` : ''}
         <p class="gl-who">${who}${alsoFor(r)}${unpub(r)}</p></div>
       ${files ? `<div class="gl-files">${files}</div>` : ''}</li>`;
-  }).join('')}</ol><a class="edit" href="${submitUrl('resource')}">Share another</a>` : '';
+  }).join('')}</ol><a class="edit" href="${submitUrl('resource')}">Share another</a>`
+    : tools ? `<a class="edit" href="${submitUrl('resource')}">Share a study guide</a>` : '';
+  // the build-time tools join the same list as the guides, so they share its panel
+  const toolList = $('.tool-rows'), resList = $('#resources .res-rows');
+  if (toolList && resList) { resList.prepend(...toolList.children); toolList.remove(); }
   linkPdfs($('#resources'), s);
   // what students are asking for in this class (requests.js; quiet until migration 024 is run)
   import('./requests.js').then((m) => m.mountRequests($('#class-requests'), s, { course: page.slug, compact: true })).catch(() => {});
@@ -170,7 +176,7 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
       ${fieldList('summer_hw', x.payload)}${meta(x, `summer:${x.teacher || ''}`)}</div>`).join('') : '';
 
   // ── empty parts fold into "Help finish this page"; the side index counts what's there ──
-  const have = { overview: !!ov, resources: res.length, tips: tips.length, summer: sh.length };
+  const have = { overview: !!ov, resources: res.length + tools, tips: tips.length, summer: sh.length };
   const missing = Object.keys(TODO).filter((k) => !have[k]);
   for (const k of Object.keys(TODO)) $(`#s-${k}`).hidden = !have[k];
   $('#s-todo').hidden = !missing.length;
@@ -180,11 +186,11 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
     $('.n', a).textContent = text; a.classList.toggle('empty', !done); a.href = done || k === 'teachers' ? `#s-${k}` : '#s-todo'; };
   count('overview', ov ? '✓' : '—', !!ov);
   count('teachers', names.length ? `${written.length}/${names.length}` : '—', true);
-  count('resources', res.length || '—', res.length);
+  count('resources', res.length + tools || '—', res.length + tools);
   count('tips', tips.length || '—', tips.length);
   count('summer', sh.length || '—', sh.length);
   // how much of the page is written: the overview, the teachers (each counts a share), guides and tips
-  const parts = [ov ? 1 : 0, names.length ? written.length / names.length : 0, res.length ? 1 : 0, tips.length ? 1 : 0];
+  const parts = [ov ? 1 : 0, names.length ? written.length / names.length : 0, res.length + tools ? 1 : 0, tips.length ? 1 : 0];
   const pct = Math.round((parts.reduce((x, y) => x + y, 0) / parts.length) * 100);
   $('#c-progress').hidden = false;
   $('#c-progress').innerHTML = `<p><b>${pct}%</b> written</p><span class="c-bar" role="img" aria-label="${pct}% of this page is written"><i style="width:${pct}%"></i></span>
