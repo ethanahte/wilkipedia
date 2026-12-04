@@ -5176,3 +5176,12 @@ html[data-motion="reduce"] .vm-meter i { transition: none; }
 .rd-drawing .rd-box { pointer-events: none; }
 .rd-ghost { background: rgba(0,0,0,.55); pointer-events: none; }
 .rd-status { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: baseline; margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--muted); }
+
+/* ── Suggested answers from a syllabus (syllabus.js): a quote under the question ── */
+.sg { margin-top: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-2); background: color-mix(in srgb, var(--gold) 9%, var(--card)); }
+.sg-h { font-size: var(--fs-xs); color: var(--muted); font-weight: 500; }
+.sg-q { margin: var(--sp-1) 0 var(--sp-2); font-size: var(--fs-sm); white-space: pre-line; max-height: 12em; overflow-y: auto; }
+.sg-act { display: flex; gap: var(--sp-3); align-items: center; }
+.sg-sum { flex-basis: 100%; }
+.sg-act .add-link, .rd-status .add-link { background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-sm); color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.sg-act .add-link:hover, .rd-status .add-link:hover { color: var(--ink); }

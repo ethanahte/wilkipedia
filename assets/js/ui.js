@@ -1299,9 +1299,53 @@ export function renderFields(el, kind, preset = {}, files = {}) {
     if (!box) return;
     box.hidden = !info;
     if (!info) return;
+    const waiting = Object.keys(sugg).filter((k) => $(`[data-sg="${k}"]`, el)), empty = waiting.filter((k) => !valueIn(k));
     box.innerHTML = `<span>✓ ${info.boxes.length ? `Blacked out ${esc(describeHidden(info.boxes))}.` : 'Checked: nothing hidden.'}</span>
-      <button type="button" class="add-link" data-rd-again="${f.key}">Look again</button>`;
+      <button type="button" class="add-link" data-rd-again="${f.key}">Look again</button>
+      ${waiting.length ? `<span class="sg-sum">Found answers to ${waiting.length} question${waiting.length === 1 ? '' : 's'} below, quoted from the syllabus. Check each one.</span>
+        ${empty.length ? `<button type="button" class="btn small" data-sg-all>Use all ${empty.length}</button>` : ''}`
+      : (info.text || '').replace(/\s/g, '').length < 40 ? '<span class="sg-sum">It’s a scan, so its answers can’t be read. Fill in the questions below yourself.</span>' : ''}`;
   };
+  // Suggested answers read from the syllabus (syllabus.js, Ethan 2026-12-04): a quote under each
+  // question it answers, with "Use this". Nothing is filled in by itself.
+  let sugg = {};
+  const valueIn = (k) => ($(`[name="${k}"]`, el)?.value || '').trim();
+  const paintSuggestions = () => {
+    $$('.sg', el).forEach((x) => x.remove());
+    for (const [k, v] of Object.entries(sugg)) {
+      const box = $(`[data-f="${k}"]`, el), input = $(`[name="${k}"]`, el);
+      if (!box || box.hidden || !input || valueIn(k) === v) continue;
+      if (input.tagName === 'SELECT' && ![...input.options].some((o) => o.value === v)) continue;
+      const d = document.createElement('div');
+      d.className = 'sg'; d.dataset.sg = k;
+      d.innerHTML = `<div class="sg-h">From the syllabus</div><p class="sg-q"></p>
+        <div class="sg-act"><button type="button" class="btn small" data-sg-use>${valueIn(k) ? 'Replace with this' : 'Use this'}</button>
+        <button type="button" class="add-link" data-sg-no>Not this</button></div>`;
+      $('.sg-q', d).textContent = v;
+      box.append(d);
+    }
+  };
+  const useSuggestion = (k) => {
+    const input = $(`[name="${k}"]`, el);
+    if (!input || sugg[k] == null) return;
+    input.value = sugg[k];
+    input.classList.remove('invalid');
+    input.dispatchEvent(new Event('input', { bubbles: true }));   // drafts, the dropdown's text box
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    $(`[data-sg="${k}"]`, el)?.remove();
+  };
+  const refreshStatus = () => { for (const f of fields.filter((x) => x.redact)) rdStatus(f); };
+  el.addEventListener('click', (e) => {
+    const sg = e.target.closest('.sg');
+    if (sg && e.target.closest('[data-sg-use]')) useSuggestion(sg.dataset.sg);
+    else if (sg && e.target.closest('[data-sg-no]')) { delete sugg[sg.dataset.sg]; sg.remove(); }
+    else if (e.target.closest('[data-sg-all]')) {
+      const n = Object.keys(sugg).filter((k) => $(`[data-sg="${k}"]`, el) && !valueIn(k));
+      n.forEach(useSuggestion);
+      toast.good(`Filled in ${n.length} answer${n.length === 1 ? '' : 's'} from the syllabus. Read them over before you send.`);
+    } else return;
+    refreshStatus();
+  });
   let describeHidden = () => '';
   const runRedact = async (f, file, again) => {
     const input = $(`[name="${f.key}"]`, el);
@@ -1311,6 +1355,12 @@ export function renderFields(el, kind, preset = {}, files = {}) {
     if (clean) setFile(input, clean);
     else if (!again) setFile(input, null);           // cancelled a new pick: don't keep the uncleaned file
     input.classList.remove('invalid');
+    const info = clean && CLEANED.get(clean);
+    if (info?.text) {
+      const { suggest } = await import('./syllabus.js');
+      sugg = suggest(info.text, fields, info.file.name);
+      paintSuggestions();
+    }
     rdStatus(f); apply();
     if (clean && clean !== file) toast.good(CLEANED.get(clean)?.left ? 'Cleaned, but check the pages: something may still show.' : 'Contact details hidden.');
   };

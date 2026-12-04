@@ -23,7 +23,7 @@ const load = () => (libs ??= Promise.all([import(`${PDFJS}pdf.min.mjs`), import(
   .catch((e) => { libs = null; throw e; }));
 
 // What we look for. `code` boxes only the code itself (group 1), never the words before it.
-const RULES = [
+export const RULES = [
   ['email', /[A-Z0-9._%+-]+\s?@\s?[A-Z0-9-]+(?:\.[A-Z0-9-]+)+/gi],
   ['phone', /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]\d{4}\b(?:\s*(?:x|ext\.?)\s*\d{1,5})?/gi],
   ['code', /\bcode\s*[:#-]?\s*([A-Z0-9]{5,8})\b/gi],
@@ -37,7 +37,7 @@ export const describe = (boxes) => {
 };
 
 // The words on one page as a string, plus where each piece of it sits (pdf.js gives text in runs)
-async function pageText(page) {
+export async function pageText(page) {
   const tc = await page.getTextContent();
   let text = '', prev = null;
   const spans = [];
@@ -176,7 +176,7 @@ export async function redactPdf(file, again = null) {
     return result;
   }
 
-  let words = 0;
+  let words = 0, text = '';                       // the syllabus's words, for suggested answers (syllabus.js)
   const paint = () => {
     for (const el of pagesEl.querySelectorAll('.rd-page')) {
       const i = Number(el.dataset.i);
@@ -201,6 +201,7 @@ export async function redactPdf(file, again = null) {
     const page = await pdf.getPage(i + 1);
     const found = again ? { boxes: again.boxes.filter((b) => b.page === i), words: 99 } : await find(page);
     words += found.words;
+    text += `${(await pageText(page)).text}\n`;
     boxes.push(...found.boxes.map((b) => ({ ...b, page: i })));
     const el = document.createElement('div');
     el.className = 'rd-page'; el.dataset.i = i;
@@ -258,7 +259,7 @@ export async function redactPdf(file, again = null) {
     ok.disabled = true;
     sum.textContent = 'Making the cleaned copy…';
     try {
-      if (!boxes.length) { CLEANED.set(file, { file, boxes: [] }); close(file); return; }
+      if (!boxes.length) { CLEANED.set(file, { file, boxes: [], text }); close(file); return; }
       const byPage = {};
       for (const b of boxes) (byPage[b.page] ||= []).push(b);
       let out = await build(L, bytes, pdf, byPage);
@@ -266,7 +267,7 @@ export async function redactPdf(file, again = null) {
       const left = await leftover(L.pdfjs, out);
       const name = `${file.name.replace(/\.pdf$/i, '')} (contact details hidden).pdf`;
       const clean = new File([out], name, { type: 'application/pdf' });
-      CLEANED.set(clean, { file, boxes: boxes.map((b) => ({ ...b })), left });
+      CLEANED.set(clean, { file, boxes: boxes.map((b) => ({ ...b })), left, text });
       close(clean);
     } catch (e) {
       ok.disabled = false;

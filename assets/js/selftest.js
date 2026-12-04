@@ -12,6 +12,7 @@
 
 import { toast, popconfirm, showResult, guard, busy, setThemePref, root, esc, courses, dataUrl } from './ui.js';
 import { MODE } from './store.js';
+import { KINDS } from './forms.js';
 
 const MANUAL_KEY = 'wilkipedia-selftest-manual';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -108,6 +109,15 @@ function checks(s) {
       return `${n} classes with teachers`;
     }],
     ['Features', 'Syllabus redactor (hides contact details)', async () => (await import('./redact.js')).selfCheck()],
+    ['Features', 'Suggested answers from a syllabus', async () => {
+      const { suggest } = await import('./syllabus.js');
+      const text = 'Contact:\nMs. Test\nteacher@scusd.net\nGrades\nTests 60%\nHomework 40%\nLate Work Policy.\nLate work earns up to 70%.\nExtra credit\nThere is no extra credit.';
+      const got = suggest(text, KINDS.teacher_section.fields);
+      const missing = ['grading', 'late_policy', 'extra_credit'].filter((k) => !got[k]);
+      if (missing.length) throw new Error(`didn’t answer: ${missing.join(', ')}`);
+      if (Object.values(got).some((v) => v.includes('@'))) throw new Error('an email got into a suggestion');
+      return 'finds grading, late work and extra credit; leaves out the email';
+    }],
     ['Browser', 'WebGL (3D campus, home background)', async () => {
       const c = document.createElement('canvas');
       if (!(c.getContext('webgl2') || c.getContext('webgl'))) throw new Error('this browser can’t draw 3D');

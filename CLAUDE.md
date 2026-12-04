@@ -319,7 +319,17 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   links and the file's author/title are dropped, and the result is re-read to check nothing is left.
   `CLEANED` (ui.js) maps a cleaned File to its original and boxes; `chosen()` returns only cleaned files
   for such a field, so the original never uploads. "Look again" reopens from the original. Feature tests
-  has an automatic check (`selfCheck`) and a by-hand one. `privateDocs` (course.js)
+  has an automatic check (`selfCheck`) and a by-hand one.
+  **Suggested answers from the syllabus** (`syllabus.js`, same day: "upload your syllabus first"). The
+  syllabus is the FIRST field of a teacher's version ("Start with the syllabus"; the class page still shows
+  it last). Its words (kept in `CLEANED`) are split into sections by headings: a short Title Case line
+  ("Required Materials", "Technology.") or sentence-case one with no full stop ("Extra credit"), or a line
+  that starts with one ("Grading: …", "Homework – …"). `QUESTIONS` maps each field to headings (`head`),
+  sentence filters (`need`/`drop`) and sentences found anywhere (`say`); also length (semester-long),
+  room, school year and source. Each answer is a quote under its question with "Use this" / "Not this",
+  plus "Use all N" (fills only empty ones). **Never filled in silently, and only the syllabus's own words**:
+  sentences holding an email, phone or join code are dropped. Tuned on the AP Macro, AP Stats and AP Calc
+  BC syllabi (16, 9 and 11 answers); a scan gives none and says so. `privateDocs` (course.js)
   still shows any future `reviewOnly` file to the review team and the author only.
 - **Terms of Service** (`terms/`, footer link). Plain language, and it must agree
   with the Community rules and the Privacy page. A signed-in member whose

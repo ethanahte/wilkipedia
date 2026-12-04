@@ -99,7 +99,8 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
   // with tabs the name is already on the tab, so the card leads with the room and the teacher's page
   const card = ([t, sec]) => `<article class="teacher">
       <header class="t-head">${written.length >= 2 ? (page.teacherSlugs?.[t] ? `<a class="t-page" href="${root}teachers/${page.teacherSlugs[t]}/">${esc(t)}’s teacher page →</a>` : '') : `<h3>${tLink(t)}</h3>`}${room(sec)}</header>
-      ${fieldList('teacher_section', sec.payload, ['room', 'source']) + privateDocs(sec) + meta(sec, `teacher:${t}`)}
+      ${fieldList('teacher_section', sec.payload, ['room', 'source', 'syllabus_pdf'])
+        + fieldList('teacher_section', { syllabus_pdf: sec.payload.syllabus_pdf }) + privateDocs(sec) + meta(sec, `teacher:${t}`)}
       <a class="edit" href="${submitUrl('teacher_section', t)}">Suggest an update</a></article>`;
   // Several written: one at a time, with tabs, and a Compare tab to see them side by side
   const COMPARE = [['length', 'Length'], ['test_style', 'Tests'], ['grading', 'Grading'], ['grade_scale', 'Cutoffs'], ['homework', 'Homework'],
