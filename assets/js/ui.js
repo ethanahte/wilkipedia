@@ -1181,15 +1181,17 @@ export const fileSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` 
 // A `redact: true` field only ever uploads one of these: the original never leaves the device.
 export const CLEANED = new WeakMap();
 
-export function renderFields(el, kind, preset = {}, files = {}) {
+// opts.fresh: a brand-new post (the submit page), where `requiredNew` fields are required too
+export function renderFields(el, kind, preset = {}, files = {}, opts = {}) {
   const def = KINDS[kind];
+  const isReq = (f) => !!(f.required || (f.requiredNew && opts.fresh));
   // A legacy field only appears when editing something that already has it
   const fields = def.fields.filter((f) => !f.legacy || preset[f.key]);
   // A study guide shared as a link before PDFs existed keeps its link, and needs no PDF
   const legacyLink = fields.some((f) => f.type === 'pdf') && preset.url && !preset.pdf;
   el.innerHTML = fields.map((f) => {
     const id = `f-${f.key}`;
-    const req = f.required ? ' <span class="req" aria-hidden="true">*</span>' : '';
+    const req = isReq(f) ? ' <span class="req" aria-hidden="true">*</span>' : '';
     const val = preset[f.key] ?? '';
     let input;
     if (f.type === 'courses') {
@@ -1232,7 +1234,7 @@ export function renderFields(el, kind, preset = {}, files = {}) {
   const shown = (f) => !f.when || on(f.when);
   const needed = (f) => {
     if (!shown(f)) return false;
-    if (f.type === 'pdf') return f.required && !legacyLink;
+    if (f.type === 'pdf') return isReq(f) && !legacyLink;
     if (on(f.whenAlt)) return legacyLink && !fields.some((g) => g.type === 'pdf' && chosen(g));
     return f.required;
   };
@@ -1440,7 +1442,7 @@ export function renderFields(el, kind, preset = {}, files = {}) {
           const bad = picked1(f) && !file ? 'Pick the syllabus again so its contact details can be hidden.'
             : file && file.size > PDF_MAX ? `That PDF is ${fileSize(file.size)}. The limit is 5 MB.`
             : file && !/\.pdf$/i.test(file.name) && file.type !== 'application/pdf' ? 'Choose a PDF file (File → Download → PDF in Google Docs).'
-            : needed(f) && !file && !curPdf(f) ? 'Upload the study guide as a PDF.' : null;
+            : needed(f) && !file && !curPdf(f) ? f.missing || 'Upload the study guide as a PDF.' : null;
           input.classList.toggle('invalid', !!bad);
           if (bad) { input.focus(); return bad; }
           continue;

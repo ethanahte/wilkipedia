@@ -95,7 +95,7 @@ function paint() {
   const draft = drafts.get(draftKey());
   if (draft?.teacher && !state.teacher) state.teacher = draft.teacher;
   periodSuggestions();
-  form = renderFields($('#fields'), state.kind, { ...preset, ...(draft?.values || {}), ...(keep || {}) }, keepFiles);
+  form = renderFields($('#fields'), state.kind, { ...preset, ...(draft?.values || {}), ...(keep || {}) }, keepFiles, { fresh: true });
   $('#fields').dataset.kind = state.kind;
   $('#draft-note').hidden = !draft;
   const mine = bounties.filter((b) => b.status === 'open' && (b.claims.some((c) => c.user_id === s.user()?.id) || b.id === state.bounty));

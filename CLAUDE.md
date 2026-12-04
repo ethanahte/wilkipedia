@@ -329,7 +329,16 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   room, school year and source. Each answer is a quote under its question with "Use this" / "Not this",
   plus "Use all N" (fills only empty ones). **Never filled in silently, and only the syllabus's own words**:
   sentences holding an email, phone or join code are dropped. Tuned on the AP Macro, AP Stats and AP Calc
-  BC syllabi (16, 9 and 11 answers); a scan gives none and says so. `privateDocs` (course.js)
+  BC syllabi (16, 9 and 11 answers); a scan gives none and says so.
+  **A new teacher's version needs the syllabus** (`requiredNew` on `syllabus_pdf`: required only when
+  `renderFields(…, { fresh: true })`, i.e. the submit page). Suggesting an edit, or editing an older version
+  that never had one, doesn't. Its `missing` message points to a Tip instead.
+  **The teacher card** (course.js `card`, styles "A teacher's version"): one version per school year (`versions()`,
+  the newest approved post of each year), with year tabs (`teacherYear`) when there's more than one and an
+  "Add this year's" line when the newest isn't the current year. Up top: year · length, "Written by X · added
+  to by Y · from the syllabus · checked …" (Y = `edited_by`, embedded as `editor_p:profiles!submissions_edited_by_fkey`,
+  byline columns only), and the syllabus link. Then the answers grouped by `TEACHER_GROUPS` (Grades, Tests,
+  Homework, In class, Getting help) and a "Not filled in yet" line. `meta(…, slim)` drops the repeated byline. `privateDocs` (course.js)
   still shows any future `reviewOnly` file to the review team and the author only.
 - **Terms of Service** (`terms/`, footer link). Plain language, and it must agree
   with the Community rules and the Privacy page. A signed-in member whose

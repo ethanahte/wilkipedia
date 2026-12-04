@@ -64,7 +64,7 @@ export const KINDS = {
 
   teacher_section: {
     label: "A teacher's version of the class",
-    blurb: "Test style, grading and homework for one teacher. Facts only: nothing personal.",
+    blurb: "Grading, tests and homework for one teacher, from their syllabus (you’ll need it as a PDF). Facts only: nothing personal.",
     scope: 'teacher',
     // The fields follow the parts most Wilcox syllabi have (AP Macro, AP Stats, AP Calc BC, 2025–27).
     fields: [
@@ -72,8 +72,11 @@ export const KINDS = {
       // (shown last there, course.js). `redact`: picking a file opens redact.js, which blacks out emails,
       // phone numbers and join codes in the browser, so only the cleaned copy is uploaded; then
       // syllabus.js offers answers to the questions below, quoted from it, each with "Use this".
-      { key: 'syllabus_pdf', label: 'Start with the syllabus (PDF)', type: 'pdf', redact: true,
-        hint: 'Optional, but it saves typing: we black out the teacher’s email, phone number and class join codes for you before anything is uploaded, then suggest answers to the questions below, quoted from it. Everyone can open it on the class page. Up to 5 MB. A paper copy? Scan it with your phone’s Notes or Files app.' },
+      // `requiredNew`: needed to post a NEW version (Ethan, 2026-12-04: it's how the facts are checked), but
+      // not to suggest an edit to one that's up, or to edit an older one that never had it.
+      { key: 'syllabus_pdf', label: 'Start with the syllabus (PDF)', type: 'pdf', redact: true, requiredNew: true,
+        missing: 'A new teacher’s version needs the teacher’s syllabus: it’s how reviewers check the facts. Don’t have it? Share a tip about this teacher instead (Tip, at the top), or use “Suggest an edit” on a version that’s already up.',
+        hint: 'Needed for a new version, and it saves typing: we black out the teacher’s email, phone number and class join codes for you before anything is uploaded, then suggest answers to the questions below, quoted from it. Everyone can open it on the class page. Up to 5 MB. A paper copy? Scan it with your phone’s Notes or Files app.' },
       // Some classes are one semester and run again the next (AP Macroeconomics), so a "final" or a
       // "per quarter" rule means something different than in a year-long class.
       { key: 'length', label: 'How long the class runs', type: 'select',

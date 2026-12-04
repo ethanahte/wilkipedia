@@ -2,7 +2,7 @@
 // the teacher list; everything students contributed is fetched and drawn here.
 
 import { initHeader, requireUser, openEditor, suggestLink, linkPdfs, courses, $, esc, byline, prose, safeUrl, fmtDate, guard, root } from './ui.js';
-import { KINDS, staleness } from './forms.js';
+import { KINDS, staleness, schoolYear } from './forms.js';
 import { mountComments } from './comments.js';
 import { REVIEWER_ROLES } from './store.js';
 
@@ -22,12 +22,13 @@ const unpub = (sub) => (isMod() ? ` · <button class="linkish" data-edit="${sub.
 // edited_by is the author when their own update was approved (migration 014)
 const edited = (sub) => (sub.edited_at ? ` · <span class="edited-mark">${sub.edited_by && sub.edited_by === sub.user_id ? 'updated' : 'edited'} ${fmtDate(sub.edited_at)}</span>` : '');
 
-function meta(sub, target) {
+// slim: the card already says who wrote it and when (teacher versions), so just the actions
+function meta(sub, target, slim = false) {
   const stale = staleness(sub);
   return `${stale ? `<p class="stale">${esc(stale)}</p>` : ''}
-    <div class="meta">By ${byline(sub.author, sub.verified)} · checked ${fmtDate(sub.reviewed_at)}
-      ${sub.payload.school_year ? ` · ${esc(sub.payload.school_year)}` : ''}
-      ${edited(sub)} · <button class="linkish" data-report="${esc(target)}">Report outdated</button>${unpub(sub)}</div>`;
+    <div class="meta">${slim ? '' : `By ${byline(sub.author, sub.verified)} · checked ${fmtDate(sub.reviewed_at)}
+      ${sub.payload.school_year ? ` · ${esc(sub.payload.school_year)}` : ''}`}
+      ${slim ? edited(sub).replace(/^ · /, '') : edited(sub)}${slim && !sub.edited_at ? '' : ' · '}<button class="linkish" data-report="${esc(target)}">Report outdated</button>${unpub(sub)}</div>`;
 }
 
 // Review-only files (fields with reviewOnly; none right now: the syllabus PDF went public in migration 023)
@@ -72,6 +73,15 @@ function scale(kind, key, v) {
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 let teacherTab = null, lastSubs = null;
+const teacherYear = {};                           // the school year picked on each teacher's card
+// A teacher's version, grouped by topic on the class page (the rest of its fields follow ungrouped)
+const TEACHER_GROUPS = [
+  ['Grades', ['grading', 'grade_scale', 'extra_credit']],
+  ['Tests', ['test_style', 'retakes', 'makeup']],
+  ['Homework', ['homework', 'late_policy']],
+  ['In class', ['routine', 'materials', 'devices']],
+  ['Getting help', ['help', 'online']],
+];
 async function draw(reuse = false) {             // reuse: just redraw (switching a tab), don't fetch again
   const subs = reuse && lastSubs ? lastSubs : await s.approved({ course_slug: page.slug });
   lastSubs = subs;
@@ -92,16 +102,45 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
   // ── Teachers: the directory's list first, then anyone who only appears in submissions ──
   const names = [...page.teachers];
   for (const x of subs) if (x.kind === 'teacher_section' && x.teacher && !names.includes(x.teacher)) names.push(x.teacher);
-  const sections = names.map((t) => [t, latest('teacher_section', (x) => x.teacher === t)]);
+  // One version per school year (Ethan, 2026-12-04): the newest approved post of each year, newest year first
+  const versions = (t) => {
+    const byYear = new Map();
+    for (const x of subs) if (x.kind === 'teacher_section' && x.teacher === t && !byYear.has(x.payload.school_year || '')) byYear.set(x.payload.school_year || '', x);
+    return [...byYear.entries()].sort(([a], [b]) => b.localeCompare(a));
+  };
+  const pickYear = (t) => { const v = versions(t); return (v.find(([y]) => y === teacherYear[t]) || v[0])?.[1] || null; };
+  const sections = names.map((t) => [t, pickYear(t)]);
   const tLink = (t) => (page.teacherSlugs?.[t] ? `<a href="${root}teachers/${page.teacherSlugs[t]}/">${esc(t)}</a>` : esc(t));
   const written = sections.filter(([, sec]) => sec), unwritten = sections.filter(([, sec]) => !sec);
   const room = (sec) => (sec.payload.room ? `<a class="t-room" href="${root}map/#${encodeURIComponent(sec.payload.room.toUpperCase().replace(/^ROOM\s*/, '').replace(/[\s-]+/g, ''))}">Room ${esc(sec.payload.room)} · on the map</a>` : '');
   // with tabs the name is already on the tab, so the card leads with the room and the teacher's page
-  const card = ([t, sec]) => `<article class="teacher">
+  const card = ([t, sec]) => {
+    const p = sec.payload, years = versions(t), now = schoolYear(0);
+    const yearBar = years.length > 1
+      ? `<div class="vtabs t-years" role="tablist" aria-label="School year">${years.map(([y, x]) =>
+        `<button type="button" class="vtab" role="tab" data-tyear="${esc(y)}" data-tteacher="${esc(t)}" aria-selected="${x === sec}">${esc(y || 'Year not given')}</button>`).join('')}</div>`
+      : `<span class="t-year">${esc(p.school_year || 'Year not given')}</span>`;
+    const old = years[0]?.[0] && years[0][0] < now;   // the newest version isn't this year's
+    const editor = sec.edited_by && sec.edited_by !== sec.user_id && sec.editor ? ` · added to by ${byline(sec.editor, sec.editor_verified)}` : '';
+    const groups = TEACHER_GROUPS.map(([title, keys]) => {
+      const list = fieldList('teacher_section', Object.fromEntries(keys.filter((k) => p[k]).map((k) => [k, p[k]])));
+      return list ? `<section class="t-group"><h4>${title}</h4>${list}</section>` : '';
+    }).join('');
+    const grouped = TEACHER_GROUPS.flatMap(([, keys]) => keys);
+    const rest = fieldList('teacher_section', p, [...grouped, 'room', 'source', 'syllabus_pdf', 'length']);   // e.g. an old free-text schedule
+    const wanted = grouped.filter((k) => !p[k]).map((k) => KINDS.teacher_section.fields.find((f) => f.key === k)?.label).filter(Boolean);
+    return `<article class="teacher">
       <header class="t-head">${written.length >= 2 ? (page.teacherSlugs?.[t] ? `<a class="t-page" href="${root}teachers/${page.teacherSlugs[t]}/">${esc(t)}’s teacher page →</a>` : '') : `<h3>${tLink(t)}</h3>`}${room(sec)}</header>
-      ${fieldList('teacher_section', sec.payload, ['room', 'source', 'syllabus_pdf'])
-        + fieldList('teacher_section', { syllabus_pdf: sec.payload.syllabus_pdf }) + privateDocs(sec) + meta(sec, `teacher:${t}`)}
-      <a class="edit" href="${submitUrl('teacher_section', t)}">Suggest an update</a></article>`;
+      <div class="t-sub">
+        <div class="t-when">${yearBar}${p.length ? `<span class="t-len">${esc(p.length)}</span>` : ''}</div>
+        <p class="t-by">Written by ${byline(sec.author, sec.verified)}${editor} · from ${p.syllabus_pdf?.path ? 'the syllabus' : esc(p.source || 'students')} · checked ${fmtDate(sec.reviewed_at)}</p>
+        ${p.syllabus_pdf?.path ? `<a class="doc-link t-syl" data-pdf="${esc(p.syllabus_pdf.path)}" href="#" aria-disabled="true" target="_blank" rel="noopener">📄 Open the syllabus ↗</a>` : ''}
+      </div>
+      ${old ? `<p class="stale">This is the ${esc(years[0][0])} version. <a href="${submitUrl('teacher_section', t)}">Have the ${esc(now)} syllabus? Add this year’s →</a></p>` : ''}
+      ${groups}${rest}
+      ${wanted.length ? `<p class="t-wanted"><span>Not filled in yet:</span> ${wanted.map(esc).join(', ')}.${suggestLink(s, sec) ? ' Know them? Use “Suggest an edit” below.' : ''}</p>` : ''}
+      ${privateDocs(sec) + meta(sec, `teacher:${t}`, true)}</article>`;
+  };
   // Several written: one at a time, with tabs, and a Compare tab to see them side by side
   const COMPARE = [['length', 'Length'], ['test_style', 'Tests'], ['grading', 'Grading'], ['grade_scale', 'Cutoffs'], ['homework', 'Homework'],
     ['late_policy', 'Late work'], ['retakes', 'Retakes'], ['makeup', 'Make-ups'], ['extra_credit', 'Extra credit'], ['devices', 'Phones & AI']];
@@ -238,6 +277,7 @@ document.addEventListener('click', async (e) => {
   const t = e.target.closest('button');
   if (!t) return;
   if (t.dataset.ttab) { teacherTab = t.dataset.ttab; draw(true); return; }
+  if (t.dataset.tyear != null && t.dataset.tteacher) { teacherYear[t.dataset.tteacher] = t.dataset.tyear; draw(true); return; }
   if ('resT' in t.dataset) {
     const want = t.dataset.resT;
     document.querySelectorAll('.res-filter .vtab').forEach((c) => c.setAttribute('aria-pressed', c === t));

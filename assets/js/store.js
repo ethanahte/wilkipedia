@@ -115,11 +115,13 @@ async function live() {
   };
   const withAuthor = (r) => ({ ...r, author: r.profiles?.display_name ?? FORMER,
                                 verified: !!r.profiles?.school_verified, avatar: r.profiles?.avatar ?? null,
-                                color: r.profiles?.avatar_color ?? 'gray', profiles: undefined });
+                                color: r.profiles?.avatar_color ?? 'gray', profiles: undefined,
+                                // who last changed it after publishing ("added to by …" on teacher versions)
+                                editor: r.editor_p?.display_name ?? null, editor_verified: !!r.editor_p?.school_verified, editor_p: undefined });
   // Name the foreign key in every embed: comments and profiles are also linked
   // through comment_likes, and an unnamed embed is then ambiguous (HTTP 300).
   const WHO = 'display_name, school_verified, avatar, avatar_color';
-  const SUB = `*, profiles!submissions_user_id_fkey(${WHO})`;
+  const SUB = `*, profiles!submissions_user_id_fkey(${WHO}), editor_p:profiles!submissions_edited_by_fkey(display_name, school_verified)`;
 
   return {
     mode: 'live',
@@ -474,7 +476,8 @@ async function demo() {
     } catch { /* offline: start with an empty board */ }
   }
 
-  const sub = (s) => ({ ...s, ...who(s.user_id) });
+  const sub = (s) => ({ ...s, ...who(s.user_id),
+    ...(s.edited_by ? { editor: name(s.edited_by), editor_verified: verified(s.edited_by) } : {}) });
   const byReviewed = (a, b) => (b.reviewed_at || '').localeCompare(a.reviewed_at || '');
 
   return {
