@@ -309,7 +309,17 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   on the class page as "Open the PDF", readable by anyone once the post is published. The form asks for the
   teacher's email and phone to be blacked out, and the review desk's checklist says to check, since the site
   doesn't publish teachers' contact details. `check_submission_pdf` validates every PDF field
-  (`pdf`, `syllabus_pdf`), so a post can't point at someone else's private file. `privateDocs` (course.js)
+  (`pdf`, `syllabus_pdf`), so a post can't point at someone else's private file.
+  **The site hides contact details itself** (`redact.js`, Ethan 2026-12-04: blacking them out by hand made
+  people give up). A pdf field with `redact: true` opens the redactor as soon as a file is picked, all in the
+  browser: pdf.js (jsdelivr, loaded only then) finds emails, phone numbers and join codes ("Fall Code:
+  46DLPX"; a code needs a letter and a digit), shows the pages with black boxes (tap one to show it again;
+  "Hide something else" to drag a box, which scans need), and pdf-lib rebuilds only the pages with a box as
+  a JPEG with the boxes painted in, so the text is really gone; other pages keep their text. mailto:/tel:
+  links and the file's author/title are dropped, and the result is re-read to check nothing is left.
+  `CLEANED` (ui.js) maps a cleaned File to its original and boxes; `chosen()` returns only cleaned files
+  for such a field, so the original never uploads. "Look again" reopens from the original. Feature tests
+  has an automatic check (`selfCheck`) and a by-hand one. `privateDocs` (course.js)
   still shows any future `reviewOnly` file to the review team and the author only.
 - **Terms of Service** (`terms/`, footer link). Plain language, and it must agree
   with the Community rules and the Privacy page. A signed-in member whose

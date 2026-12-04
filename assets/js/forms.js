@@ -102,8 +102,10 @@ export const KINDS = {
       // Public on the class page since migration 023 (Ethan, 2026-10-19). A syllabus often lists the
       // teacher's email or phone, which the site doesn't publish, so the form asks for them to be blacked
       // out and the review desk reminds reviewers to check.
-      { key: 'syllabus_pdf', label: 'The syllabus (PDF)', type: 'pdf',
-        hint: 'Upload it as a PDF (links aren’t accepted). Everyone can open it on the class page, so black out or crop the teacher’s email and phone number first. Up to 5 MB. A paper copy? Scan it with your phone’s Notes or Files app.' },
+      // `redact`: picking a file opens redact.js, which blacks out emails, phone numbers and join codes
+      // in the browser, so only the cleaned copy is uploaded (Ethan, 2026-12-04).
+      { key: 'syllabus_pdf', label: 'The syllabus (PDF)', type: 'pdf', redact: true,
+        hint: 'Upload it as a PDF (links aren’t accepted). Everyone can open it on the class page, so when you pick it we find the teacher’s email, phone number and class join codes and black them out for you, before anything is uploaded. You check the pages and can hide anything else. Up to 5 MB. A paper copy? Scan it with your phone’s Notes or Files app.' },
       { key: 'room', label: 'Room number', type: 'text',
         hint: 'As it appears on the campus map, e.g. B204 or P116. This puts the class on the map. The period-by-period schedule is its own form: Room schedule.' },
       // Replaced by the room_schedule kind. Old sections keep and show theirs; new forms don't ask.

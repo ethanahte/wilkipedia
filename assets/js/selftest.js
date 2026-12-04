@@ -107,6 +107,7 @@ function checks(s) {
       if (!n) throw new Error('no class has a teacher');
       return `${n} classes with teachers`;
     }],
+    ['Features', 'Syllabus redactor (hides contact details)', async () => (await import('./redact.js')).selfCheck()],
     ['Browser', 'WebGL (3D campus, home background)', async () => {
       const c = document.createElement('canvas');
       if (!(c.getContext('webgl2') || c.getContext('webgl'))) throw new Error('this browser can’t draw 3D');
@@ -165,6 +166,7 @@ const MANUAL = [
   ['signin', 'Sign in and out', 'Sign out from the account menu, sign back in with Google.'],
   ['post', 'Post something, then remove it', 'Post a tip on a class, approve it in Review → Posts, check the class page, then unpublish it.'],
   ['pdf', 'Upload a PDF study guide', 'Share a small test PDF, open it from Review → Posts, then reject it.'],
+  ['syllabus', 'Upload a syllabus', 'Pick a real syllabus on a teacher’s version form: the email, phone and join code are boxed, the uploaded PDF has none of them.'],
   ['sendback', 'Send back and resubmit', 'Send a post back with a note; as the author, “Make changes” and resubmit.'],
   ['reply', 'Reply to feedback', 'Open Feedback → Reply…, send a message, check the sender sees it.'],
   ['bell', 'Bell and calendar on a school day', 'The home “Right now” card shows the current period.'],

@@ -5162,3 +5162,17 @@ html[data-motion="reduce"] :is(.tm-calm, .tm-c-ctl, .tm-c-hint) { transition: no
 }
 @media (prefers-reduced-motion: reduce) { html:not([data-motion="full"]) .vm-meter i { transition: none; } }
 html[data-motion="reduce"] .vm-meter i { transition: none; }
+
+/* ── Syllabus redactor (redact.js): the pages with black boxes, before upload ── */
+.rd-card { width: min(760px, 100%); }
+.rd-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin: var(--sp-2) 0 var(--sp-4); }
+.rd-draw[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.rd-pages { display: grid; gap: var(--sp-4); margin-bottom: var(--sp-4); }
+.rd-page { position: relative; background: #fff; border-radius: var(--r-1); box-shadow: var(--sh-1); overflow: hidden; }
+.rd-page canvas { display: block; width: 100%; height: 100%; }
+.rd-box { position: absolute; background: #000; border: 0; padding: 0; margin: 0; border-radius: 1px; cursor: pointer; }
+.rd-box:hover, .rd-box:focus-visible { opacity: .55; outline: 2px solid var(--gold); outline-offset: 1px; }
+.rd-drawing .rd-page { cursor: crosshair; touch-action: none; user-select: none; }
+.rd-drawing .rd-box { pointer-events: none; }
+.rd-ghost { background: rgba(0,0,0,.55); pointer-events: none; }
+.rd-status { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: baseline; margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--muted); }

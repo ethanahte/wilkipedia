@@ -1177,6 +1177,10 @@ export const suggestions = {};
 export const fileSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} KB`);
 
 // `files`: {key: File} to put back into PDF pickers when the form is drawn again
+// PDFs that went through the redactor (redact.js), cleaned File → {file: the original, boxes, left}.
+// A `redact: true` field only ever uploads one of these: the original never leaves the device.
+export const CLEANED = new WeakMap();
+
 export function renderFields(el, kind, preset = {}, files = {}) {
   const def = KINDS[kind];
   // A legacy field only appears when editing something that already has it
@@ -1196,7 +1200,8 @@ export function renderFields(el, kind, preset = {}, files = {}) {
       const cur = val && typeof val === 'object' && val.path ? val : null;
       input = `<div class="pdf-in">${cur ? `<div class="pdf-cur">📄 <a data-pdf="${esc(cur.path)}" href="#" aria-disabled="true" target="_blank" rel="noopener">${esc(cur.name)}</a>
           <span class="meta">${fileSize(cur.size)}</span></div>` : ''}
-        <input id="${id}" name="${f.key}" type="file" accept="application/pdf,.pdf">${cur ? '<div class="hint">Choose a file only to replace this one.</div>' : ''}</div>`;
+        <input id="${id}" name="${f.key}" type="file" accept="application/pdf,.pdf">${cur ? '<div class="hint">Choose a file only to replace this one.</div>' : ''}
+        ${f.redact ? '<div class="rd-status" hidden></div>' : ''}</div>`;
     } else if (f.type === 'periods') {
       const cur = val && typeof val === 'object' ? val : {};
       input = `<div class="periods-in" id="${id}" role="group" aria-label="${esc(f.label)}">${PERIODS.map((n) =>
@@ -1222,7 +1227,8 @@ export function renderFields(el, kind, preset = {}, files = {}) {
   const valueOf = (k) => $(`[name="${k}"]`, el)?.value;
   const on = (w) => !!w && valueOf(w[0]) === w[1];
   const curPdf = (f) => (preset[f.key] && typeof preset[f.key] === 'object' && preset[f.key].path ? preset[f.key] : null);
-  const chosen = (f) => $(`[name="${f.key}"]`, el)?.files?.[0] || null;
+  const picked1 = (f) => $(`[name="${f.key}"]`, el)?.files?.[0] || null;
+  const chosen = (f) => { const x = picked1(f); return f.redact && x && !CLEANED.has(x) ? null : x; };   // never an uncleaned syllabus
   const shown = (f) => !f.when || on(f.when);
   const needed = (f) => {
     if (!shown(f)) return false;
@@ -1285,6 +1291,42 @@ export function renderFields(el, kind, preset = {}, files = {}) {
     if (input && file) { const dt = new DataTransfer(); dt.items.add(file); input.files = dt.files; }
   }
   el.addEventListener('change', (e) => { if (e.target.type === 'file' || fields.some((f) => (f.when || f.whenAlt)?.[0] === e.target.name)) apply(); });
+  // A syllabus (`redact: true`) goes through redact.js as soon as it's picked: emails, phone numbers
+  // and join codes are blacked out, and only the cleaned copy stays in the input.
+  const setFile = (input, file) => { const dt = new DataTransfer(); if (file) dt.items.add(file); input.files = dt.files; };
+  const rdStatus = (f) => {
+    const box = $(`[data-f="${f.key}"] .rd-status`, el), x = picked1(f), info = x && CLEANED.get(x);
+    if (!box) return;
+    box.hidden = !info;
+    if (!info) return;
+    box.innerHTML = `<span>✓ ${info.boxes.length ? `Blacked out ${esc(describeHidden(info.boxes))}.` : 'Checked: nothing hidden.'}</span>
+      <button type="button" class="add-link" data-rd-again="${f.key}">Look again</button>`;
+  };
+  let describeHidden = () => '';
+  const runRedact = async (f, file, again) => {
+    const input = $(`[name="${f.key}"]`, el);
+    const m = await import('./redact.js');
+    describeHidden = m.describe;
+    const clean = await m.redactPdf(file, again);
+    if (clean) setFile(input, clean);
+    else if (!again) setFile(input, null);           // cancelled a new pick: don't keep the uncleaned file
+    input.classList.remove('invalid');
+    rdStatus(f); apply();
+    if (clean && clean !== file) toast.good(CLEANED.get(clean)?.left ? 'Cleaned, but check the pages: something may still show.' : 'Contact details hidden.');
+  };
+  el.addEventListener('change', (e) => {
+    const f = fields.find((x) => x.redact && x.key === e.target.name && e.target.type === 'file');
+    const file = f && e.target.files?.[0];
+    if (file && !CLEANED.has(file)) runRedact(f, file);
+  });
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rd-again]'); if (!b) return;
+    const f = fields.find((x) => x.key === b.dataset.rdAgain), info = CLEANED.get(picked1(f));
+    if (info) runRedact(f, info.file, { boxes: info.boxes });
+  });
+  for (const f of fields.filter((x) => x.redact && picked1(x))) {   // a file kept from before (switching kinds)
+    import('./redact.js').then((m) => { describeHidden = m.describe; rdStatus(f); });
+  }
   // Period boxes: "No class" fills in (or clears) that period, so an empty period can be said out loud
   const paintNone = (input) => {
     const on = NO_CLASS.test(input.value.trim());
@@ -1345,7 +1387,8 @@ export function renderFields(el, kind, preset = {}, files = {}) {
         }
         if (f.type === 'pdf') {
           const input = $(`[name="${f.key}"]`, el), file = chosen(f);
-          const bad = file && file.size > PDF_MAX ? `That PDF is ${fileSize(file.size)}. The limit is 5 MB.`
+          const bad = picked1(f) && !file ? 'Pick the syllabus again so its contact details can be hidden.'
+            : file && file.size > PDF_MAX ? `That PDF is ${fileSize(file.size)}. The limit is 5 MB.`
             : file && !/\.pdf$/i.test(file.name) && file.type !== 'application/pdf' ? 'Choose a PDF file (File → Download → PDF in Google Docs).'
             : needed(f) && !file && !curPdf(f) ? 'Upload the study guide as a PDF.' : null;
           input.classList.toggle('invalid', !!bad);
