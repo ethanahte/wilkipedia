@@ -13,4 +13,4 @@ export const SUPABASE_KEY = 'sb_publishable_I9fukEJb8kqP9wjIGyrU_Q_rnM5d48V';
 // check that a notification really comes from us. Make the pair with `python3 tools/vapid_keys.py`; the
 // PRIVATE half goes only into Supabase (Edge Functions → Secrets), never here. Empty: Settings says the
 // summary isn't switched on yet.
-export const VAPID_PUBLIC_KEY = '';
+export const VAPID_PUBLIC_KEY = 'BEZFBvrIYoTV719VoypBJV2IP0w9uWzAs4RNDJWo5mZPglqUjpVw519AGsYV-dR0xay5Y9H9eC81a8tKcGnwI8g';

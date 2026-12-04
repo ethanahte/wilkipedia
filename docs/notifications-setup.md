@@ -40,8 +40,11 @@ Supabase → **Edge Functions → Secrets** (Manage secrets), add:
 
 ## 4. Deploy the sender
 
-Easiest: Supabase → **Edge Functions → Deploy a new function → Via Editor**. Name it exactly `daily-digest`,
-paste all of `supabase/functions/daily-digest/index.ts`, and deploy. Keep "Verify JWT" on.
+Easiest: Supabase → **Edge Functions → Deploy a new function → Via Editor**. Delete the sample code, paste all of
+`supabase/functions/daily-digest/index.ts`, set the function name (bottom) to exactly `daily-digest`, and deploy.
+Then open the function's **Details** and turn **Verify JWT / Enforce JWT verification OFF**: this project uses the
+new `sb_publishable` keys, which aren't JWTs, so the cron job couldn't pass that check. The function checks its
+callers itself (the cron job by `x-cron-secret`, "Send a test" by the member's sign-in token).
 
 (Or with the Supabase CLI: `supabase functions deploy daily-digest`.)
 
@@ -50,7 +53,7 @@ A notification should appear within a few seconds.
 
 ## 5. Run it every hour
 
-Supabase → **Database → Extensions**: turn on `pg_cron` and `pg_net`. Then in the SQL Editor, fill in the two
+Supabase → **Database → Extensions**: turn on `pg_cron` and `pg_net`. Then in the SQL Editor, put your CRON_SECRET in the
 `<…>` and run:
 
 ```sql
@@ -59,7 +62,6 @@ select cron.schedule('wilkipedia-daily-digest', '5 * * * *', $$
     url := 'https://lhkfwzmybqqxjtuubzvb.supabase.co/functions/v1/daily-digest',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
-      'Authorization', 'Bearer <the SUPABASE_KEY from assets/js/config.js>',
       'x-cron-secret', '<your CRON_SECRET>'),
     body := '{}'::jsonb);
 $$);

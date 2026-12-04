@@ -1111,3 +1111,5 @@ create policy "change your notification choices" on public.notify_prefs for upda
 grant select, insert, update, delete on public.my_classes to authenticated;
 grant select, insert, delete on public.push_subscriptions to authenticated;
 grant select, insert, update on public.notify_prefs to authenticated;
+-- visitors get nothing from these (migration 026; Supabase grants anon new tables by default)
+revoke all on public.my_classes, public.push_subscriptions, public.notify_prefs from anon;

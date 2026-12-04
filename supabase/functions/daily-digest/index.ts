@@ -15,8 +15,29 @@ import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import webpush from 'npm:web-push@3.6.7';
 
 const SITE = Deno.env.get('SITE_URL') ?? 'https://wilcoxwiki.org/';
-const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-webpush.setVapidDetails(SITE, Deno.env.get('VAPID_PUBLIC_KEY')!, Deno.env.get('VAPID_PRIVATE_KEY')!);
+// The admin key: the legacy service_role key, or the new secret key (this project uses the new
+// sb_publishable/sb_secret keys; Supabase provides them to functions as JSON in SUPABASE_SECRET_KEYS)
+const adminKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || (() => {
+  try { const k = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}'); return k.default ?? Object.values(k)[0]; } catch { return undefined; }
+})();
+// "Verify JWT" is OFF for this function (the new keys aren't JWTs, so the cron job couldn't pass it). It checks
+// its callers itself: the cron job by x-cron-secret, "Send a test" by the member's own sign-in token.
+
+// Set up on the first request, so a missing or mistyped secret answers with a plain reason (never the secret's
+// value) instead of crashing the whole function. Stray spaces or line breaks from pasting are trimmed.
+let db: ReturnType<typeof createClient>;
+let ready = false, setupError: string | null = null;
+function setup() {
+  if (ready) return setupError;
+  ready = true;
+  if (!adminKey) return (setupError = 'The admin key is missing (SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEYS).');
+  db = createClient(Deno.env.get('SUPABASE_URL')!, adminKey as string);
+  const pub = (Deno.env.get('VAPID_PUBLIC_KEY') ?? '').trim(), priv = (Deno.env.get('VAPID_PRIVATE_KEY') ?? '').trim();
+  if (!pub || !priv) return (setupError = `Missing secret: ${!pub ? 'VAPID_PUBLIC_KEY' : 'VAPID_PRIVATE_KEY'}.`);
+  try { webpush.setVapidDetails(SITE, pub, priv); } catch (e) { return (setupError = `The VAPID keys were rejected: ${(e as Error).message}`); }
+  if (!Deno.env.get('CRON_SECRET')) return (setupError = 'Missing secret: CRON_SECRET.');
+  return null;
+}
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const pacificHour = () => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
@@ -87,6 +108,8 @@ async function sendTo(userId: string, msg: { title: string; body: string; url: s
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' } });
   const cors = { 'Access-Control-Allow-Origin': '*' };
+  const broken = setup();
+  if (broken) return new Response(JSON.stringify({ error: broken }), { status: 500, headers: { ...cors, 'Content-Type': 'application/json' } });
   const body = await req.json().catch(() => ({}));
 
   // "Send a test" from Settings: the caller's own devices, right now

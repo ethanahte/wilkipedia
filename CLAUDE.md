@@ -323,7 +323,7 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     Function `supabase/functions/daily-digest` runs hourly from pg_cron (x-cron-secret), sends each person one
     summary at their hour if anything is new since `last_sent` (unread notifications, approved posts for their
     classes, announcements), drops devices that answer 404/410, and handles Settings' "Send a test" ({test:true}
-    with the member's JWT). `VAPID_PUBLIC_KEY` in config.js (public); the private key only in Supabase secrets,
+    with the member's sign-in token; "Verify JWT" is off because the project's new sb_publishable keys aren't JWTs). `VAPID_PUBLIC_KEY` in config.js (public); the private key only in Supabase secrets,
     made by `tools/vapid_keys.py`. Empty public key: Settings says "coming soon".
 - **Syllabi are PDFs only** (Ethan, 2026-10-19). `teacher_section.syllabus_url` is `legacy: true`: hidden on new forms,
   kept where a section already has a link. **The links are retired** (`RETIRED` in forms.js): never shown, and
