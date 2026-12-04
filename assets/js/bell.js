@@ -8,7 +8,7 @@ import { t, periodName, translating } from './i18n.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+export const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));   // "13:05" → minutes (mine.js uses it too)
 export const clock = (t) => { const h = Number(t.slice(0, 2)); return `${h % 12 || 12}:${t.slice(3)}`; };
 const dayName = (d) => t(d.toLocaleDateString('en-US', { weekday: 'long' }));
 

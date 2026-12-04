@@ -104,6 +104,34 @@ function fit(list, max) {
   return out;
 }
 
+// Syllabi talk to the student ("I will allow you one make-up…"); the class page talks about the class, so a
+// suggestion is reworded into the third person (Ethan, 2026-12-04): I → the teacher, you → students,
+// we → the class. Only the pronouns and their verbs change; the rest stays the syllabus's own words.
+const MODALS = new Set(['can', 'will', 'may', 'might', 'must', 'should', 'would', 'could', 'shall', 'had', 'did', 'was', 'cannot']);
+const IRREG = { am: 'is', have: 'has', do: 'does', go: 'goes', 'don’t': 'doesn’t', "don't": "doesn't", 'haven’t': 'hasn’t', "haven't": "hasn't" };
+const verb3 = (w) => {
+  const l = w.toLowerCase();
+  if (IRREG[l]) return IRREG[l];
+  if (MODALS.has(l) || /ed$/.test(l) || /n[’']t$/.test(l)) return w;          // modals, past tense, can't
+  if (/[^aeiou]y$/.test(l)) return `${w.slice(0, -1)}ies`;
+  if (/(?:s|sh|ch|x|z|o)$/.test(l)) return `${w}es`;
+  return `${w}s`;
+};
+const ADVERB = '(?:also|always|usually|often|never|only|regularly|really|will|generally|typically|sometimes)';
+export function thirdPerson(text) {
+  return text
+    .replace(/\bI[’']m\b/g, 'the teacher is').replace(/\bI[’']ll\b/g, 'the teacher will')
+    .replace(/\bI[’']ve\b/g, 'the teacher has').replace(/\bI[’']d\b/g, 'the teacher would')
+    .replace(new RegExp(`\\bI\\s+((?:${ADVERB}\\s+)?)([a-z][a-z’']*)`, 'g'), (m, adv, v) => `the teacher ${adv}${adv.trim() === 'will' ? v : verb3(v)}`)
+    .replace(/\bmyself\b/gi, 'the teacher').replace(/\bmy\b/gi, 'the teacher’s').replace(/\bme\b/gi, 'the teacher')
+    .replace(/\byour(?:self|selves)\b/gi, 'themselves').replace(/\byour (own|responsibility|best)\b/gi, 'their $1').replace(/\byour\b/gi, 'the')
+    .replace(/\byou[’']ll\b/gi, 'students will').replace(/\byou[’']re\b/gi, 'students are').replace(/\byou\b/gi, 'students')
+    .replace(/\bwe[’']re\b/gi, 'the class is').replace(/\bwe[’']ll\b/gi, 'the class will')
+    .replace(/\bwe (are|have|were)\b/gi, (m, v) => `the class ${{ are: 'is', have: 'has', were: 'was' }[v.toLowerCase()]}`)
+    .replace(/\bwe\b/gi, 'the class').replace(/\bour\b/gi, 'the class’s').replace(/\bus\b/g, 'the class')
+    .replace(/(^|[.!?]\s+|\n|•\s|:\s)([a-z])/g, (m, a, c) => a + c.toUpperCase());   // sentence starts
+}
+
 // {fieldKey: suggested text} for a teacher's-version form. `fields` = KINDS.teacher_section.fields.
 export function suggest(text, fields, fileName = '') {
   const secs = sections(text);
@@ -127,7 +155,7 @@ export function suggest(text, fields, fileName = '') {
     if (q.say && (!picked.length || q.also)) {
       for (const { s } of all) if (q.say.test(s) && s.length <= 220 && !picked.some((p) => p.includes(s))) picked.push(s);
     }
-    picked = [...new Set(picked)];
+    picked = [...new Set(picked)].map(thirdPerson);
     if (picked.length) out[f.key] = fit(picked, max);
   }
   // one-word facts

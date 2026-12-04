@@ -108,6 +108,9 @@ export const KINDS = {
         hint: 'Times and place only, e.g. "SSR, before 7th period, or by appointment." No email or phone number.' },
       { key: 'routine', label: 'Class routine', type: 'textarea',
         hint: 'e.g. "Warm-up quiz every Monday." Describe the class, not the person.' },
+      // Ethan, 2026-12-04: "a section to add additional info, or the info that doesn't have a category yet"
+      { key: 'other', label: 'Anything else', type: 'textarea', max: 1500,
+        hint: 'Anything from the syllabus or the class that doesn’t fit above, e.g. “Notebook checks with a table of contents”, “Restroom passes not in the first or last 10 minutes”. Facts about the class, not the teacher as a person.' },
       { key: 'room', label: 'Room number', type: 'text',
         hint: 'As it appears on the campus map, e.g. B204 or P116. This puts the class on the map. The period-by-period schedule is its own form: Room schedule.' },
       // Replaced by the room_schedule kind. Old sections keep and show theirs; new forms don't ask.

@@ -8,3 +8,9 @@
 // submissions and comments are saved only in your own browser.
 export const SUPABASE_URL = 'https://lhkfwzmybqqxjtuubzvb.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_I9fukEJb8kqP9wjIGyrU_Q_rnM5d48V';
+
+// Web Push (the daily summary, migration 025). PUBLIC by design, like the keys above: browsers use it to
+// check that a notification really comes from us. Make the pair with `python3 tools/vapid_keys.py`; the
+// PRIVATE half goes only into Supabase (Edge Functions → Secrets), never here. Empty: Settings says the
+// summary isn't switched on yet.
+export const VAPID_PUBLIC_KEY = '';

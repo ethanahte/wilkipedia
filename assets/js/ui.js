@@ -839,6 +839,10 @@ export async function initHeader() {
   s.onAuth(paint);
   termsGate(s, s.user());
   s.onAuth((u) => termsGate(s, u));
+  // What's new: a once-only notice for members who haven't seen this round (tour.js NEWS_V)
+  const news = () => { if (s.user()) setTimeout(() => import('./tour.js').then((m) => m.announceNews(s, toast)), 1500); };
+  news();
+  s.onAuth(news);
   return s;
 }
 
@@ -875,16 +879,22 @@ function wireHeader() {
     drawer.addEventListener('click', (e) => { if (e.target === drawer || e.target.closest('.drawer-x')) set(false); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !drawer.hidden) set(false); });
   }
-  // Language and night mode buttons, wherever they are (More menu, account menu, drawer)
+  // Language, night mode and the two tours, wherever their buttons are (More menu, account menu, drawer, Settings)
   document.addEventListener('click', (e) => {
-    const a = e.target.closest('[data-act="theme"], [data-act="lang"]');
+    const a = e.target.closest('[data-act="theme"], [data-act="lang"], [data-act="tour"], [data-act="news"]');
     if (!a) return;
     if (a.dataset.act === 'theme') { setThemePref(isDark() ? 'light' : 'dark', a); paintThemeToggle(); return; }
     e.stopPropagation();
     $$('details.more[open]').forEach((d) => { d.open = false; });
     $('.acct-menu') && ($('.acct-menu').hidden = true);
     if (!drawer?.hidden) $('.drawer-x', drawer)?.click();
-    $('#lang-btn')?.click();                                    // translate.js opens its language panel
+    if (a.dataset.act === 'lang') { $('#lang-btn')?.click(); return; }   // translate.js opens its language panel
+    scrollTo(0, 0);
+    $('.toast[data-id="news"]')?.remove();                      // the What's new notice, if it's up
+    setTimeout(async () => {                                    // after the menu closes
+      const [m, st] = await Promise.all([import('./tour.js'), store()]);
+      m.startTour(st.user()?.name || 'there', a.dataset.act === 'news' ? 'news' : 'welcome');
+    }, 250);
   });
   // A shadow once the page scrolls under the header; on phones it slides away while you
   // scroll down and comes back as soon as you scroll up

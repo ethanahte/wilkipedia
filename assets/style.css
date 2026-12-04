@@ -4387,6 +4387,7 @@ body:has(.look-fresh[data-p="calendar"]) { --m-tone: #d4b3ad; --m-hl: rgba(212, 
 body:has(.look-fresh[data-p="timer"]) { --m-tone: #9fb6b2; --m-hl: rgba(159, 182, 178, 0.62); --m-tint: #e9f0ef; --m-deep: #5b7672; --m-marker: var(--mk-teal); --doodle: var(--dd-clock); }
 body:has(.look-fresh[data-p="inbox"]) { --m-tone: #d4b3ad; --m-hl: rgba(212, 179, 173, 0.62); --m-tint: #f5ecea; --m-deep: #8e6a63; --m-marker: var(--mk-rose); --doodle: var(--dd-envelope); }
 body:has(.look-fresh[data-p="review"]) { --m-tone: #b3c8b9; --m-hl: rgba(179, 200, 185, 0.62); --m-tint: #ecf1ed; --m-deep: #5f7867; --m-marker: var(--mk-sage); --doodle: var(--dd-clipboard); }
+body:has(.look-fresh[data-p="my"]) { --m-tone: #9fb6b2; --m-hl: rgba(159, 182, 178, 0.62); --m-tint: #e9f0ef; --m-deep: #5b7672; --m-marker: var(--mk-teal); --doodle: var(--dd-backpack); }
 body:has(.look-fresh[data-p="home"]) { --m-tone: #d8b862; --m-hl: rgba(216, 184, 98, 0.62); --m-tint: #f6f0dc; --m-deep: #86702f; --m-marker: var(--mk-mustard); }
 body:has(.look-fresh[data-p="courses"]) { --m-tone: #d8b862; --m-hl: rgba(216, 184, 98, 0.62); --m-tint: #f6f0dc; --m-deep: #86702f; --m-marker: var(--mk-mustard); }
 body:has(.look-fresh) .c-hero[data-d="english"] { --doodle: var(--dd-english); }
@@ -5201,3 +5202,100 @@ html[data-motion="reduce"] .vm-meter i { transition: none; }
 .teacher .t-group .flist { margin-top: 0; }
 .teacher .t-wanted { margin: var(--sp-5) 0 var(--sp-2); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-2); background: var(--sunk); font-size: var(--fs-sm); color: var(--muted); }
 .teacher .t-wanted span { color: var(--ink); font-weight: 500; }
+
+/* ── Your class right now (home, My classes) and the My classes page (mine.js) ── */
+.my-now { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); align-items: baseline; margin: var(--sp-3) 0 0; padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-2); background: color-mix(in srgb, var(--gold) 10%, var(--card)); font-size: var(--fs-sm); }
+.my-now[hidden] { display: none; }
+.my-now b { font-weight: 600; margin-right: var(--sp-1); }
+.my-now small { color: var(--muted); margin-left: var(--sp-1); }
+.my-now .my-now-all { margin-left: auto; color: var(--muted); }
+.mc-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin: var(--sp-4) 0; }
+.mc-year { margin: 0; font-weight: 600; }
+.mc-list { list-style: none; margin: var(--sp-4) 0; padding: 0; display: grid; gap: var(--sp-3); }
+.mc-card { background: var(--card); border-radius: var(--r-3); box-shadow: var(--sh-1); padding: var(--sp-4) var(--sp-5); }
+.mc-h { display: flex; align-items: baseline; gap: var(--sp-3); flex-wrap: wrap; }
+.mc-h h3 { margin: 0; font-size: var(--fs-lg); }
+.mc-h h3 a { color: inherit; text-decoration: none; }
+.mc-p { font-size: var(--fs-xs); color: var(--faint); text-transform: uppercase; letter-spacing: .07em; font-weight: 600; min-width: 5.5em; }
+.mc-new { font-size: var(--fs-xs); font-weight: 600; padding: 1px 8px; border-radius: var(--r-1); background: var(--gold); color: #111; }
+.mc-who { margin: var(--sp-1) 0 0; color: var(--muted); font-size: var(--fs-sm); }
+.mc-tv { margin-top: var(--sp-2); font-size: var(--fs-sm); display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
+.mc-items { margin: var(--sp-2) 0 0; padding: 0; list-style: none; font-size: var(--fs-sm); }
+.mc-items li { padding: 2px 0; }
+.mc-gate { background: var(--sunk); border-radius: var(--r-3); padding: var(--sp-6); margin: var(--sp-5) 0; }
+.mc-gate h2 { margin-top: 0; }
+.mc-edit .mc-period { padding: var(--sp-2) 0; border-bottom: 1px solid var(--rule); }
+.mc-edit .mc-line { display: grid; grid-template-columns: 6.5em minmax(0, 2fr) minmax(0, 1.4fr) 6em; gap: var(--sp-2); align-items: center; margin: var(--sp-1) 0; }
+.mc-edit .mc-line[hidden] { display: none; }
+.mc-edit .mc-n { font-weight: 600; font-size: var(--fs-sm); }
+.mc-edit .mc-n small { color: var(--muted); font-weight: 500; }
+.mc-edit .mc-split { font-size: var(--fs-xs); color: var(--muted); margin-left: 6.5em; display: inline-flex; gap: var(--sp-1); align-items: center; }
+.mc-yr { display: inline-flex; gap: var(--sp-2); align-items: center; font-weight: 600; }
+@media (max-width: 640px) {
+  .mc-edit .mc-line { grid-template-columns: 1fr 1fr; }
+  .mc-edit .mc-n { grid-column: 1 / -1; }
+  .mc-edit .mc-class { grid-column: 1 / -1; }
+  .mc-edit .mc-split { margin-left: 0; }
+  .my-now .my-now-all { margin-left: 0; }
+}
+.set-notify { display: contents; }
+
+/* ── Clickable things say so on hover (Ethan, 2026-12-04: "when their cursor goes over it, it tells them it's
+   clickable"). :where() keeps these at zero specificity, so any component's own hover look still wins. ── */
+:where(a[href], button:not(:disabled), summary, [role="button"], [role="tab"], [role="radio"], [role="option"], [role="menuitem"],
+  label[for], select:not(:disabled), input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabled), input[type="file"]:not(:disabled),
+  .tgl, .chip, [data-pdf], [data-report], [data-suggest], .tour-skip) { cursor: pointer; }
+:where(button:disabled, [aria-disabled="true"]:not([data-pdf]), input:disabled, select:disabled, textarea:disabled) { cursor: not-allowed; }
+@media (hover: hover) {
+  :where(.linkish, button.add-link):hover { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 3px; }
+  :where(.vtab):hover { color: var(--ink); }
+  :where(.chip, .seg button, .set-tiles button, .mega-acts button, .drawer-foot button):hover { background-color: color-mix(in srgb, var(--gold) 12%, transparent); }
+  :where(summary):hover { color: var(--ink); }
+  :where(.icon-btn, .lang-x):hover { background-color: color-mix(in srgb, var(--ink) 8%, transparent); }
+  :where(.mc-card, .gl-row, .hg-row, .course-row):hover { box-shadow: var(--sh-2); }
+  :where(a.doc-link, [data-pdf]):hover { text-decoration: underline; text-decoration-color: var(--gold); }
+  :where(.tgl):hover span { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 30%, transparent); }
+}
+
+/* ── A featured study tool (the AP Psychology vocabulary map) and resource groups on class pages ── */
+.tool-feature { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--sp-4) var(--sp-5); align-items: center; margin: var(--sp-3) 0 var(--sp-5);
+  padding: var(--sp-5); border-radius: var(--r-3); text-decoration: none; color: var(--ink);
+  background: color-mix(in srgb, var(--gold) 14%, var(--card)); box-shadow: var(--sh-1), 0 0 0 1px color-mix(in srgb, var(--gold) 45%, transparent);
+  transition: box-shadow .15s, transform .15s; }
+.tool-feature:hover { box-shadow: var(--sh-3), 0 0 0 1px var(--gold); transform: translateY(-1px); }
+html[data-motion="reduce"] .tool-feature:hover { transform: none; }
+.tool-feature .tf-art { color: var(--ink); display: flex; }
+.tool-feature .tf-text { display: grid; gap: 4px; }
+.tool-feature .tf-kicker { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .07em; font-weight: 600; color: var(--muted); }
+.tool-feature .tf-title { font-size: var(--fs-xl); font-weight: 600; }
+.tool-feature .tf-note { color: var(--muted); font-size: var(--fs-sm); }
+.tool-feature .tf-who { color: var(--faint); font-size: var(--fs-xs); }
+.tool-feature .tf-go { font-weight: 600; white-space: nowrap; padding: var(--sp-2) var(--sp-4); border-radius: var(--r-3); background: var(--ink); color: var(--paper); }
+@media (max-width: 640px) {
+  .tool-feature { grid-template-columns: 1fr; }
+  .tool-feature .tf-art { display: none; }
+  .tool-feature .tf-go { justify-self: start; }
+}
+.res-group { margin-top: var(--sp-5); }
+.res-group:first-child, .res-filter + .res-group { margin-top: var(--sp-3); }
+.res-group h3 { margin: 0; font-size: var(--fs-md); display: flex; align-items: baseline; gap: var(--sp-2); }
+.res-group .rg-n { font-size: var(--fs-xs); color: var(--faint); font-weight: 500; }
+.res-group .rg-sub { margin: 2px 0 var(--sp-2); color: var(--muted); font-size: var(--fs-sm); }
+.res-group[hidden] { display: none; }
+
+/* ── Page titles, plainer (Ethan, 2026-12-04: the highlighter swipe under titles was too "cute"; wanted 高级).
+   The title stands on its own, with a short thin rule in the page's colour under it, and no draw-in animation.
+   This overrides the "Fresh" / "study desk" / "Night, redone" title highlighter (hl-draw, --m-marker) for titles
+   only; the current header link and chosen tabs keep theirs. ── */
+body:has(.look-fresh) :is(.c-hero h1, .cl-head h1, #main > h1:first-of-type, .t-id h1, .set-head h1) {
+  display: block !important; margin-inline: 0 !important; padding: 0 0 .34em !important;
+  background: linear-gradient(var(--m-deep, var(--ink)), var(--m-deep, var(--ink))) 0 100% / 2.5rem 3px no-repeat !important;
+  -webkit-box-decoration-break: slice; box-decoration-break: slice;
+  animation: none !important; text-shadow: none !important; }
+:root[data-theme="dark"] body:has(.look-fresh) :is(.c-hero h1, .cl-head h1, #main > h1:first-of-type, .t-id h1, .set-head h1) {
+  background-image: linear-gradient(var(--m-tone, var(--gold)), var(--m-tone, var(--gold))) !important; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body:has(.look-fresh) :is(.c-hero h1, .cl-head h1, #main > h1:first-of-type, .t-id h1, .set-head h1) {
+    background-image: linear-gradient(var(--m-tone, var(--gold)), var(--m-tone, var(--gold))) !important; }
+}

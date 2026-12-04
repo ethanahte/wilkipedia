@@ -1,0 +1,11 @@
+{
+  "name": "Wilkipedia",
+  "short_name": "Wilkipedia",
+  "description": "Everything about Wilcox High School, written by Wilcox students.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f4ee",
+  "theme_color": "#111111",
+  "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

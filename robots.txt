@@ -6,4 +6,5 @@ Disallow: /dashboard/
 Disallow: /submit/
 Disallow: /leaderboard/
 Disallow: /credits/
+Disallow: /my/
 Sitemap: https://wilcoxwiki.org/sitemap.xml

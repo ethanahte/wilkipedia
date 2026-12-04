@@ -39,7 +39,7 @@ DIRECTORY_SOURCE = "Wilcox High School staff directory, September 2026"
 
 GENERATED_DIRS = ["subjects", "courses", "teachers", "bounties", "submit", "review", "guides", "numbers",
                   "leaderboard", "summer", "school", "account", "rules", "about", "search", "privacy", "terms", "map",
-                  "menu", "clubs", "sports", "feedback", "credits", "bell", "calendar", "inbox", "dashboard", "sat", "timer"]
+                  "menu", "clubs", "sports", "feedback", "credits", "bell", "calendar", "inbox", "dashboard", "sat", "timer", "my"]
 
 e = lambda s: html.escape(str(s if s is not None else ""), quote=True)
 
@@ -198,7 +198,8 @@ ICONS = {
 }
 # The "More" panel: grouped columns, each link with an icon and a short line
 MORE_GROUPS = [
-    ("School day", [("calendar/", "Calendar", "calendar", "Breaks, finals and events, all year"),
+    ("School day", [("my/", "My classes", "book", "Your schedule, rooms and what’s new"),
+                    ("calendar/", "Calendar", "calendar", "Breaks, finals and events, all year"),
                     ("campus/", "3D campus", "cube", "Walk the whole school, drawn like an anime"),
                     ("bell/", "Bell schedule", "bell", "Period times, block days, finals"),
                     ("menu/", "Cafeteria menu", "food", "Breakfast and lunch this week"),
@@ -339,7 +340,9 @@ def page(path, title, body, *, desc="", script=None, active=None, data=None, pri
                                 for href, label, icon, sub in items) + '</div>'
                       for group, items in MORE_GROUPS)
             + f'<div class="mega-foot"><a href="{WILCOX_SITE}" target="_blank" rel="noopener" class="ext">{ICONS["school"]}<span>Official Wilcox website</span>{ICONS["external"]}</a>'
-            + f'<div class="mega-acts"><button type="button" data-act="lang">{ICONS["globe"]}<span>Language</span></button></div></div>'
+            + f'<div class="mega-acts"><button type="button" data-act="news">{ICONS["bell"]}<span>What’s new</span></button>'
+            + f'<button type="button" data-act="tour">{ICONS["pin"]}<span>Take the tour</span></button>'
+            + f'<button type="button" data-act="lang">{ICONS["globe"]}<span>Language</span></button></div></div>'
             + '</div></details>')
     v = VERSIONS
     importmap = json.dumps({"imports": {f"{r}assets/{k}": f"{r}assets/{k}?v={h}"
@@ -361,6 +364,7 @@ def page(path, title, body, *, desc="", script=None, active=None, data=None, pri
 <meta property="og:site_name" content="Wilkipedia">
 {canon}
 <link rel="icon" href="{r}assets/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="{r}manifest.webmanifest">
 <link rel="preload" href="{r}assets/fonts/Inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{r}assets/style.css?v={v["style.css"]}">
 <meta name="data-version" content="{v["data"]}">
@@ -395,7 +399,7 @@ def page(path, title, body, *, desc="", script=None, active=None, data=None, pri
       {"".join(f'<div class="dr-group"><div class="dr-h">{group}</div>' + "".join(f'<a href="{r}{href}"{cur(href)}>{ICONS[icon]}<span>{label}</span></a>' for href, label, icon, _sub in items) + '</div>' for group, items in MORE_GROUPS)}
       <div class="dr-group"><a href="{WILCOX_SITE}" target="_blank" rel="noopener">{ICONS["school"]}<span>Official Wilcox website</span>{ICONS["external"]}</a></div>
     </nav>
-    <div class="drawer-foot"><button type="button" class="btn ghost small" data-act="lang">{ICONS["globe"]}<span>Language</span></button><a class="btn ghost small" href="{r}settings/">Settings</a></div>
+    <div class="drawer-foot"><button type="button" class="btn ghost small" data-act="news">{ICONS["bell"]}<span>What’s new</span></button><button type="button" class="btn ghost small" data-act="tour">{ICONS["pin"]}<span>Tour</span></button><button type="button" class="btn ghost small" data-act="lang">{ICONS["globe"]}<span>Language</span></button><a class="btn ghost small" href="{r}settings/">Settings</a></div>
   </div>
 </div>
 <div id="announce" class="announce" aria-label="Announcements" role="region" hidden></div>
@@ -471,7 +475,8 @@ def build_home(depts, courses, teachers):
   <section class="hs-row" id="today" aria-labelledby="td-h">
     <header class="hs-label"><span class="hs-n">01</span><h2 id="td-h">Today</h2></header>
     <div class="today">
-      <div class="today-bell"><section id="bell" class="bell" aria-label="Bell schedule"><div class="meta">Loading today’s bell schedule…</div></section></div>
+      <div class="today-bell"><section id="bell" class="bell" aria-label="Bell schedule"><div class="meta">Loading today’s bell schedule…</div></section>
+        <p class="my-now" id="my-now" hidden></p></div>
       <section id="next-meal" class="next-meal" aria-label="Cafeteria menu"><div class="meta">Loading the cafeteria menu…</div></section>
     </div>
   </section>
@@ -709,28 +714,38 @@ def _long_date(iso):
     return f"{d:%B} {d.day}, {d.year}"
 
 
-def _vocab_row(m, href, class_link=""):
+# A small drawing of a branching map for the study-tool card (stroke = currentColor, so it follows night mode)
+TOOL_ART = ('<svg viewBox="0 0 96 72" width="96" height="72" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">'
+            '<path d="M18 36h18M36 36c8 0 8-18 18-18h10M36 36h28M36 36c8 0 8 18 18 18h10"/>'
+            '<circle cx="12" cy="36" r="7" fill="var(--gold)" stroke="none"/><circle cx="70" cy="18" r="5"/><circle cx="70" cy="36" r="5"/>'
+            '<circle cx="70" cy="54" r="5" fill="var(--gold)" stroke="none"/><path d="M75 18h10M75 54h10" opacity=".5"/></svg>')
+
+
+def _tool_card(m, href, kicker="Study tool · interactive"):
+    """A vocabulary map as a featured card: the class page's "Study guides & resources" (Ethan, 2026-12-04: as one
+    row among the guides it was "really hidden") and the Study guides page's Study tools. One link, nothing
+    clickable inside it."""
     terms = sum(1 for d in m["defs"] if d[3] == "term")
-    return (f'<li class="gl-row"><div class="gl-text">'
-            f'<a class="gl-title" href="{href}">{e(m["title"])}</a>'
-            f'<p class="gl-note">{terms} terms from {e(m["covers"])}, as a tree you open branch by branch. '
-            f'Click a term to read its definition; tick the ones you know.</p>'
-            f'<p class="gl-who">Study tool{" · " + class_link if class_link else ""} · By {e(m["by"])} · {e(_long_date(m["made"]))}</p></div>'
-            f'<div class="gl-files"><a href="{href}">Open</a></div></li>')
+    return (f'<a class="tool-feature" href="{href}"><span class="tf-art" aria-hidden="true">{TOOL_ART}</span>'
+            f'<span class="tf-text"><span class="tf-kicker">{e(kicker)}</span><span class="tf-title">{e(m["title"])}</span>'
+            f'<span class="tf-note">{terms} terms from {e(m["covers"])}, as a tree you open branch by branch. '
+            f'Click a term for its definition, and tick the ones you know.</span>'
+            f'<span class="tf-who">By {e(m["by"])} · {e(_long_date(m["made"]))}</span></span>'
+            f'<span class="tf-go">Open the map →</span></a>')
 
 
 def vocab_tool_rows(slug):
-    """The class page's row (its "Study guides & resources" section)."""
+    """The class page's featured card at the top of "Study guides & resources"."""
     m = vocab_maps().get(slug)
-    return f'<ol class="gl-rows tool-rows">{_vocab_row(m, "vocab-map/")}</ol>' if m else ""
+    return _tool_card(m, "vocab-map/") if m else ""
 
 
 def vocab_tool_section(courses):
-    """The Study guides page's "Study tools" section: every vocabulary map, with its class."""
-    rows = "".join(_vocab_row(m, f"../courses/{slug}/vocab-map/", f'<a href="../courses/{slug}/">{e(courses[slug]["name"])}</a>')
-                   for slug, m in vocab_maps().items() if slug in courses)
+    """The Study guides page's "Study tools" section: every vocabulary map, as the same card, with its class."""
+    cards = "".join(_tool_card(m, f"../courses/{slug}/vocab-map/", f'Study tool · {courses[slug]["name"]}')
+                    for slug, m in vocab_maps().items() if slug in courses)
     return (f'<section class="entry-sec"><h2>Study tools</h2><p class="sec-sub">Interactive tools students made for a class.</p>'
-            f'<ol class="gl-rows">{rows}</ol></section>') if rows else ""
+            f'{cards}</section>') if cards else ""
 
 
 def _outline_list(text):
@@ -971,6 +986,13 @@ def build_static(courses):
 <p class="c-src lb-rules">Points: a small bounty 10, medium 30, large 60, anything outside a bounty 5. Everyone who contributes in the first year is a <b>Founding Contributor</b>. Don’t want to be listed? Turn it off on <a href="../account/">your profile</a>.</p>""",
          active="leaderboard/", data={"page": "leaderboard"}, private=True)
 
+    # Your own schedule (mine.js, migration 025; Ethan 2026-12-04). Private to you, so kept out of search engines.
+    page("my/", "My classes", """
+<header class="cl-head"><p class="c-kicker">Just for you</p><h1>My classes</h1>
+  <p class="cl-lede">Your schedule, with each class’s teacher, room and what’s new. Only you can see it.</p></header>
+<div id="mc-app"><div class="meta">Loading…</div></div>""", active="my/", data={"page": "my"}, private=True,
+         desc="Your Wilcox class schedule, private to you.")
+
     page("requests/", "Requests", """
 <header class="cl-head"><p class="c-kicker">What students need</p><h1>Requests</h1>
   <p class="cl-lede">Ask for a study guide, practice problems or notes for a class. Tap “Me too” on the ones you need too, so the people who make guides know what to make next.</p></header>
@@ -1139,12 +1161,16 @@ def build_static(courses):
 <h2>What you post</h2>
 <p>Submissions are private until a reviewer approves them, and then they're public. Comments are public once they're visible. Reviewers can see pending submissions and held comments.</p>
 <p>Conversations in your Dashboard (about something you sent in: a post, feedback or a report) are private between you and the review team. Every reviewer and admin can read them, so the team can answer together and keep them safe. There are no private messages between students.</p>
+<h2>Your schedule</h2>
+<p>If you sign in with a school account, you can save your classes on <a href="../my/">My classes</a>: the class, teacher and room for each period. Only you can see it. Other students can't, and neither can the review team. Nothing on the site shows who else takes a class. Delete it any time by clearing it on that page, or by deleting your account.</p>
+<h2>Notifications</h2>
+<p>The daily summary is off unless you turn it on in <a href="../settings/#notifications">Settings</a>, one device at a time. When you do, your browser gives us an address its maker (Apple, Google or Mozilla) uses to deliver the notification. We store that address with your choices, use it only for your summary, and delete it when you turn the summary off or your browser stops accepting it. A summary only says how many new things there are and for which classes.</p>
 <h2>Deleting your data</h2>
 <p>Ask a Wilkipedia admin to delete your account. We'll remove your account and your email address. Pages you helped write stay on the site, credited to "Former student". If you'd rather your submissions and comments be removed too, say so and we'll delete them.</p>
 <p>School accounts are usually closed after graduation. Your work stays on Wilkipedia afterwards.</p>
 <h2>Who runs this</h2>
 <p>Wilkipedia is an independent project run by Wilcox High School students. It is not operated by Wilcox High School or Santa Clara Unified School District.</p>
-<p class="meta">Last updated October 2026.</p>""", data={"page": "static"})
+<p class="meta">Last updated December 2026.</p>""", data={"page": "static"})
 
     # The campus map (redesigned 2026-10-01 with the class pages): the map is the page. A slim head,
     # then the map with a floating dock (find a room, a teacher or a class; jump to a building),
@@ -1550,7 +1576,7 @@ def build_seo(courses, teachers, depts):
     urls += [f"subjects/{d['slug']}/" for d in depts] + [f"courses/{s}/" for s in courses] + [f"teachers/{t['slug']}/" for t in teachers]
     (ROOT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                       + "".join(f"<url><loc>{e(base + '/' + u)}</loc></url>\n" for u in urls) + "</urlset>\n")
-    (ROOT / "robots.txt").write_text(f"User-agent: *\nDisallow: /review/\nDisallow: /account/\nDisallow: /inbox/\nDisallow: /dashboard/\nDisallow: /submit/\nDisallow: /leaderboard/\nDisallow: /credits/\nSitemap: {base}/sitemap.xml\n")
+    (ROOT / "robots.txt").write_text(f"User-agent: *\nDisallow: /review/\nDisallow: /account/\nDisallow: /inbox/\nDisallow: /dashboard/\nDisallow: /submit/\nDisallow: /leaderboard/\nDisallow: /credits/\nDisallow: /my/\nSitemap: {base}/sitemap.xml\n")
 
 
 CAMPUS = ROOT / "campus"

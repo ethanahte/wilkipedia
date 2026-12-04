@@ -81,7 +81,23 @@ const TEACHER_GROUPS = [
   ['Homework', ['homework', 'late_policy']],
   ['In class', ['routine', 'materials', 'devices']],
   ['Getting help', ['help', 'online']],
+  ['Anything else', ['other']],                 // optional, so it's never in "Not filled in yet"
 ];
+const OPTIONAL_GROUP = new Set(['other']);
+// "Study guides & resources", grouped by the resource's Type (forms.js), each with a line on what it is
+const RES_GROUPS = [
+  ['guide', 'Study guides', 'Notes and summaries students made for this class.'],
+  ['practice', 'Practice', 'Questions to practise on. Never real tests or answer keys.'],
+  ['video', 'Videos', 'Lessons and explanations to watch.'],
+  ['textbook', 'Textbook and readings', 'The class textbook or readings, online.'],
+  ['site', 'Websites', 'Sites that helped students in this class.'],
+  ['other', 'Other', 'Anything else students found useful.'],
+];
+const resGroup = (r) => {
+  const t = String(r.payload.type || '');
+  return r.payload.pdf?.path || /study guide/i.test(t) ? 'guide' : /practice/i.test(t) ? 'practice' : /video/i.test(t) ? 'video'
+    : /textbook/i.test(t) ? 'textbook' : /website/i.test(t) ? 'site' : 'other';
+};
 async function draw(reuse = false) {             // reuse: just redraw (switching a tab), don't fetch again
   const subs = reuse && lastSubs ? lastSubs : await s.approved({ course_slug: page.slug });
   lastSubs = subs;
@@ -128,7 +144,7 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
     }).join('');
     const grouped = TEACHER_GROUPS.flatMap(([, keys]) => keys);
     const rest = fieldList('teacher_section', p, [...grouped, 'room', 'source', 'syllabus_pdf', 'length']);   // e.g. an old free-text schedule
-    const wanted = grouped.filter((k) => !p[k]).map((k) => KINDS.teacher_section.fields.find((f) => f.key === k)?.label).filter(Boolean);
+    const wanted = grouped.filter((k) => !p[k] && !OPTIONAL_GROUP.has(k)).map((k) => KINDS.teacher_section.fields.find((f) => f.key === k)?.label).filter(Boolean);
     return `<article class="teacher">
       <header class="t-head">${written.length >= 2 ? (page.teacherSlugs?.[t] ? `<a class="t-page" href="${root}teachers/${page.teacherSlugs[t]}/">${esc(t)}’s teacher page →</a>` : '') : `<h3>${tLink(t)}</h3>`}${room(sec)}</header>
       <div class="t-sub">
@@ -165,7 +181,7 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
   // ── Study guides and resources ──
   const res = subs.filter((x) => x.kind === 'resource');
   // study tools written into the page at build time (a vocabulary map: build_vocab_maps in build.py)
-  const tools = document.querySelectorAll('.tool-rows > .gl-row').length;
+  const tools = document.querySelectorAll('.tool-feature').length;
   // A guide shared across classes says which others it's for
   const classNames = res.some((r) => r.payload.also?.length) ? Object.fromEntries((await courses()).courses.map((c) => [c.slug, c.name])) : {};
   const alsoFor = (r) => { const o = [r.course_slug, ...(r.payload.also || [])].filter((x) => x && x !== page.slug);
@@ -179,7 +195,7 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
   // the files as plain links on the right. Only the title is a link, so Edit / Suggest an edit in the
   // meta line can never be swallowed by a card-sized link (they used to open the PDF).
   const ext = 'target="_blank" rel="noopener nofollow"';
-  $('#resources').innerHTML = res.length ? `${resFilter}<ol class="gl-rows res-rows">${res.map((r) => {
+  const row = (r) => {
     const u = safeUrl(r.payload.url), pdf = r.payload.pdf?.path;
     const title = pdf ? `<a class="gl-title" data-pdf="${esc(pdf)}" href="#" aria-disabled="true" ${ext}>${esc(r.payload.title)}</a>`
       : u ? `<a class="gl-title" href="${esc(u)}" ${ext}>${esc(r.payload.title)}</a>` : `<span class="gl-title">${esc(r.payload.title)}</span>`;
@@ -195,11 +211,13 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
         ${r.payload.note ? `<p class="gl-note">${esc(r.payload.note)}</p>` : ''}
         <p class="gl-who">${who}${alsoFor(r)}${unpub(r)}</p></div>
       ${files ? `<div class="gl-files">${files}</div>` : ''}</li>`;
-  }).join('')}</ol><a class="edit" href="${submitUrl('resource')}">Share another</a>`
+  };
+  // Grouped by kind, each with a line on what it is (Ethan, 2026-12-04: "each category have a little description")
+  const groups = RES_GROUPS.map(([key, title, sub]) => [title, sub, res.filter((r) => resGroup(r) === key)]).filter(([, , list]) => list.length);
+  $('#resources').innerHTML = res.length ? `${resFilter}${groups.map(([title, sub, list]) => `<section class="res-group">
+      <h3>${title} <span class="rg-n">${list.length}</span></h3><p class="rg-sub">${sub}</p>
+      <ol class="gl-rows res-rows">${list.map(row).join('')}</ol></section>`).join('')}<a class="edit" href="${submitUrl('resource')}">Share another</a>`
     : tools ? `<a class="edit" href="${submitUrl('resource')}">Share a study guide</a>` : '';
-  // the build-time tools join the same list as the guides, so they share its panel
-  const toolList = $('.tool-rows'), resList = $('#resources .res-rows');
-  if (toolList && resList) { resList.prepend(...toolList.children); toolList.remove(); }
   linkPdfs($('#resources'), s);
   // what students are asking for in this class (requests.js; quiet until migration 024 is run)
   import('./requests.js').then((m) => m.mountRequests($('#class-requests'), s, { course: page.slug, compact: true })).catch(() => {});
@@ -283,6 +301,7 @@ document.addEventListener('click', async (e) => {
     document.querySelectorAll('.res-filter .vtab').forEach((c) => c.setAttribute('aria-pressed', c === t));
     // "All" shows everything; a teacher shows theirs plus guides for any teacher
     document.querySelectorAll('.res-rows > .gl-row').forEach((c) => (c.hidden = !!want && !!c.dataset.teacher && c.dataset.teacher !== want));
+    document.querySelectorAll('.res-group').forEach((g) => (g.hidden = !g.querySelector('.gl-row:not([hidden])')));
     return;
   }
   if (t.dataset.edit) {

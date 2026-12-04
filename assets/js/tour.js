@@ -1,7 +1,8 @@
 // The welcome tour: speech bubbles that point at the header's buttons and say
 // what each one is for. It starts right after a member agrees to the Terms,
 // which happens once per person on their first sign-in (termsGate in ui.js),
-// and Settings → Pages can replay it. It stores nothing.
+// and More → Take the tour or Settings → Pages replays it. The What's new tour
+// (below) uses the same bubbles.
 //
 // Steps whose button isn't on screen (a phone layout, a hidden Contribute
 // button, review-team links for everyone else) are skipped, so one list serves
@@ -10,7 +11,7 @@
 import { $, esc, lessMotion } from './ui.js';
 
 const STEPS = (name) => [
-  { title: `Welcome, ${name}!`, text: 'Here’s a 30-second look at where everything is. You can leave any time.', next: 'Show me' },
+  { title: name && name !== 'there' ? `Welcome, ${name}!` : 'Welcome to Wilkipedia!', text: 'Here’s a 30-second look at where everything is. You can leave any time.', next: 'Show me' },
   { sel: ['.main-nav a[href$="map/"]'], title: 'Campus map',
     text: 'Find any room, who teaches there and when. There’s a 3D campus you can walk around, too.' },
   { sel: ['.main-nav a[href$="subjects/"]'], title: 'Classes',
@@ -29,8 +30,41 @@ const STEPS = (name) => [
   { sel: ['#bounty-tab'], title: 'Bounties', text: 'Pages that still need writing. Claim one and write it up.' },
   { sel: ['.nav-review'], title: 'Review', text: 'Check what students send in before it’s published. It opens the review part of your Dashboard.' },
   { sel: ['.auth .who'], title: 'Your account', text: 'Change your name, pick a picture, set your class year and see your notifications.' },
-  { title: 'That’s it!', text: 'You can take this tour again any time from Settings. Thanks for helping build Wilkipedia.', next: 'Done' },
+  { title: 'That’s it!', text: 'Take this tour again any time: More → Take the tour. Thanks for helping build Wilkipedia.', next: 'Done' },
 ];
+
+// ── What's new (Ethan, 2026-12-04: "for all the new updates and functions give them a tour, and notification") ──
+// When something new ships, bump NEWS_V and rewrite NEWS_STEPS. Members who signed in before see a notice once
+// ("New on Wilkipedia … Show me"), which opens this tour; new members skip it (the welcome tour marks it seen).
+// Anyone can replay it from More → What's new or Settings → Pages. Stored: localStorage wilkipedia-news-seen.
+export const NEWS_V = 1;
+export const NEWS_DATE = 'December 2026';
+const NEWS_STEPS = () => [
+  { title: `What’s new · ${NEWS_DATE}`, text: 'A few new things on Wilkipedia. A quick look, and you can leave any time.', next: 'Show me' },
+  { sel: ['.main-nav .more summary', '.menu-btn'], title: 'My classes',
+    text: 'In More. With a school account, save your schedule once: each class shows its teacher, room, your teacher’s version and what’s new, and the home page tells you which class you’re in now. Only you can see it.' },
+  { sel: ['.acct .who', '.menu-btn', '.auth .who'], title: 'A daily summary',
+    text: 'One notification a day on your phone or computer, only when something’s new: replies, your posts, your classes. Off until you turn it on in Settings → Notifications.' },
+  { sel: ['#contribute-fab'], title: 'Start with the syllabus',
+    text: 'Adding a teacher’s version? Pick the syllabus PDF first: we black out the teacher’s email and phone for you, then suggest answers to the questions, reworded from the syllabus.' },
+  { sel: ['.main-nav a[href$="subjects/"]'], title: 'Teacher versions, by year',
+    text: 'On every class page: who wrote it and which school year, a tab for each year, answers grouped by topic, and an “Anything else” section.' },
+  { title: 'That’s what’s new', text: 'See this again any time: More → What’s new.', next: 'Done' },
+];
+const NEWS_KEY = 'wilkipedia-news-seen';
+const newsSeen = () => { try { return Number(localStorage.getItem(NEWS_KEY)) || 0; } catch { return NEWS_V; } };
+const markNewsSeen = () => { try { localStorage.setItem(NEWS_KEY, String(NEWS_V)); } catch { /* storage blocked */ } };
+
+// The once-only notice for members who haven't seen this round of news. Never over the Terms screen or
+// another tour, and only if the "seen" mark can be saved (otherwise it would come back on every page).
+export async function announceNews(s, toast) {
+  const u = s.user();
+  if (!u || newsSeen() >= NEWS_V || active || document.documentElement.classList.contains('gated') || document.querySelector('#cdx')) return;
+  markNewsSeen();
+  if (newsSeen() < NEWS_V) return;
+  toast(`New on Wilkipedia: My classes, a daily summary and help with syllabi.`, 'info', {
+    id: 'news', duration: 0, action: { label: 'Show me', run: () => startTour(u.name, 'news') } });
+}
 
 const visible = (el) => {
   if (!el || el.closest('[hidden]')) return false;
@@ -41,9 +75,11 @@ const find = (sel) => sel?.map((s) => $(s)).find(visible) || null;
 
 let active = null;
 
-export function startTour(name = 'there') {
+// kind: 'welcome' (the first-sign-in tour) or 'news' (What's new)
+export function startTour(name = 'there', kind = 'welcome') {
   active?.end();
-  const steps = STEPS(name).filter((s) => !s.sel || find(s.sel));
+  if (kind === 'welcome') markNewsSeen();          // a new member doesn't need the news on top of the welcome
+  const steps = (kind === 'news' ? NEWS_STEPS() : STEPS(name)).filter((s) => !s.sel || find(s.sel));
   let i = 0;
   let target = null;
 

@@ -284,7 +284,9 @@ function glance() {
   if (date) date.textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   if (!box) return;
   const paint = () => {
-    const now = $('#bell .bell-status')?.textContent.replace(/\s+/g, ' ').replace(/^Now:\s*/, '').trim();
+    // your class when your schedule knows it (mine.js #my-now), else the bell's period
+    const mine = $('#my-now:not([hidden]) span');
+    const now = (mine?.textContent || $('#bell .bell-status')?.textContent || '').replace(/\s+/g, ' ').replace(/^(Now:|You’re in)\s*/, '').trim();
     const dish = $('#next-meal .nm-tiles .nm-name') || $('#next-meal .nm-lhead ~ .nm-row .nm-dish');   // lunch, never breakfast
     const meal = dish && $('#next-meal .nm-days [aria-selected="true"]')?.textContent.trim();
     const guide = $('#home-guides .hg-row');
@@ -293,7 +295,7 @@ function glance() {
       guide && item('New guide', $('.hg-title', guide).textContent.trim(), guide.getAttribute('href'))].filter(Boolean).join('');
   };
   const mo = new MutationObserver(() => { clearTimeout(mo.t); mo.t = setTimeout(paint, 60); });
-  for (const id of ['#bell', '#next-meal', '#home-guides']) { const el = $(id); if (el) mo.observe(el, { childList: true, subtree: true }); }
+  for (const id of ['#bell', '#my-now', '#next-meal', '#home-guides']) { const el = $(id); if (el) mo.observe(el, { childList: true, subtree: true }); }
   paint();
 }
 
@@ -304,6 +306,7 @@ const pages = {
     // homemotion.js (the custom rubber-band pull and the bottom reveal) is no longer mounted (Ethan 2026-10-24:
     // "not bouncy… like all the other websites"): the browser's own overscroll resistance handles the edges.
     mountBellStrip($('#bell'));
+    import('./mine.js').then((m) => m.mountMyNow($('#my-now'), s));   // your class right now (SCUSD accounts with a schedule)
     import('./menu.js').then((m) => m.mountNextMeal($('#next-meal')));
     glance();
     attach($('#home-q'), $('#home-results'));
@@ -641,6 +644,7 @@ const pages = {
     const SEC_SUB = {
       appearance: 'How Wilkipedia looks on this device.', language: 'The language for menus, buttons and pages.',
       pages: 'What shows up around the site.', account: 'How you appear to everyone else.',
+      notifications: 'A daily summary on your phone or computer. Off unless you turn it on.',
       bounties: 'For the review team: how the bounty board opens.', cookies: 'What this site keeps in your browser. No ads, no analytics, no tracking.',
       device: 'Drafts in progress, and a fresh start.',
     };
@@ -684,14 +688,18 @@ const pages = {
             bgTiles(), true),
           row('Bell schedule on the home page', 'Today’s periods at the top of the home page. The full schedule is always under More.', tgl('set-bell', 'Bell schedule on the home page', getPref('bell') === 'on')),
           row('Contribute button', 'The round + button in the corner of every page. You can still contribute from the More menu or your account.', tgl('set-fab', 'Contribute button', getPref('fab') === 'on')),
-          row('Tour of the site', 'The speech bubbles from your first sign-in that show where everything is.',
-            '<button type="button" class="btn ghost small" id="set-tour">Start the tour</button>'),
+          row('Tour of the site', 'The speech bubbles from your first sign-in that show where everything is. Also in More → Take the tour.',
+            '<button type="button" class="btn ghost small" data-act="tour">Start the tour</button>'),
+          row('What’s new', 'A short tour of the newest features. Also in More → What’s new.',
+            '<button type="button" class="btn ghost small" data-act="news">Show what’s new</button>'),
           row('Ask before deleting', skips ? `You turned off ${skips} “Are you sure?” question${skips === 1 ? '' : 's'} with “Don’t ask me again”. Bring them back to be asked every time.`
             : 'Delete and withdraw buttons ask “Are you sure?” first. Some let you tick “Don’t ask me again”; this brings those back.',
             `<button type="button" class="btn ghost small" id="set-ask" ${skips ? '' : 'disabled'}>Ask me again</button>`),
           row('Closed announcements', closed ? `You closed ${closed} announcement${closed === 1 ? '' : 's'}. Bring them back if they’re still running.` : 'Announcements you close with ✕ stay hidden in this browser.',
             `<button type="button" class="btn ghost small" id="set-ann" ${closed ? '' : 'disabled'}>Show them again</button>`),
         ].join('')],
+        // the daily summary (notify.js, migration 025): drawn into this box by its own module
+        ['notifications', 'Notifications', '<div class="set-notify" id="set-notify"><div class="meta">Loading…</div></div>'],
       ];
       if (me) sections.push(['account', 'Your profile', [
         row('Name, picture, class year and leaderboard', 'Saved to your account, so they follow you to every device.', `<a class="btn ghost small" href="${root}account/">Edit profile</a>`),
@@ -733,6 +741,7 @@ const pages = {
       $('#set-toc').innerHTML = `<ol>${sections.map(([id, title], i) => `<li><a href="#${id}" data-sec="${id}"><span class="set-no" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>${title}</a></li>`).join('')}</ol>`;
       $('#settings').innerHTML = sections.map(([id, title, rows, note], i) => sec(id, title, rows, note, i + 1)).join('');
       spy();
+      import('./notify.js').then((m) => m.mountNotifySettings($('#set-notify'), s));
       if (!cp.prefs) $('#settings').insertAdjacentHTML('afterbegin', '<p class="set-warn"><b>Remember my settings is off</b>, so changes here last only until you leave this page. <a href="#cookies">Change</a></p>');
       wireAppearance(s);
 
@@ -750,7 +759,6 @@ const pages = {
       $('#set-lang').onchange = (e) => setLanguage(e.target.value);
       $('#set-bell').onchange = (e) => { setPref('bell', e.target.checked ? 'on' : 'off'); savedToast(); };
       $('#set-fab').onchange = (e) => { setPref('fab', e.target.checked ? 'on' : 'off'); savedToast(); };
-      $('#set-tour').onclick = () => { scrollTo(0, 0); import('./tour.js').then((m) => m.startTour(s.user()?.name)); };
       $('#set-ann').onclick = () => { ls.del('wilkipedia-dismissed-announcements'); paintAnnouncements(s); toast('Closed announcements will show again.', 'good'); draw(); };
       $('#set-ask').onclick = () => { resetConfirms(); toast('You’ll be asked before deleting again.', 'good'); draw(); };
       for (const k of ['motion', 'labels', 'belt', 'photo']) {
@@ -784,7 +792,7 @@ const pages = {
       'wilkipedia-bell': 'Bell schedule on the home page', 'wilkipedia-fab': 'Contribute button', 'wilkipedia-homebg': 'Home page background',
       'wilkipedia-dismissed-announcements': 'Closed announcements', 'wilkipedia-bounty-view': 'Bounty board view',
       'wilkipedia-orrery': 'Orrery display', 'wilkipedia-graph': 'Study-guide graph display', 'wilkipedia-noconfirm': '“Don’t ask me again” choices',
-      'wilkipedia-recent-classes': 'Recently opened classes', 'wilkipedia-vocab-ap-psychology': 'AP Psychology vocabulary map: terms you know', 'wilcox-campus-quality': '3D campus quality',
+      'wilkipedia-recent-classes': 'Recently opened classes', 'wilkipedia-mine-seen': 'My classes: when you last looked at each', 'wilkipedia-news-seen': 'What’s new you’ve already seen', 'wilkipedia-vocab-ap-psychology': 'AP Psychology vocabulary map: terms you know', 'wilcox-campus-quality': '3D campus quality',
       'wilcox-campus-sky2': '3D campus time and weather', 'wilcox-campus-sky': '3D campus time and weather (old)', 'wilcox-campus-style': '3D campus style',
     };
     const keyLabel = (k) => (k.startsWith('sb-') ? 'Sign-in token' : k.startsWith(DRAFT) ? 'Unsent draft'
@@ -816,6 +824,8 @@ const pages = {
     draw();
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   },
+
+  async my() { (await import('./mine.js')).mountMine($('#mc-app'), s); },
 
   clubs() { return activities('club'); },
   sports() { return activities('sport'); },

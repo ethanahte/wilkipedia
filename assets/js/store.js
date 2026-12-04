@@ -214,6 +214,38 @@ async function live() {
       return ok(await sb.from('submissions').select(SUB).eq('status', 'approved')
         .order('reviewed_at', { ascending: false }).limit(limit)).map(withAuthor);
     },
+    // ── your schedule and the daily summary (migration 025): private to you ──
+    async mySchedule(year) {
+      const res = await sb.from('my_classes').select('*').eq('user_id', me?.id).eq('school_year', year).order('period');
+      if (res.error && /my_classes/.test(res.error.message)) throw new Error('Schedules need migration 025 run in Supabase first.');
+      return ok(res);
+    },
+    async saveSchedule(year, rows) {             // replaces that year's schedule with `rows`
+      if (!me) throw new Error('Sign in first.');
+      ok(await sb.from('my_classes').delete().eq('user_id', me.id).eq('school_year', year));
+      if (rows.length) ok(await sb.from('my_classes').insert(rows.map((r) => ({ ...r, school_year: year, user_id: me.id }))));
+    },
+    async notifyPrefs() {
+      if (!me) return null;
+      const res = await sb.from('notify_prefs').select('*').eq('user_id', me.id).maybeSingle();
+      if (res.error && /notify_prefs/.test(res.error.message)) return null;   // before migration 025
+      return ok(res);
+    },
+    async setNotifyPrefs(p) {
+      ok(await sb.from('notify_prefs').upsert({ ...p, user_id: me.id, updated_at: new Date().toISOString() }));
+    },
+    async addPushDevice(sub) {                   // a PushSubscription's JSON
+      const j = sub.toJSON ? sub.toJSON() : sub;
+      await sb.from('push_subscriptions').delete().eq('endpoint', j.endpoint);   // an earlier save of this device
+      ok(await sb.from('push_subscriptions').insert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_id: me.id }));
+    },
+    async removePushDevice(endpoint) { ok(await sb.from('push_subscriptions').delete().eq('endpoint', endpoint)); },
+    async pushDevices() { return ok(await sb.from('push_subscriptions').select('id, created_at').eq('user_id', me?.id)); },
+    async testDigest() {                         // the daily-digest function sends you one now
+      const { data, error } = await sb.functions.invoke('daily-digest', { body: { test: true } });
+      if (error) throw new Error('The summary sender isn’t set up yet (the daily-digest function in Supabase).');
+      return data;
+    },
     async contentIndex() {
       const rows = ok(await sb.from('submissions').select('course_slug, also:payload->also').eq('status', 'approved'));
       return new Set(rows.flatMap((r) => [r.course_slug, ...(Array.isArray(r.also) ? r.also : [])]).filter(Boolean));
@@ -580,6 +612,28 @@ async function demo() {
     },
     async recent(limit = 6) {
       return db.submissions.filter((s) => s.status === 'approved').sort(byReviewed).slice(0, limit).map(sub);
+    },
+    // ── your schedule and the daily summary: same shapes as live, kept in this browser ──
+    async mySchedule(year) {
+      const u = me(); if (!u) return [];
+      return ((db.myClasses ??= {})[u.id]?.[year] || []).slice().sort((a, b) => a.period - b.period);
+    },
+    async saveSchedule(year, rows) {
+      const u = need();
+      if (!u.school) throw new Error('Schedules are for SCUSD school accounts.');
+      ((db.myClasses ??= {})[u.id] ??= {})[year] = rows.map((r) => ({ ...r, school_year: year, user_id: u.id }));
+      save();
+    },
+    async notifyPrefs() { const u = me(); return u ? (db.notifyPrefs ??= {})[u.id] || null : null; },
+    async setNotifyPrefs(p) { const u = need(); (db.notifyPrefs ??= {})[u.id] = { ...((db.notifyPrefs[u.id]) || {}), ...p, user_id: u.id }; save(); },
+    async addPushDevice(sub) { const u = need(); const j = sub.toJSON ? sub.toJSON() : sub;
+      db.push = (db.push || []).filter((x) => x.endpoint !== j.endpoint).concat({ id: id(), user_id: u.id, endpoint: j.endpoint, created_at: now() }); save(); },
+    async removePushDevice(endpoint) { db.push = (db.push || []).filter((x) => x.endpoint !== endpoint); save(); },
+    async pushDevices() { const u = me(); return (db.push || []).filter((x) => x.user_id === u?.id); },
+    async testDigest() {                         // demo: no server, so the page shows one itself
+      const reg = await navigator.serviceWorker?.ready;
+      await reg?.showNotification('Wilkipedia today', { body: 'A test summary (demo mode): 2 new for your classes.', data: { url: './my/' } });
+      return { sent: 1 };
     },
     async contentIndex() {
       return new Set(db.submissions.filter((s) => s.status === 'approved')

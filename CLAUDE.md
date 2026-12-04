@@ -164,8 +164,12 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   cross-branch links. Data: `data/vocab/<slug>.json` (outline, xlinks, defs, by/made/schoolYear; format in
   `tools/vocab_map.py`). The definitions come from Ethan's own Obsidian notes; refresh them with
   `python3 tools/vocab_map.py <slug> "<notes folder>"`, which drops sentences linking to his other classes' notes.
-  It's a study tool, so the class page shows it as the first row of "Study guides & resources" (`vocab_tool_rows`;
-  course.js moves it into the guides' list and counts it). No libraries: layout, pan and zoom are hand-written.
+  On the class page it's a **featured card** at the top of "Study guides & resources" (`vocab_tool_rows`, `.tool-feature`;
+  Ethan 2026-12-04: as a row among the guides it was "really hidden"): a small branching drawing, "Study tool ·
+  interactive", the title, terms and units, and an "Open the map →" button. The whole card is one link, nothing
+  clickable inside. course.js counts it (`tools`). The guides below are grouped by Type (`RES_GROUPS`: Study guides,
+  Practice, Videos, Textbook and readings, Websites, Other), each with a one-line description; the teacher filter
+  hides a group it empties. No libraries: layout, pan and zoom are hand-written.
 - **Bell schedule vs Calendar** (2026-10-01, Ethan: date features "fit better under calendar";
   keep it simple and effective). The Bell schedule answers "what time is it", the Calendar
   "what day is it". Don't put countdowns to dates, the school-year bar or the special-days list
@@ -302,6 +306,25 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     `check_submission_pdf` accepts the author's folder, a reviewer's own folder (020), and a file a
     suggested edit brought while it's being approved (021). When a link-only guide gets a PDF, its Link
     field becomes the optional "live version".
+- **My classes and the daily summary** (Ethan, 2026-12-04; migration 025; setup steps in `docs/notifications-setup.md`).
+  - **Schedules are PRIVATE** (Ethan: yes): `my_classes` is readable only by its owner (not even the review team),
+    and nothing shows who else takes a class (that would be a list of students). Saving needs `school_verified`
+    (RLS insert check; the demo store mirrors it). One schedule per school year; a period is `term` 'year', or
+    'fall' + 'spring' for a class that changes at the semester (AP Macro is one semester). `termNow()`: Jul–Dec fall.
+  - `my/` (mine.js `mountMine`, `private=True`, Disallowed in robots): the editor (class by name, nickname or
+    `also`; teacher from the directory list, auto-picked when there's one; room filled from their teacher version,
+    else their room schedule), then a card per period: teacher, room, "N new" since you last opened it from here
+    (localStorage `wilkipedia-mine-seen`; first look sets the baseline), your teacher's version or "add it", the
+    two newest guides/tips. Home: `#my-now` under the bell strip (`mountMyNow`), "You're in … until … · Next …".
+  - **Daily summary, not instant** (Ethan's choice): Settings → Notifications (notify.js). Off until turned on, per
+    device, after the browser's permission prompt. `sw.js` (site root, push only: no caching) shows it;
+    `manifest.webmanifest` lets iPhones add the site to the Home Screen, which Safari requires for web push.
+    `push_subscriptions` (owner only) + `notify_prefs` (hour 7/16/19 Pacific; mine / classes / news). The Edge
+    Function `supabase/functions/daily-digest` runs hourly from pg_cron (x-cron-secret), sends each person one
+    summary at their hour if anything is new since `last_sent` (unread notifications, approved posts for their
+    classes, announcements), drops devices that answer 404/410, and handles Settings' "Send a test" ({test:true}
+    with the member's JWT). `VAPID_PUBLIC_KEY` in config.js (public); the private key only in Supabase secrets,
+    made by `tools/vapid_keys.py`. Empty public key: Settings says "coming soon".
 - **Syllabi are PDFs only** (Ethan, 2026-10-19). `teacher_section.syllabus_url` is `legacy: true`: hidden on new forms,
   kept where a section already has a link. **The links are retired** (`RETIRED` in forms.js): never shown, and
   dropped from a post when it's next edited (`withoutRetired`); the old data stays in the database.
@@ -327,8 +350,10 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   that starts with one ("Grading: …", "Homework – …"). `QUESTIONS` maps each field to headings (`head`),
   sentence filters (`need`/`drop`) and sentences found anywhere (`say`); also length (semester-long),
   room, school year and source. Each answer is a quote under its question with "Use this" / "Not this",
-  plus "Use all N" (fills only empty ones). **Never filled in silently, and only the syllabus's own words**:
-  sentences holding an email, phone or join code are dropped. Tuned on the AP Macro, AP Stats and AP Calc
+  plus "Use all N" (fills only empty ones). **Never filled in silently, and only the syllabus's own words**,
+  reworded into the third person (`thirdPerson`, Ethan: no "I will…"): I → the teacher (verb agrees),
+  my/me → the teacher's/the teacher, you → students, your → the (their own / their responsibility), we → the
+  class. Sentences holding an email, phone or join code are dropped. Tuned on the AP Macro, AP Stats and AP Calc
   BC syllabi (16, 9 and 11 answers); a scan gives none and says so.
   **A new teacher's version needs the syllabus** (`requiredNew` on `syllabus_pdf`: required only when
   `renderFields(…, { fresh: true })`, i.e. the submit page). Suggesting an edit, or editing an older version
@@ -387,7 +412,12 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   spotlight that point at the header buttons one at a time. It starts when a
   member clicks "Agree and continue" on the Terms screen, which is once per
   person on their first sign-in, so it needs no stored flag and never repeats on
-  another device. Settings → Pages → "Start the tour" replays it. Each step's `sel`
+  another device. **Replay** (Ethan 2026-12-04): More → "Take the tour", the phone drawer's "Tour", or Settings →
+  Pages (`[data-act="tour"]`, handled in `wireHeader`). **What's new** (`NEWS_V`, `NEWS_STEPS`): the same bubbles
+  for the newest features; members who signed in before get a once-only notice ("New on Wilkipedia… Show me",
+  `announceNews`, localStorage `wilkipedia-news-seen`, skipped if that can't be saved); new members skip it.
+  Replay: More → "What's new" (`[data-act="news"]`). **When something new ships, bump `NEWS_V` and rewrite
+  `NEWS_STEPS` and the notice line.** Each step's `sel`
   is a list of selectors, and the first visible one wins (e.g. `.hsearch`, then
   `.search-btn`, then the home page's big search). Steps with nothing on screen
   are skipped, which covers phone layouts, a hidden Contribute button and
@@ -1508,6 +1538,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   craft.do, the "Fresh" block at the end of style.css is our own synthesis:
   - white paper and air; colour rare. Heavy tight sans headlines (800, -0.035em), grey text under them;
     one sans everywhere (`--serif` is pointed at the sans inside this look).
+  - **Titles no longer get the swipe** (Ethan 2026-12-04: too "cute"): the "Page titles, plainer" block at the end
+    of style.css gives them a short 3px rule in the page's colour (`--m-deep`, `--m-tone` at night) and no
+    animation. The rest of this bullet is history for titles.
   - ONE delight per place: a **gold highlighter swipe** (`--f-marker`, an original ragged-ended band) behind
     page titles (`.c-hero h1`, `.cl-head h1`, made inline with box-decoration-break), the current header
     link and the chosen tab. The side index keeps its gold marker; the reading bar is gold.
@@ -1677,3 +1710,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   `courses/<old>/` becomes a redirect to the class it joins, its directory teachers move there, and its
   name still means that class when typed. Now: BSC Biology of the Living Earth and PRT Biology →
   Biology of the Living Earth (AP Biology stays separate). Add entries only when Ethan confirms.
+- **Clickable things say so on hover** (Ethan, 2026-12-04): the "Clickable things say so on hover" block at the end
+  of style.css gives every link, button, tab, chip, switch, fold-out and PDF link a pointer cursor and, on devices
+  that hover, a quiet hover look (underline, a gold tint, a lift on cards). It's all `:where()` (zero specificity),
+  so a component's own hover style still wins. Disabled controls show `not-allowed`.
+- **Teacher versions have "Anything else"** (`other`, Ethan 2026-12-04): for facts that fit no other question.
+  It's its own group on the card and is never listed in "Not filled in yet" (`OPTIONAL_GROUP`).
