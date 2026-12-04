@@ -102,7 +102,8 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
       ${fieldList('teacher_section', sec.payload, ['room', 'source']) + privateDocs(sec) + meta(sec, `teacher:${t}`)}
       <a class="edit" href="${submitUrl('teacher_section', t)}">Suggest an update</a></article>`;
   // Several written: one at a time, with tabs, and a Compare tab to see them side by side
-  const COMPARE = [['test_style', 'Tests'], ['grading', 'Grading'], ['homework', 'Homework'], ['late_policy', 'Late work'], ['retakes', 'Retakes']];
+  const COMPARE = [['length', 'Length'], ['test_style', 'Tests'], ['grading', 'Grading'], ['grade_scale', 'Cutoffs'], ['homework', 'Homework'],
+    ['late_policy', 'Late work'], ['retakes', 'Retakes'], ['makeup', 'Make-ups'], ['extra_credit', 'Extra credit'], ['devices', 'Phones & AI']];
   if (!written.some(([t]) => t === teacherTab) && teacherTab !== '__compare') teacherTab = written[0]?.[0] ?? null;
   if (written.length < 2 && teacherTab === '__compare') teacherTab = written[0]?.[0] ?? null;
   const compare = () => {
