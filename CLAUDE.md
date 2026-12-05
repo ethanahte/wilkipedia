@@ -287,6 +287,11 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   the wiring reads (`#theme-seg [data-theme-pref]`, `#class-seg
   [data-class-pref]`, `[data-v]`). The Account page still uses the plain
   `themeSeg()` / `classSeg()`.
+  Sections (2026-12-04 cleanup, one place for each thing): Appearance, Language, Pages,
+  Notifications, Bounty board (team), Cookies & storage (`#cookies`). Cookies & storage holds
+  everything about what the browser keeps, including Unsent drafts, Reset all settings and
+  Delete everything (the separate "Saved on this device" section repeated it and was merged
+  in). Your profile is a link in the page head, not a section.
 - **Editing posts** (`openEditor` in ui.js; Ethan 2026-10-04: anyone can suggest an edit, the review team
   approves it, the author is told). Who you are and whose post it is decide what saving does:
   - **Suggest an edit** (`suggestLink`): every member not on the review team sees it on every live post,
@@ -1392,20 +1397,29 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   - Old addresses: `/inbox/` and `/review/` are tiny redirect pages (build.py) that keep the
     `#…` part. Notification links stored in the database still say `inbox/…` and `review/`,
     so keep those redirects.
-  - Layout: a side menu grouped You / Review / Manage, with counts. On phones it becomes a
-    scrolling strip that keeps the current section in view (`showTab`). Every section opens
-    with a title and a one-line "what this is" (`HEADS`); a thread or a person has its own.
-  - **One place for each thing** (Ethan, 2026-09-30: for admins and reviewers the same
-    functions kept turning up on different pages):
+  - Layout: a side menu grouped You / Review / Manage, with counts (no name block on top: the
+    header's avatar shows who you are). On phones it becomes a scrolling strip that keeps the
+    current section in view (`showTab`). Every section opens with a title and a one-line "what
+    this is" (`HEADS`); a thread or a person has its own.
+  - **One place for each thing** (Ethan, 2026-09-30, and the cleanup of 2026-12-04: "a lot of
+    overlapped functions"). Admins see 11 entries (was 13), reviewers 8, members 2:
+    - You (everyone): Updates and My work. There is no separate You → Conversations: every
+      post, comment, feedback and report in My work already opens its thread ("Message the
+      team" / "Conversation (n)"), and the newest word from the team shows on the post.
     - Review group (reviewers and admins), the things waiting on the team, each with a count:
-      Posts (`#review`, just the queue), Comments, Reports, Feedback, Replies (`#replies`).
-    - Replies is every member's conversation with the team, "Waiting for a reply" first. You →
-      Conversations is only YOUR threads, for the team too. A thread opened from either marks
-      the right one in the menu and its breadcrumb.
-    - Manage group: Published, Announcements, People and Feature tests (admins), and a link
-      out to the Bounty board (`'@bounties/'` in SECTIONS = a link, not a section). Bounties
-      are posted and edited on the board, which already did everything the old Dashboard
-      Bounties table did; `#bounties` now forwards there.
+      Posts (`#review`, just the queue), Comments, Reports, Feedback, Conversations
+      (`#conversations`: every member's thread with the team, "Waiting for a reply" first; your
+      own stay in My work). A thread (`#thread/<subject>`) marks My work or Conversations in the
+      menu and its breadcrumb, whichever lists it.
+    - Manage group: Published (reviewers and admins); Announcements, People and Feature tests
+      (admins only: reviewers read live announcements in the bar on every page). The Bounty
+      board is not in the menu: the team's floating bounty button opens it, and bounties are
+      posted and edited there; `#bounties` forwards to it.
+    - Old hashes still work and are rewritten: `#threads` → `#work`, `#replies` →
+      `#conversations`, `#queue`/`#submissions` → `#review`, `#notifications` → `#updates`.
+    - Sending back, rejecting and unpublishing ask for the author's note in a box that opens
+      in the card (`askNote` in reviewdesk.js), never the browser's prompt(). Escape or Cancel
+      closes it.
     - `reviewdesk.js` is the old review page as a module: `deskTab(panel, store, name,
       again)` draws one section and wires its buttons on that panel.
   - The header has a bell with the unread count; the count used to sit on the avatar. The
@@ -1414,13 +1428,14 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   - The account page is "Your profile" (menu: Profile): the profile card, the profile form
     (name, picture, class year, leaderboard), sign out, demo tools. Its old Dashboard card and
     Appearance card were repeats and are gone; a line points to Settings and the Dashboard.
-    Settings → Your profile is one row linking there (the leaderboard switch lives only on
-    the profile).
+    Settings links to it from its page head (the one-row "Your profile" section was removed);
+    the leaderboard switch lives only on the profile.
   - You group (everyone):
-    - Updates: notifications by day, with filters and per-item/all read.
-    - My work: posts with a Sent in → In review → Published track, sorted so "Needs you" comes
-      first, plus your comments, feedback and reports with their state.
-    - Conversations.
+    - Updates: notifications by day, All / Unread (the kind filters repeated My work and were
+      dropped), per-item and all read.
+    - My work: posts with a Sent in → In review → Published track, filtered by `.vtabs` and
+      sorted so "Needs you" comes first, plus your comments, feedback and reports with their
+      state, each with its conversation.
   - **Feature tests** (admins; Jonathan's idea: "features can be bugtested efficiently"),
     `selftest.js`, Dashboard → Manage → Feature tests (`#tests`). Automatic checks (every page with a
     marker it must contain, data files, database reads, a PDF link, search, the bell, browser

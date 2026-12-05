@@ -1338,7 +1338,7 @@ def build_static(courses):
 <header class="set-head">
   <p class="set-kicker">Preferences</p>
   <h1>Settings</h1>
-  <p class="lede">Make Wilkipedia work the way you like. Everything here is saved in this browser, so set it once on each device you use.</p>
+  <p class="lede">Make Wilkipedia work the way you like. Everything here is saved in this browser, so set it once on each device you use. Your name, picture and class year are on <a href="../account/">your profile</a> and follow you everywhere.</p>
 </header>
 <div class="set-layout">
   <nav class="set-toc" aria-label="Settings sections" id="set-toc"></nav>

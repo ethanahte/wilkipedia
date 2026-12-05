@@ -643,10 +643,10 @@ const pages = {
       <h2>${title}</h2>${SEC_SUB[id] ? `<p>${SEC_SUB[id]}</p>` : ''}</header><div class="set-list">${rows}</div>${note ? `<p class="set-note">${note}</p>` : ''}</section>`;
     const SEC_SUB = {
       appearance: 'How Wilkipedia looks on this device.', language: 'The language for menus, buttons and pages.',
-      pages: 'What shows up around the site.', account: 'How you appear to everyone else.',
+      pages: 'What shows up around the site.',
       notifications: 'A daily summary on your phone or computer. Off unless you turn it on.',
-      bounties: 'For the review team: how the bounty board opens.', cookies: 'What this site keeps in your browser. No ads, no analytics, no tracking.',
-      device: 'Drafts in progress, and a fresh start.',
+      bounties: 'For the review team: how the bounty board opens.',
+      cookies: 'What this site keeps in your browser, and a fresh start. No ads, no analytics, no tracking.',
     };
     // Picture choices: a small preview above each label. attr is the data attribute the wiring reads.
     const tiles = (id, label, cur, opts, attr = 'data-v', cls = '') => `<div class="set-tiles ${cls}" id="${id}" role="radiogroup" aria-label="${label}">${opts.map(([v, l, pv]) =>
@@ -701,9 +701,7 @@ const pages = {
         // the daily summary (notify.js, migration 025): drawn into this box by its own module
         ['notifications', 'Notifications', '<div class="set-notify" id="set-notify"><div class="meta">Loading…</div></div>'],
       ];
-      if (me) sections.push(['account', 'Your profile', [
-        row('Name, picture, class year and leaderboard', 'Saved to your account, so they follow you to every device.', `<a class="btn ghost small" href="${root}account/">Edit profile</a>`),
-      ].join('')]);
+      // (Your profile used to be a section here with one link; it's a line in the page head and in the account menu.)
       if (team) sections.push(['bounties', 'Bounty board', [
         row('Open the board on', 'The view the bounty page starts with.', seg('set-bview', 'Bounty board view', ls.get('wilkipedia-bounty-view', 'board'), [['board', 'Board'], ['agenda', 'Agenda'], ['ledger', 'Ledger'], ['orrery', 'Orrery']])),
         row('Orrery: motion', 'Planets orbit the sun.', tgl('set-o-motion', 'Orrery motion', o.motion)),
@@ -722,21 +720,19 @@ const pages = {
           tgl('set-c-prefs', 'Remember my settings', cp.prefs)),
         row('Remember recent classes and drafts', 'Classes you opened lately come first in search, and forms or comments you start are kept until you send them.',
           tgl('set-c-history', 'Remember recent classes and drafts', cp.history)),
+        row('Unsent drafts', drafts_ ? `${drafts_} half-written form${drafts_ === 1 ? '' : 's'} or comment${drafts_ === 1 ? '' : 's'}, saved so you don’t lose them.` : 'Nothing saved. Forms and comments you start are kept here until you send them.',
+          `<button type="button" class="btn ghost small" id="set-drafts" ${drafts_ ? '' : 'disabled'}>Delete drafts</button>`),
         row('Google Translate', gt ? 'On. Google translates the page’s text and keeps a cookie with your language. Google’s own cookie rules apply while it’s on.'
           : 'Off. It only turns on when you pick a language, and then Google keeps a cookie with your choice.',
           gt ? '<button type="button" class="btn ghost small" id="set-c-gt">Turn off</button>' : '<span class="set-pill off">Off</span>'),
         row('What’s saved right now', saved.length ? `${saved.length} item${saved.length === 1 ? '' : 's'} in this browser.` : 'Nothing. This browser has no Wilkipedia data.',
           saved.length ? `<details class="set-keys"><summary>Show the list</summary><ul>${saved.map(([label, g, k]) =>
             `<li><span>${esc(label)}</span><code translate="no">${esc(k)}</code><em class="g-${g}">${GROUP[g] || 'Other'}</em></li>`).join('')}</ul></details>` : '', true),
+        row('Reset all settings', 'Theme, text size, motion, language, class colour and the rest go back to normal. Your account and drafts are kept.',
+          '<button type="button" class="btn ghost danger small" id="set-reset">Reset</button>'),
         row('Delete everything', 'Removes every setting, draft and choice this site saved in this browser, and turns translation off. You stay signed in.',
           '<button type="button" class="btn ghost danger small" id="set-c-clear">Delete</button>'),
       ].join(''), `Everything here stays in this browser. See the <a href="${root}privacy/">Privacy page</a>.`]);
-      sections.push(['device', 'Saved on this device', [
-        row('Unsent drafts', drafts_ ? `${drafts_} half-written form${drafts_ === 1 ? '' : 's'} or comment${drafts_ === 1 ? '' : 's'}, saved so you don’t lose them.` : 'Nothing saved. Forms and comments you start are kept here until you send them.',
-          `<button type="button" class="btn ghost small" id="set-drafts" ${drafts_ ? '' : 'disabled'}>Delete drafts</button>`),
-        row('Reset all settings', 'Theme, text size, motion, language, class colour and the rest go back to normal. Your account and drafts are kept.',
-          '<button type="button" class="btn ghost danger small" id="set-reset">Reset</button>'),
-      ].join('')]);
 
       $('#set-toc').innerHTML = `<ol>${sections.map(([id, title], i) => `<li><a href="#${id}" data-sec="${id}"><span class="set-no" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>${title}</a></li>`).join('')}</ol>`;
       $('#settings').innerHTML = sections.map(([id, title, rows, note], i) => sec(id, title, rows, note, i + 1)).join('');

@@ -2270,18 +2270,10 @@ ol.periods .pn { flex: none; width: 2em; font: 700 .8rem var(--sans); color: var
 .tag.bad { color: var(--bad); border-color: var(--bad); }
 .tag.team { color: var(--accent); border-color: var(--accent); font-size: .68rem; }
 .note-bar { padding: 10px 14px; border: 1px solid var(--warn); background: var(--warn-soft); border-radius: 6px; font-size: .92rem; }
-.inbox-card { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; color: var(--ink); text-decoration: none; }
-.inbox-card h2 { margin: 0 0 4px; }
-.inbox-card:hover { border-color: var(--gold); }
 .inbox-app { margin-top: 18px; }
-.ib-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--rule); }
 .ib-me { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; }
 .ib-me.big { padding: 4px 0 14px; }
 .ib-me.big h2 { margin: 0; }
-.ib-tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
-.ib-tabs a { position: relative; padding: 10px 14px 12px; color: var(--muted); text-decoration: none; font-weight: 600; white-space: nowrap; border-bottom: 3px solid transparent; }
-.ib-tabs a:hover { color: var(--ink); }
-.ib-tabs a[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--gold); }
 .ib-n { margin-left: 6px; display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--bad); color: #fff; font-size: .72rem; line-height: 18px; text-align: center; }
 .ib-n[hidden] { display: none; }
 .ib-panel { padding-top: 16px; }
@@ -2301,6 +2293,7 @@ ol.periods .pn { flex: none; width: 2em; font: 700 .8rem var(--sans); color: var
 .vtab.hot .c { color: var(--bad); }
 .vtab:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 3px; }
 .ib-bar:has(> .vtabs) > :not(.vtabs) { margin-bottom: 8px; }
+.vtabs.ib-wtabs { box-shadow: inset 0 -1px var(--rule); margin: 0 0 14px; }     /* My work's filters: the same hairline */
 .list-tools:has(> .vtabs) input { margin-bottom: 8px; order: 2; margin-left: auto; }
 .ib-day { margin: 18px 0 6px; font: 600 .78rem/1 var(--sans, inherit); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .ib-feed, .ib-work, .ib-list, .ib-threads, .ib-timeline, .ib-people { list-style: none; margin: 0; padding: 0; }
@@ -2320,8 +2313,6 @@ ol.periods .pn { flex: none; width: 2em; font: 700 .8rem var(--sans); color: var
 .ib-sec { margin: 26px 0; }
 .ib-sec h2 { margin: 0 0 10px; }
 .ib-sec-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.ib-chips { margin-bottom: 10px; }
-.chip.hot:not([aria-pressed="true"]) { border-color: var(--warn); color: var(--warn); }
 .ib-card { background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px; margin-bottom: 10px; display: grid; gap: 8px; }
 .ib-card.st-changes { border-color: color-mix(in srgb, var(--warn) 55%, var(--rule)); background: color-mix(in srgb, var(--warn) 6%, var(--card)); }
 .ib-card-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -2374,9 +2365,6 @@ a.ib-tile:hover { border-color: var(--gold); }
 .ib-p-name { color: var(--ink); text-decoration: none; }
 .ib-people .meta { flex: 1 1 160px; }
 @media (max-width: 640px) {
-  .ib-head { align-items: stretch; }
-  .ib-me { display: none; }
-  .ib-tabs a { padding: 10px 10px 12px; }
   .ib-card-h .meta { margin-left: 0; width: 100%; }
 }
 .ib-people select { width: auto; min-width: 150px; margin-left: auto; }
@@ -2429,20 +2417,24 @@ a.ib-tile:hover { border-color: var(--gold); }
 .db-nav a:hover { background: var(--card); }
 .db-nav a[aria-current="page"] { background: var(--accent-soft); font-weight: 650; }
 .db-nav .ib-n { margin-left: auto; }
-.db-nav a.db-out { color: var(--muted); font-weight: 500; }
-.db-nav a.db-out span { font-size: .8rem; }
-.db-nav a.db-out:hover { color: var(--ink); }
 .db-main { min-width: 0; }
 .db-ph { padding: 2px 0 16px; margin-bottom: 18px; border-bottom: 1px solid var(--rule); }
 .db-ph h2 { margin: 0; font-size: 1.6rem; letter-spacing: -.01em; }
 .db-ph p { margin: 4px 0 0; color: var(--muted); font-size: .92rem; }
 .db-layout .ib-panel { padding-top: 0; }
-.db-h { margin: 26px 0 10px; }
 .r-talk { margin-left: 8px; font-size: .85rem; }
+/* Review desk: the note box that opens in a card for "Needs changes", "Reject" and "Unpublish" */
+.r-note { display: grid; gap: var(--sp-2, 8px); padding-top: var(--sp-3, 12px); border-top: 1px solid var(--rule); }
+.r-note .flabel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; }
+.r-note textarea { width: 100%; }
+/* Announcements form (admins), without inline styles */
+.ann-form h2 { margin: 0; }
+.ann-form > .meta { margin: 0; }
+.ann-list .ann-body { flex: 1; min-width: 240px; }
+.ann-list .ann-body p { margin: 6px 0 0; }
 @media (max-width: 800px) {
   .db-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .db-side { position: static; }
-  .db-side .ib-me { display: none; }
   .db-nav { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
   .db-group { display: flex; gap: 2px; align-items: center; }
   .db-gh { display: none; }

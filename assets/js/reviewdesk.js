@@ -170,18 +170,13 @@ const tabs = {
       </article>`).join('') : `<div class="empty">${EMPTY[view]}</div>`);
   },
   async announcements() {
-    const isAdmin = s.user()?.role === 'admin';
-    if (!isAdmin) {
-      const live = await s.announcements();
-      return `<p class="meta">Only admins post announcements. These are showing on the site right now:</p>
-        <div class="ann-list">${live.map((a) => `<article class="card"><div><b>${ANNOUNCE_KINDS[a.kind]}</b> · ${esc(a.message)}</div></article>`).join('') || '<div class="empty">No announcements right now.</div>'}</div>`;
-    }
+    // admins only (the Dashboard doesn't list it for reviewers: they see the live ones on every page)
     const list = await s.allAnnouncements();
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const state = (a) => (!a.active ? 'Hidden' : a.ends_on && new Date(a.ends_on + 'T00:00') < today ? 'Ended' : 'Showing');
     return `<form class="ann-form card" id="ann-form">
-        <h2 style="margin:0">Post an announcement</h2>
-        <p class="meta" style="margin:0">It shows in a bar under the header on every page, for everyone. Keep it short and only post what you can source.</p>
+        <h2>Post an announcement</h2>
+        <p class="meta">It shows in a bar under the header on every page, for everyone. Keep it short and only post what you can source.</p>
         <div class="grid2">
           <div class="field"><label for="an-kind">About</label><select id="an-kind" name="kind"><option value="school">School news (Wilcox)</option><option value="site">Wilkipedia news</option></select></div>
           <div class="field"><label for="an-end">Stop showing after (optional)</label><input id="an-end" name="ends_on" type="date"></div>
@@ -193,15 +188,42 @@ const tabs = {
       </form>
       <h2 class="label-h">All announcements</h2>
       <div class="ann-list">${list.map((a) => `<article class="card ${a.active ? '' : 'off'}" data-aid="${a.id}">
-          <div style="flex:1;min-width:240px"><div><span class="tag">${ANNOUNCE_KINDS[a.kind]}</span> <b>${state(a)}</b>
+          <div class="ann-body"><div><span class="tag">${ANNOUNCE_KINDS[a.kind]}</span> <b>${state(a)}</b>
             <span class="meta">· posted ${fmtDate(a.created_at)}${a.ends_on ? ` · until ${fmtDate(a.ends_on + 'T00:00')}` : ''}</span></div>
-            <p style="margin:6px 0 0">${esc(a.message)}${a.link ? ` <span class="meta">→ ${esc(a.link)}</span>` : ''}</p></div>
+            <p>${esc(a.message)}${a.link ? ` <span class="meta">→ ${esc(a.link)}</span>` : ''}</p></div>
           <div class="r-actions"><button class="btn ghost small" data-aedit>Edit</button>
             <button class="btn ghost small" data-atoggle>${a.active ? 'Hide' : 'Show'}</button>
             <button class="btn ghost danger small" data-adel>Delete</button></div>
         </article>`).join('') || '<div class="empty">No announcements yet.</div>'}</div>`;
   }
 };
+
+// Sending back, rejecting or unpublishing asks for a note the author will see: a box opens in the
+// card where the buttons were (it used to be the browser's prompt() popup).
+const NOTE_ASK = {
+  changes: ['What should they fix?', 'Send it back'],
+  rejected: ['Why isn’t it accepted?', 'Reject'],
+  unpublish: ['Why is it coming down?', 'Unpublish'],
+};
+function askNote(btn, card) {
+  const act = btn.dataset.act, key = act === 'rejected' && tab === 'published' ? 'unpublish' : act;
+  const [q, ok] = NOTE_ASK[key];
+  const bar = btn.closest('.r-actions');
+  if (bar.nextElementSibling?.classList.contains('r-note')) return $('textarea', bar.nextElementSibling).focus();   // already open
+  bar.hidden = true;
+  bar.insertAdjacentHTML('afterend', `<form class="r-note"><label class="flabel" for="rn-${card.dataset.id}">${q} <span class="meta">The author sees this.</span></label>
+    <textarea id="rn-${card.dataset.id}" rows="3" maxlength="1000" required></textarea>
+    <div class="r-actions"><button class="btn${act === 'changes' ? '' : ' danger'}">${ok}</button><button type="button" class="btn ghost" data-notecancel>Cancel</button></div></form>`);
+  const f = bar.nextElementSibling, box = $('textarea', f);
+  box.focus();
+  f.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('[data-notecancel]', f).click(); });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const note = box.value.trim();
+    if (!note) return box.focus();
+    if (await guard(() => s.review(Number(card.dataset.id), act, note), key === 'unpublish' ? 'Unpublished.' : act === 'changes' ? 'Sent back with your note.' : 'Rejected. They’ll see your note.')) redraw();
+  });
+}
 
 let annList = [];
 function wireAnnounceForm() {
@@ -245,16 +267,11 @@ async function onClick(e) {
   }
   const card = t.closest('[data-id]');
   if ('editpub' in t.dataset && card) { openEditor(s, [...pubList, ...pendList].find((x) => String(x.id) === card.dataset.id), redraw); return; }
+  if ('notecancel' in t.dataset) { const f = t.closest('.r-note'); f.previousElementSibling.hidden = false; f.remove(); return; }
   if (t.dataset.act && card) {
-    let note = null;
-    if (t.dataset.act !== 'approved') {
-      note = prompt(t.dataset.act === 'changes' ? 'What should they fix? (they will see this)'
-        : tab === 'published' ? 'Why is this being unpublished? (the author will see this)' : 'Why is this rejected? (they will see this)');
-      if (note === null) return;
-    }
-    await guard(() => s.review(Number(card.dataset.id), t.dataset.act, note),
-                t.dataset.act === 'approved' ? 'Published.' : tab === 'published' ? 'Unpublished.' : 'Sent back with your note.');
-    return redraw();
+    if (t.dataset.act !== 'approved') return askNote(t, card);      // a note first, in the card
+    if (await guard(() => s.review(Number(card.dataset.id), 'approved', null), tab === 'published' ? 'Republished.' : 'Published.')) return redraw();
+    return;
   }
   const cc = t.closest('[data-cid]');
   if (t.dataset.cact && cc) {

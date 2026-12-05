@@ -1,21 +1,24 @@
 // The Dashboard: one page for everything around your work (Ethan, 2026-09-28/29). It started
 // as the Inbox and took in the review desk, so it's more than notifications.
 //
-//   You      Updates (every notification, by day), My work (everything you sent in, with its
-//            state and next step), Conversations (one thread per post / feedback / report of
-//            YOURS, between you and the review team; not a chat between students)
+//   You      Updates (every notification, by day; All / Unread) and My work (everything you sent
+//            in: posts, comments, feedback, reports, each with its state, next step and its
+//            conversation with the review team; not a chat between students)
 //   Review   reviewers and admins, the things waiting on the team, each with its count: Posts
-//            (the queue), Comments, Reports, Feedback, and Replies (every member's conversation
+//            (the queue), Comments, Reports, Feedback, and Conversations (every member's thread
 //            with the team, the ones waiting for an answer first). reviewdesk.js draws most.
-//   Manage   Published, Announcements, People and Feature tests (admins), and a link to the
-//            Bounty board, which is where bounties are posted and edited.
+//   Manage   Published, and for admins Announcements, People and Feature tests.
 //
-// Each thing lives in one place (Ethan, 2026-09-30: the same functions kept turning up on
-// different pages). Your own threads are under You; everyone else's are Review → Replies.
+// Each thing lives in one place (Ethan, 2026-09-30, and again 2026-12-04: "a lot of overlapped
+// functions"). Cleanup of 2026-12-04: You → Conversations folded into My work (every item there
+// already opened its thread), Updates' kind filters dropped (they repeated My work), the Bounty
+// board link dropped (the team's floating bounty button), the name block dropped (the header's
+// avatar), Announcements admin-only (reviewers see live ones on every page).
 //
-// Routes live in the hash: #updates #work #threads #replies #thread/<subject> #review #comments #reports
+// Routes live in the hash: #updates #work #conversations #thread/<subject> #review #comments #reports
 // #feedback(-planned|-done) #published(-off) #announcements #people #person/<id> #edit-<submission id>.
-// Old /inbox/ and /review/ addresses forward here, and so does #bounties (to the board).
+// Old /inbox/ and /review/ addresses forward here; so do #threads (→ #work), #replies
+// (→ #conversations) and #bounties (to the board).
 
 import { THREADS, popconfirm, initHeader, setNoteCount, courses, placeOf, openEditor, linkPdfs, $, $$, esc, byline, prose, ago, fmtDate,
          guard, courseUrl, roleLabel, avatarHtml, root } from './ui.js';
@@ -54,8 +57,7 @@ const GROUP = {
 const ICON = { published: ['good', '✓'], sent_back: ['back', '↩'], not_accepted: ['bad', '✕'], unpublished: ['bad', '⤓'], edited: ['', '✎'],
   resubmitted: ['back', '↻'], reply: ['talk', '💬'], message: ['talk', '✉'], comment_live: ['good', '✓'], comment_hidden: ['bad', '⊘'],
   feedback: ['good', '💡'], report: ['good', '⚑'], role: ['', '★'], request: ['good', '✓'], other: ['', '•'] };
-const FILTERS = [['all', 'All'], ['unread', 'Unread'], ['posts', 'Your posts'], ['talk', 'Replies & messages'], ['comments', 'Comments'],
-  ['feedback', 'Feedback & reports']];
+const FILTERS = [['all', 'All'], ['unread', 'Unread']];          // what kind of thing: My work sorts that
 
 // Where a notification goes: its conversation if it has one, else its link
 const noteHref = (n) => (n.subject && /^(submission|feedback|report):/.test(n.subject) && GROUP[kindOf(n)] !== 'comments' && kindOf(n) !== 'reply'
@@ -69,10 +71,9 @@ function dayLabel(iso) {
 
 // ── the menu ──
 const SECTIONS = () => [
-  ['You', [['updates', 'Updates'], ['work', 'My work'], ['threads', 'Conversations']]],
-  ...(isTeam() ? [['Review', [['review', 'Posts'], ['comments', 'Comments'], ['reports', 'Reports'], ['feedback', 'Feedback'], ['replies', 'Replies']]]] : []),
-  ...(isTeam() ? [['Manage', [['published', 'Published'], ['announcements', 'Announcements'], ...(isAdmin() ? [['people', 'People'], ['tests', 'Feature tests']] : []),
-    ['@bounties/', 'Bounty board']]]] : []),                       // '@' = a link to another page, not a section here
+  ['You', [['updates', 'Updates'], ['work', 'My work']]],
+  ...(isTeam() ? [['Review', [['review', 'Posts'], ['comments', 'Comments'], ['reports', 'Reports'], ['feedback', 'Feedback'], ['conversations', 'Conversations']]]] : []),
+  ...(isTeam() ? [['Manage', [['published', 'Published'], ...(isAdmin() ? [['announcements', 'Announcements'], ['people', 'People'], ['tests', 'Feature tests']] : [])]]] : []),
 ];
 const DESK = { review: 'submissions', comments: 'comments', reports: 'reports', feedback: 'feedback', published: 'published', announcements: 'announcements' };
 
@@ -90,30 +91,26 @@ async function refreshTeamCounts() {
   const [rev, com, rep, fb, wait] = await Promise.all([n(s.pending()), n(s.heldComments()), n(s.reports()),
     s.feedbackList().then((l) => l.filter((f) => f.status === 'new').length).catch(() => 0),
     s.recentMessages().then((ms) => waitingSubjects(ms).length).catch(() => 0)]);
-  badge('review', rev); badge('comments', com); badge('reports', rep); badge('feedback', fb); badge('replies', wait);
+  badge('review', rev); badge('comments', com); badge('reports', rep); badge('feedback', fb); badge('conversations', wait);
 }
 
 function frame() {
-  const me = s.user();
   return `<div class="db-layout">
     <aside class="db-side">
-      <div class="ib-me">${avatarHtml(me, 'md')}<div><b>${esc(me.name)}</b><div class="meta">${esc(roleLabel(me.role))}</div></div></div>
       <nav class="db-nav" aria-label="Dashboard">${SECTIONS().map(([group, items]) => `<div class="db-group"><div class="db-gh">${group}</div>
-        ${items.map(([k, l]) => (k.startsWith('@') ? `<a class="db-out" href="${root}${k.slice(1)}">${l}<span aria-hidden="true">↗</span></a>`
-          : `<a data-tab="${k}" href="#${k}">${l}<span class="ib-n" hidden></span></a>`)).join('')}</div>`).join('')}</nav>
+        ${items.map(([k, l]) => `<a data-tab="${k}" href="#${k}">${l}<span class="ib-n" hidden></span></a>`).join('')}</div>`).join('')}</nav>
     </aside>
     <div class="db-main"><header class="db-ph" id="db-ph"></header><div class="ib-panel" id="ib-panel"><div class="meta">Loading…</div></div></div></div>`;
 }
 // Each section says what it is and what it's for, so you always know where you are
 const HEADS = {
   updates: ['Updates', 'What happened to your work, newest first.'],
-  work: ['My work', 'Everything you’ve sent in, and what happens next.'],
-  threads: ['Conversations', 'Your messages with the review team about your posts, feedback and reports.'],
+  work: ['My work', 'Everything you’ve sent in, what happens next, and your conversations with the review team about it.'],
   review: ['Posts to review', 'New posts and changes to live ones, waiting for a reviewer.'],
   comments: ['Comments to approve', 'Comments from members who need a reviewer first.'],
   reports: ['Reports', 'Pages someone said are wrong, out of date or inappropriate.'],
   feedback: ['Feedback', 'Ideas and bug reports from members, from new to finished.'],
-  replies: ['Replies', 'Members’ conversations with the team. Anyone waiting for an answer comes first.'],
+  conversations: ['Conversations', 'Members’ threads with the review team. Anyone waiting for an answer comes first.'],
   published: ['Published', 'Everything live on the site. Unpublish or bring back from here.'],
   announcements: ['Announcements', 'The notices across the top of every page.'],
   people: ['People', 'Everyone who has signed in, and what they can do.'],
@@ -178,7 +175,7 @@ async function work(panel) {
   const actions = (x) => {
     const btn = (act, text, cls = '') => `<button type="button" class="btn ${cls === 'primary' ? '' : 'ghost'} small ${cls}" data-own="${act}">${text}</button>`;
     const thread = talk['submission:' + x.id]?.length;
-    const out = [`<a class="btn ghost small" href="${threadHref('submission:' + x.id)}">${thread ? `Conversation (${thread})` : 'Ask the reviewers'}</a>`];
+    const out = [`<a class="btn ghost small" href="${threadHref('submission:' + x.id)}">${thread ? `Conversation (${thread})` : 'Message the team'}</a>`];
     if (canEditOwn(x)) {
       if (x.status === 'pending') out.unshift(btn('edit', 'Edit'), btn('withdraw', 'Withdraw', 'danger'));
       if (x.status === 'changes') out.unshift(btn('edit', 'Make changes and resubmit', 'primary'), btn('withdraw', 'Withdraw', 'danger'));
@@ -188,17 +185,18 @@ async function work(panel) {
     return `<div class="r-actions">${out.join('')}</div>`;
   };
   const lastNote = (x) => {
-    const t = (talk['submission:' + x.id] || []).find((m) => m.kind !== 'note' || m.team);
-    const note = t?.body || x.review_note;
-    return note && x.status !== 'approved' ? `<div class="ib-quote"><span class="meta">${t ? `${esc(t.author)} · ${ago(t.created_at)}` : 'Reviewer'}</span>${prose(note)}</div>` : '';
+    // the newest word from the review team on it (a note or a decision); once it's live, only a note
+    const t = (talk['submission:' + x.id] || []).find((m) => m.user_id !== x.user_id && (m.team || m.kind !== 'note'));
+    const note = t && (x.status !== 'approved' || t.kind === 'note') ? t.body : x.status !== 'approved' && x.review_note;
+    return note ? `<div class="ib-quote"><span class="meta">${t ? `${esc(t.author)} · ${ago(t.created_at)}` : 'Reviewer'}</span>${prose(note)}</div>` : '';
   };
   const cstat = { held: ['Waiting for approval', 'warn'], visible: ['Live', 'good'], hidden: ['Hidden', 'bad'] };
 
   panel.innerHTML = `
     <section class="ib-sec"><div class="ib-sec-h"><h2>Posts</h2><a class="btn small" href="${root}submit/">+ New post</a></div>
-      ${mine.length ? `<div class="chips ib-chips" role="group" aria-label="Show">${[['all', 'All', mine.length], ['todo', 'Needs you', counts.todo],
+      ${mine.length ? `<div class="vtabs ib-wtabs" role="group" aria-label="Show">${[['all', 'All', 0], ['todo', 'Needs you', counts.todo],
         ['review', 'In review', counts.review], ['live', 'Published', counts.live], ['other', 'Other', counts.other]].map(([k, l, n]) =>
-        `<button type="button" class="chip ${k === 'todo' && n ? 'hot' : ''}" data-wf="${k}" aria-pressed="${workFilter === k}">${l} <span class="meta">${n}</span></button>`).join('')}</div>` : ''}
+        `<button type="button" class="vtab${k === 'todo' && n ? ' hot' : ''}" data-wf="${k}" aria-pressed="${workFilter === k}">${l}${n ? `<span class="c">${n}</span>` : ''}</button>`).join('')}</div>` : ''}
       ${posts.length ? `<ul class="ib-work" id="ib-posts">${posts.map((x) => `<li class="ib-card st-${x.status}" data-sid="${x.id}">
           <div class="ib-card-h"><span class="tag">${esc(what(x))}</span><a href="${placeOf(x, cname)[1]}">${esc(placeOf(x, cname)[0])}</a>${x.teacher ? ` · ${esc(x.teacher)}` : ''}
             <span class="meta">${ago(x.created_at)}</span></div>
@@ -215,7 +213,7 @@ async function work(panel) {
     <section class="ib-sec"><h2>Feedback</h2>
       ${feedback.length ? `<ul class="ib-list">${feedback.map((f) => `<li><span class="tag ${f.status === 'done' ? 'good' : ''}">${FB[f.status] || esc(f.status)}</span>
           <span class="meta">${FB_KIND[f.kind] || ''}</span><span class="ib-snip">${esc(f.message.slice(0, 120))}${f.message.length > 120 ? '…' : ''}</span>
-          <a href="${threadHref('feedback:' + f.id)}">${talk['feedback:' + f.id]?.length ? `Conversation (${talk['feedback:' + f.id].length})` : 'Add more'}</a>
+          <a href="${threadHref('feedback:' + f.id)}">${talk['feedback:' + f.id]?.length ? `Conversation (${talk['feedback:' + f.id].length})` : 'Message the team'}</a>
           <span class="meta">${ago(f.created_at)}</span></li>`).join('')}</ul>`
         : `<p class="meta">Feedback you send while signed in shows up here with what happened to it. <a href="${root}feedback/">Send feedback</a></p>`}
     </section>
@@ -223,7 +221,7 @@ async function work(panel) {
       ${reports.length ? `<ul class="ib-list">${reports.map((r) => `<li><span class="tag ${r.resolved ? 'good' : 'warn'}">${r.resolved ? 'Handled' : 'Open'}</span>
           <span class="meta">${r.kind === 'outdated' ? 'Out of date' : 'Inappropriate'}</span>
           <span class="ib-snip">${r.course_slug ? esc(cname[r.course_slug] || r.course_slug) : 'School info'}${r.note ? `: ${esc(r.note.slice(0, 100))}` : ''}</span>
-          <a href="${threadHref('report:' + r.id)}">${talk['report:' + r.id]?.length ? `Conversation (${talk['report:' + r.id].length})` : 'Add more'}</a>
+          <a href="${threadHref('report:' + r.id)}">${talk['report:' + r.id]?.length ? `Conversation (${talk['report:' + r.id].length})` : 'Message the team'}</a>
           <span class="meta">${ago(r.created_at)}</span></li>`).join('')}</ul>`
         : '<p class="meta">Nothing reported. Every page has a “Report” link for anything wrong or out of date.</p>'}
     </section>`;
@@ -240,7 +238,7 @@ async function work(panel) {
 }
 
 // ── Conversations ──
-let threadFilter = 'all', threadQ = '', replyFilter = 'waiting';
+let threadQ = '', replyFilter = 'waiting';
 // Threads where someone other than the team spoke last and it isn't you: the team owes them an answer
 function waitingSubjects(msgs) {
   const last = new Map();
@@ -257,41 +255,39 @@ function subjectTitle(subject, x) {
   if (type === 'feedback') return `${FB_KIND[x.kind] || 'Feedback'}: ${x.message.slice(0, 80)}`;
   return `Report · ${x.course_slug ? cname[x.course_slug] || x.course_slug : 'School info'}${x.note ? `: ${x.note.slice(0, 60)}` : ''}`;
 }
-// scope 'mine': your own posts, feedback and reports (You → Conversations).
-// scope 'team': everyone's, for reviewers and admins (Review → Replies), the ones waiting first.
-async function threads(panel, scope = 'mine') {
+// Everyone's threads with the team, for reviewers and admins (Review → Conversations), the ones
+// waiting for an answer first. Your own are on your items in My work.
+async function threads(panel) {
   const msgs = await s.recentMessages();
   const by = new Map();
   for (const m of msgs) { if (!by.has(m.subject)) by.set(m.subject, []); by.get(m.subject).push(m); }   // newest first
-  const me = s.user().id, team = scope === 'team';
+  const me = s.user().id;
   const all = [...by.entries()].slice(0, 120);
   const infos = await Promise.all(all.map(([subj]) => info(subj)));
   const rows = all.map(([subj, ms], i) => ({ subj, ms, x: infos[i], last: ms[0] }))
-    .filter((r) => (team ? r.x?.user_id !== me : r.x ? r.x.user_id === me : !isTeam()));   // the team sees everyone's: yours stay under You
+    .filter((r) => r.x?.user_id !== me);                              // yours are in My work
   const waitingSet = new Set(waitingSubjects(msgs));
-  const flt = team ? replyFilter : threadFilter;
-  const TABS = team ? [['waiting', 'Waiting for a reply'], ['all', 'All'], ['submission', 'Posts'], ['feedback', 'Feedback'], ['report', 'Reports']]
-    : [['all', 'All'], ['submission', 'Posts'], ['feedback', 'Feedback'], ['report', 'Reports']];
+  const flt = replyFilter;
+  const TABS = [['waiting', 'Waiting for a reply'], ['all', 'All'], ['submission', 'Posts'], ['feedback', 'Feedback'], ['report', 'Reports']];
   const inTab = (r, k) => (k === 'all' ? true : k === 'waiting' ? waitingSet.has(r.subj) : r.subj.startsWith(k + ':'));
   const list = rows.filter((r) => inTab(r, flt))
-    .filter((r) => !team || !threadQ || `${subjectTitle(r.subj, r.x)} ${r.x?.author || ''} ${r.ms.map((m) => m.body).join(' ')}`.toLowerCase().includes(threadQ));
+    .filter((r) => !threadQ || `${subjectTitle(r.subj, r.x)} ${r.x?.author || ''} ${r.ms.map((m) => m.body).join(' ')}`.toLowerCase().includes(threadQ));
   panel.innerHTML = `<div class="ib-bar">
       <div class="vtabs" role="group" aria-label="Show">${TABS.map(([k, l]) => {
         const c = k === 'all' ? 0 : rows.filter((r) => inTab(r, k)).length;
         return `<button type="button" class="vtab${k === 'waiting' && c ? ' hot' : ''}" data-tf="${k}" aria-pressed="${flt === k}">${l}${c ? `<span class="c">${c}</span>` : ''}</button>`; }).join('')}</div>
-      ${team ? `<input type="search" id="ib-tq" placeholder="Search by person or words" value="${esc(threadQ)}" aria-label="Search conversations">` : ''}</div>
-    ${team ? '<p class="meta">Reviewers and admins answer these together. Your own are under <a href="#threads">Conversations</a>.</p>' : ''}
+      <input type="search" id="ib-tq" placeholder="Search by person or words" value="${esc(threadQ)}" aria-label="Search conversations"></div>
+    <p class="meta">Reviewers and admins answer these together. Your own are on your posts in <a href="#work">My work</a>.</p>
     ${list.length ? `<ul class="ib-threads">${list.map(({ subj, ms, x, last }) => {
-      const waiting = team && waitingSet.has(subj);
+      const waiting = waitingSet.has(subj);
       return `<li><a class="ib-thread ${waiting ? 'waiting' : ''}" href="${threadHref(subj)}">
         <span class="ib-t-title">${esc(subjectTitle(subj, x))}</span>
         <span class="ib-t-last">${esc(last.author)}${last.team ? ' <span class="tag team">Review team</span>' : ''}: ${esc(last.body.slice(0, 120))}</span>
-        <span class="meta">${plural(ms.length, 'message')} · ${ago(last.created_at)}${team && x?.author ? ` · from ${esc(x.author)}` : ''}${waiting ? ' · <b>waiting for a reply</b>' : ''}</span></a></li>`;
+        <span class="meta">${plural(ms.length, 'message')} · ${ago(last.created_at)}${x?.author ? ` · from ${esc(x.author)}` : ''}${waiting ? ' · <b>waiting for a reply</b>' : ''}</span></a></li>`;
     }).join('')}</ul>`
-    : `<div class="empty">${team ? (flt === 'waiting' ? 'Nobody is waiting for an answer. 🎉' : 'No conversations here.')
-      : 'No conversations yet. Open one from any of your posts, feedback or reports in <a href="#work">My work</a>, to ask the review team something.'}</div>`}`;
-  panel.onclick = (e) => { const f = e.target.closest('[data-tf]'); if (f) { if (team) replyFilter = f.dataset.tf; else threadFilter = f.dataset.tf; threads(panel, scope); } };
-  $('#ib-tq', panel)?.addEventListener('input', (e) => { threadQ = e.target.value.trim().toLowerCase(); clearTimeout(threads.t); threads.t = setTimeout(() => threads(panel, scope).then(() => { const q = $('#ib-tq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }), 250); });
+    : `<div class="empty">${flt === 'waiting' ? 'Nobody is waiting for an answer.' : 'No conversations here.'}</div>`}`;
+  panel.onclick = (e) => { const f = e.target.closest('[data-tf]'); if (f) { replyFilter = f.dataset.tf; threads(panel); } };
+  $('#ib-tq', panel)?.addEventListener('input', (e) => { threadQ = e.target.value.trim().toLowerCase(); clearTimeout(threads.t); threads.t = setTimeout(() => threads(panel).then(() => { const q = $('#ib-tq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }), 250); });
 }
 
 // Ways to start a reply to someone's feedback (Ethan: ask what they meant, or say kindly why not)
@@ -329,7 +325,7 @@ async function thread(panel, subject) {
       <div><b>${name}</b>${m.team ? ' <span class="tag team">Review team</span>' : ''} <span class="meta">· ${ago(m.created_at)}</span></div>${prose(m.body)}</div></li>`;
   };
   const canWrite = mine || team;
-  const home = team && !mine ? ['replies', 'Replies'] : ['threads', 'Conversations'];              // where this thread is listed
+  const home = team && !mine ? ['conversations', 'Conversations'] : ['work', 'My work'];          // where this thread is listed
   $$('[data-tab]', app).forEach((a) => (a.dataset.tab === home[0] ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   showTab();
   panel.innerHTML = `<nav class="crumbs" aria-label="Breadcrumb"><a href="#updates">Dashboard</a> / <a href="#${home[0]}">${home[1]}</a></nav>
@@ -473,13 +469,14 @@ async function route() {
     return;
   }
   let h = decodeURIComponent(location.hash.slice(1)) || 'updates';
-  h = { queue: 'review', submissions: 'review', notifications: 'updates' }[h] || h;          // older addresses
+  const OLD = { queue: 'review', submissions: 'review', notifications: 'updates', threads: 'work', replies: 'conversations' };   // older addresses
+  if (OLD[h]) { h = OLD[h]; history.replaceState(null, '', '#' + h); }
   if (h === 'bounties') { location.replace(`${root}bounties/`); return; }                     // bounties are run on the board itself
   const edit = /^edit-(\d+)$/.exec(h);
   if (edit) { history.replaceState(null, '', '#work'); h = 'work'; }
-  const [tab, arg] = h.startsWith('thread/') ? ['threads', h.slice(7)] : h.startsWith('person/') ? ['people', h.slice(7)]
+  const [tab, arg] = h.startsWith('thread/') ? ['thread', h.slice(7)] : h.startsWith('person/') ? ['people', h.slice(7)]
     : h === 'published-off' ? ['published', 'off'] : /^feedback-(planned|done)$/.test(h) ? ['feedback', h.slice(9)] : [h, null];
-  const allowed = SECTIONS().flatMap(([, items]) => items.map(([k]) => k));
+  const allowed = [...SECTIONS().flatMap(([, items]) => items.map(([k]) => k)), 'thread'];
   const active = allowed.includes(tab) ? tab : 'updates';
   if (!$('.db-nav', app) || app.dataset.role !== me.role) { app.innerHTML = frame(); app.dataset.role = me.role; refreshTeamCounts(); }
   $$('[data-tab]', app).forEach((a) => (a.dataset.tab === active ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
@@ -493,7 +490,7 @@ async function route() {
   refreshCount();
   const redraw = () => { refreshTeamCounts(); return route(); };
   const run = { updates: () => updates(panel), work: () => work(panel), review: () => review(panel),
-    threads: () => (arg ? thread(panel, arg) : threads(panel)), replies: () => threads(panel, 'team'), people: () => (arg ? person(panel, arg) : people(panel)),
+    thread: () => thread(panel, arg), conversations: () => threads(panel), people: () => (arg ? person(panel, arg) : people(panel)),
     tests: () => import('./selftest.js').then((m) => m.testsTab(panel, s)) }[active]   // admins: Jonathan's feature test page
     || (() => deskTab(panel, s, DESK[active], redraw));
   await guard(run);
