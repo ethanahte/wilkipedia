@@ -5179,19 +5179,7 @@ html[data-motion="reduce"] .vm-meter i { transition: none; }
 .sg-act .add-link, .rd-status .add-link { background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-sm); color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .sg-act .add-link:hover, .rd-status .add-link:hover { color: var(--ink); }
 
-/* ── A teacher's version: who and which year up top, answers grouped by topic ── */
-.teacher .t-sub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin: var(--sp-2) 0 var(--sp-4); }
-.teacher .t-when { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
-.teacher .t-years { margin: 0; }
-.teacher .t-year, .teacher .t-len { font-size: var(--fs-sm); font-weight: 600; }
-.teacher .t-len { color: var(--muted); font-weight: 500; }
-.teacher .t-len::before { content: '·'; margin-right: var(--sp-3); color: var(--faint); }
-.teacher .t-years + .t-len::before { content: none; }
-.teacher .t-by { flex-basis: 100%; margin: 0; font-size: var(--fs-sm); color: var(--muted); }
-.teacher .t-syl { font-size: var(--fs-sm); }
-.teacher .t-group { margin-top: var(--sp-5); }
-.teacher .t-group h4 { margin: 0 0 var(--sp-1); font-size: var(--fs-xs); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
-.teacher .t-group .flist { margin-top: 0; }
+/* ── "Not filled in yet" on a teacher's version (the card itself: "A teacher's version as modules" below) ── */
 .teacher .t-wanted { margin: var(--sp-5) 0 var(--sp-2); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-2); background: var(--sunk); font-size: var(--fs-sm); color: var(--muted); }
 .teacher .t-wanted span { color: var(--ink); font-weight: 500; }
 
@@ -5291,3 +5279,46 @@ body:has(.look-fresh) :is(.c-hero h1, .cl-head h1, #main > h1:first-of-type, .t-
   :root:not([data-theme="light"]) body:has(.look-fresh) :is(.c-hero h1, .cl-head h1, #main > h1:first-of-type, .t-id h1, .set-head h1) {
     background-image: linear-gradient(var(--m-tone, var(--gold)), var(--m-tone, var(--gold))) !important; }
 }
+
+/* ── A teacher's version as modules (course.js card; Ethan 2026-12-04: "更加的模块化") ── */
+.teacher.tv { padding: 0; background: none; box-shadow: none; }
+.tv-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--sp-3) var(--sp-5); margin-bottom: var(--sp-4); }
+.tv-head h3 { margin: 0; font-size: var(--fs-2xl, 1.875rem); }
+.tv-title { display: grid; gap: var(--sp-2); }
+.tv-tags { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.tv-tag, .tv-tags .t-room { font-size: var(--fs-xs); font-weight: 500; padding: 3px 9px; border-radius: var(--r-1); background: var(--sunk); color: var(--muted); text-decoration: none; }
+.tv-tags .t-room:hover { color: var(--ink); background: color-mix(in srgb, var(--gold) 16%, var(--sunk)); }
+.tv-years { margin: 0; }
+.tv-src { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-3); background: var(--card); box-shadow: var(--sh-1); margin-bottom: var(--sp-4); }
+.tv-src-t { display: grid; gap: 1px; flex: 1 1 14rem; font-size: var(--fs-sm); }
+.tv-src-t b { font-weight: 600; }
+.tv-src-t span { color: var(--muted); }
+.tv-syl { margin-left: auto; }
+.tv-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); align-items: start; }
+.tv-card { background: var(--card); border-radius: var(--r-3); box-shadow: var(--sh-1); padding: var(--sp-4) var(--sp-5); min-width: 0; }
+.tv-card.wide { grid-column: 1 / -1; }
+.tv-card h4 { margin: 0 0 var(--sp-3); font-size: var(--fs-xs); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
+.tv-card dl { margin: 0; display: grid; gap: var(--sp-4); }
+.tv-qa dt { font-size: var(--fs-sm); font-weight: 600; margin-bottom: 2px; }
+.tv-qa dd { margin: 0; font-size: var(--fs-sm); color: var(--ink); }
+.tv-a { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.6; }
+.tv-a.open { display: block; -webkit-line-clamp: unset; }
+.tv-a p { margin: 0 0 .4em; }
+.tv-more { margin-top: 4px; background: none; border: 0; padding: 0; font: 600 var(--fs-xs) var(--sans); color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.tv-more:hover { color: var(--ink); }
+.tv-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; margin: 6px 0 var(--sp-2); }
+.tv-bar i, .tv-legend li::before { background: color-mix(in srgb, var(--m-deep, var(--ink)) calc(100% - var(--i) * 26%), var(--card)); }
+.tv-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px var(--sp-4); }
+.tv-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.tv-legend li::before { content: ''; width: 9px; height: 9px; border-radius: 2px; }
+.tv-chips { list-style: none; margin: 4px 0 var(--sp-2); padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.tv-chips li { padding: 4px 10px; border-radius: var(--r-2); background: var(--sunk); font-variant-numeric: tabular-nums; }
+.tv-chips b { margin-right: 2px; }
+.teacher.tv > .meta { margin-top: var(--sp-3); }
+@media (max-width: 760px) {
+  .tv-cards { grid-template-columns: 1fr; }
+  .tv-head { align-items: flex-start; }
+  .tv-years { overflow-x: auto; max-width: 100%; }
+  .tv-syl { margin-left: 0; }
+}
+:root[data-theme="dark"] .tv-bar i, :root[data-theme="dark"] .tv-legend li::before { background: color-mix(in srgb, var(--m-tone, var(--gold)) calc(100% - var(--i) * 26%), var(--card)); }

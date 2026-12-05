@@ -1,7 +1,7 @@
 // A course page. The static HTML (tools/build.py) carries the catalog facts and
 // the teacher list; everything students contributed is fetched and drawn here.
 
-import { initHeader, requireUser, openEditor, suggestLink, linkPdfs, courses, $, esc, byline, prose, safeUrl, fmtDate, guard, root } from './ui.js';
+import { initHeader, requireUser, openEditor, suggestLink, linkPdfs, courses, $, esc, byline, prose, safeUrl, fmtDate, guard, root, avatarHtml } from './ui.js';
 import { KINDS, staleness, schoolYear } from './forms.js';
 import { mountComments } from './comments.js';
 import { REVIEWER_ROLES } from './store.js';
@@ -84,6 +84,70 @@ const TEACHER_GROUPS = [
   ['Anything else', ['other']],                 // optional, so it's never in "Not filled in yet"
 ];
 const OPTIONAL_GROUP = new Set(['other']);
+// ── one answer on a teacher card ──
+// Grading weights ("Tests/Quizzes 50%" lines, or "90% … from exams and … 10% … from homework") become a bar
+// when they add up to about 100%; cutoffs ("89 - 100+ = A", "+90% = A", "A 89+") become chips. Only what the
+// text says is drawn, and sentences that aren't weights or cutoffs stay as text. Long text folds (clampAnswers).
+const PCT_LINE = /^(.{2,60}?)\s*[:\-–]?\s*(\d{1,3}(?:\.\d+)?)\s*%\.?$/;
+const PCT_FROM = /(\d{1,3})\s*%[^.%]*?\bfrom\s+(?:the\s+)?([a-z][a-z /&-]{1,30}?)(?=\s+and\b|[.,;]|$)/gi;
+function parseWeights(text) {
+  const tryParts = (parts) => {
+    const out = [], rest = [];
+    for (const part of parts) { const m = PCT_LINE.exec(part.trim()); m ? out.push([m[1].trim(), Number(m[2])]) : part.trim() && rest.push(part.trim()); }
+    return { out, rest };
+  };
+  let r = tryParts(text.split(/\n|;/));
+  if (r.out.length < 2) r = tryParts(text.split(/\n|;|,\s+(?=[^,]*\d\s*%)/));
+  if (r.out.length < 2) {
+    const out = [...text.matchAll(PCT_FROM)].map((m) => [m[2].trim().replace(/^./, (c) => c.toUpperCase()), Number(m[1])]);
+    r = { out, rest: out.length >= 2 ? text.split(/(?<=\.)\s+/).filter((x) => !PCT_FROM.test(x) && (PCT_FROM.lastIndex = 0, true)) : [] };
+    PCT_FROM.lastIndex = 0;
+  }
+  const total = r.out.reduce((a, [, n]) => a + n, 0);
+  return r.out.length >= 2 && total >= 95 && total <= 105 ? r : null;
+}
+function parseCutoffs(text) {
+  const marks = {}, sentences = text.split(/(?<=[.!?])\s+|\n/), rest = [];
+  for (const s of sentences) {
+    let hit = false;
+    for (const m of s.matchAll(/(\d{2,3}(?:\.\d)?)\s*(?:[-–]\s*[\d.]+\+?)?\s*%?\s*=\s*([A-D][+-]?)(?![a-z])/g)) { marks[m[2]] ??= m[1]; hit = true; }
+    for (const m of s.matchAll(/\b([A-D][+-]?)\s*[:=]?\s*(\d{2,3}(?:\.\d)?)\s*%?\+/g)) { marks[m[1]] ??= m[2]; hit = true; }
+    if (!hit && s.trim()) rest.push(s.trim());
+  }
+  const keys = Object.keys(marks).sort();
+  return keys.length >= 3 ? { marks: keys.map((k) => [k, marks[k]]), rest } : null;
+}
+const fieldLabel = (k) => KINDS.teacher_section.fields.find((f) => f.key === k)?.label || k;
+function answer(k, v) {
+  const text = String(v), rest = (list) => (list.length ? `<div class="tv-a">${prose(list.join('\n'))}</div>` : '');
+  if (k === 'grading') {
+    const w = parseWeights(text);
+    if (w) return `<div class="tv-qa"><dt>${esc(fieldLabel(k))}</dt><dd>
+      <div class="tv-bar" role="img" aria-label="${esc(w.out.map(([l, n]) => `${l} ${n}%`).join(', '))}">${w.out.map(([, n], i) =>
+        `<i style="flex:${n};--i:${i}"></i>`).join('')}</div>
+      <ul class="tv-legend">${w.out.map(([l, n], i) => `<li style="--i:${i}"><b>${n}%</b> ${esc(l)}</li>`).join('')}</ul>${rest(w.rest)}</dd></div>`;
+  }
+  if (k === 'grade_scale') {
+    const c = parseCutoffs(text);
+    if (c) return `<div class="tv-qa"><dt>${esc(fieldLabel(k))}</dt><dd><ul class="tv-chips">${c.marks.map(([g, n]) =>
+      `<li><b>${esc(g)}</b> ${esc(n)}+</li>`).join('')}</ul>${rest(c.rest)}</dd></div>`;
+  }
+  return `<div class="tv-qa"><dt>${esc(fieldLabel(k))}</dt><dd><div class="tv-a">${prose(text)}</div></dd></div>`;
+}
+// Long answers show four lines and a "Show more". Decided again after fonts load and on resize (a first look
+// can come before layout settles), adding the button where text is cut off and removing it where it isn't.
+function clampAnswers(root_) {
+  for (const a of root_.querySelectorAll('.tv-a:not(.open)')) {
+    const btn = a.nextElementSibling?.matches('.tv-more') ? a.nextElementSibling : null;
+    const cut = a.scrollHeight > a.clientHeight + 4;
+    if (cut && !btn) a.insertAdjacentHTML('afterend', '<button type="button" class="tv-more" data-more>Show more</button>');
+    else if (!cut && btn) btn.remove();
+  }
+}
+let clampTimer;
+addEventListener('resize', () => { clearTimeout(clampTimer); clampTimer = setTimeout(() => clampAnswers(document), 150); });
+document.fonts?.ready.then(() => clampAnswers(document));
+
 // "Study guides & resources", grouped by the resource's Type (forms.js), each with a line on what it is
 const RES_GROUPS = [
   ['guide', 'Study guides', 'Notes and summaries students made for this class.'],
@@ -130,30 +194,34 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
   const written = sections.filter(([, sec]) => sec), unwritten = sections.filter(([, sec]) => !sec);
   const room = (sec) => (sec.payload.room ? `<a class="t-room" href="${root}map/#${encodeURIComponent(sec.payload.room.toUpperCase().replace(/^ROOM\s*/, '').replace(/[\s-]+/g, ''))}">Room ${esc(sec.payload.room)} · on the map</a>` : '');
   // with tabs the name is already on the tab, so the card leads with the room and the teacher's page
+  // A teacher's version as modules (Ethan, 2026-12-04: "更加的模块化", less like lines of words): a header with
+  // small tags, a source block (who wrote it, from what, when checked, the syllabus), then a card per topic.
+  // Nothing is shown twice: the grading bar and cutoff chips replace their text, they don't repeat it.
   const card = ([t, sec]) => {
     const p = sec.payload, years = versions(t), now = schoolYear(0);
     const yearBar = years.length > 1
-      ? `<div class="vtabs t-years" role="tablist" aria-label="School year">${years.map(([y, x]) =>
-        `<button type="button" class="vtab" role="tab" data-tyear="${esc(y)}" data-tteacher="${esc(t)}" aria-selected="${x === sec}">${esc(y || 'Year not given')}</button>`).join('')}</div>`
-      : `<span class="t-year">${esc(p.school_year || 'Year not given')}</span>`;
+      ? `<div class="vtabs tv-years" role="tablist" aria-label="School year">${years.map(([y, x]) =>
+        `<button type="button" class="vtab" role="tab" data-tyear="${esc(y)}" data-tteacher="${esc(t)}" aria-selected="${x === sec}">${esc(y || 'Year not given')}</button>`).join('')}</div>` : '';
     const old = years[0]?.[0] && years[0][0] < now;   // the newest version isn't this year's
-    const editor = sec.edited_by && sec.edited_by !== sec.user_id && sec.editor ? ` · added to by ${byline(sec.editor, sec.editor_verified)}` : '';
-    const groups = TEACHER_GROUPS.map(([title, keys]) => {
-      const list = fieldList('teacher_section', Object.fromEntries(keys.filter((k) => p[k]).map((k) => [k, p[k]])));
-      return list ? `<section class="t-group"><h4>${title}</h4>${list}</section>` : '';
+    const editor = sec.edited_by && sec.edited_by !== sec.user_id && sec.editor ? `<span>Added to by ${byline(sec.editor, sec.editor_verified)}</span>` : '';
+    const tags = [years.length > 1 ? '' : `<span class="tv-tag">${esc(p.school_year || 'Year not given')}</span>`,
+      p.length ? `<span class="tv-tag">${esc(p.length)}</span>` : '', room(sec)].filter(Boolean).join('');
+    const cards = TEACHER_GROUPS.map(([title, keys]) => {
+      const have = keys.filter((k) => p[k]);
+      return have.length ? `<section class="tv-card${keys.includes('other') ? ' wide' : ''}"><h4>${title}</h4><dl>${have.map((k) => answer(k, p[k])).join('')}</dl></section>` : '';
     }).join('');
     const grouped = TEACHER_GROUPS.flatMap(([, keys]) => keys);
     const rest = fieldList('teacher_section', p, [...grouped, 'room', 'source', 'syllabus_pdf', 'length']);   // e.g. an old free-text schedule
     const wanted = grouped.filter((k) => !p[k] && !OPTIONAL_GROUP.has(k)).map((k) => KINDS.teacher_section.fields.find((f) => f.key === k)?.label).filter(Boolean);
-    return `<article class="teacher">
-      <header class="t-head">${written.length >= 2 ? (page.teacherSlugs?.[t] ? `<a class="t-page" href="${root}teachers/${page.teacherSlugs[t]}/">${esc(t)}’s teacher page →</a>` : '') : `<h3>${tLink(t)}</h3>`}${room(sec)}</header>
-      <div class="t-sub">
-        <div class="t-when">${yearBar}${p.length ? `<span class="t-len">${esc(p.length)}</span>` : ''}</div>
-        <p class="t-by">Written by ${byline(sec.author, sec.verified)}${editor} · from ${p.syllabus_pdf?.path ? 'the syllabus' : esc(p.source || 'students')} · checked ${fmtDate(sec.reviewed_at)}</p>
-        ${p.syllabus_pdf?.path ? `<a class="doc-link t-syl" data-pdf="${esc(p.syllabus_pdf.path)}" href="#" aria-disabled="true" target="_blank" rel="noopener">📄 Open the syllabus ↗</a>` : ''}
-      </div>
+    return `<article class="teacher tv">
+      <header class="tv-head"><div class="tv-title">${written.length >= 2 ? (page.teacherSlugs?.[t] ? `<a class="t-page" href="${root}teachers/${page.teacherSlugs[t]}/">${esc(t)}’s teacher page →</a>` : '') : `<h3>${tLink(t)}</h3>`}
+        <div class="tv-tags">${tags}</div></div>${yearBar}</header>
+      <div class="tv-src">${avatarHtml({ name: sec.author, avatar: sec.avatar, color: sec.color }, 'sm')}
+        <div class="tv-src-t"><b>Written by ${byline(sec.author, sec.verified)}</b>${editor}
+          <span>From ${p.syllabus_pdf?.path ? 'the syllabus' : esc(p.source || 'students')} · checked ${fmtDate(sec.reviewed_at)}</span></div>
+        ${p.syllabus_pdf?.path ? `<a class="btn ghost small tv-syl" data-pdf="${esc(p.syllabus_pdf.path)}" href="#" aria-disabled="true" target="_blank" rel="noopener">Open the syllabus</a>` : ''}</div>
       ${old ? `<p class="stale">This is the ${esc(years[0][0])} version. <a href="${submitUrl('teacher_section', t)}">Have the ${esc(now)} syllabus? Add this year’s →</a></p>` : ''}
-      ${groups}${rest}
+      <div class="tv-cards">${cards}${rest ? `<section class="tv-card wide"><h4>More</h4>${rest}</section>` : ''}</div>
       ${wanted.length ? `<p class="t-wanted"><span>Not filled in yet:</span> ${wanted.map(esc).join(', ')}.${suggestLink(s, sec) ? ' Know them? Use “Suggest an edit” below.' : ''}</p>` : ''}
       ${privateDocs(sec) + meta(sec, `teacher:${t}`, true)}</article>`;
   };
@@ -177,6 +245,7 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
       ${unwritten.length ? `<div class="t-missing">${written.length ? '<p class="t-missing-h">Not written yet</p>' : '<p class="empty-line">Nobody has described a teacher’s version yet. Took it? Pick your teacher:</p>'}
         <ul>${unwritten.map(([t]) => `<li><span>${tLink(t)}</span><a class="add-link" href="${submitUrl('teacher_section', t)}">Fill it in →</a></li>`).join('')}</ul></div>` : ''}`;
   linkPdfs($('#teachers'), s);                    // syllabus PDFs
+  setTimeout(() => clampAnswers($('#teachers')), 0);   // after layout, so heights are real (a timer, not rAF, which a background tab pauses)
 
   // ── Study guides and resources ──
   const res = subs.filter((x) => x.kind === 'resource');
@@ -294,6 +363,7 @@ const drawComments = comments.draw;
 document.addEventListener('click', async (e) => {
   const t = e.target.closest('button');
   if (!t) return;
+  if ('more' in t.dataset) { const open = t.previousElementSibling.classList.toggle('open'); t.textContent = open ? 'Show less' : 'Show more'; return; }
   if (t.dataset.ttab) { teacherTab = t.dataset.ttab; draw(true); return; }
   if (t.dataset.tyear != null && t.dataset.tteacher) { teacherYear[t.dataset.tteacher] = t.dataset.tyear; draw(true); return; }
   if ('resT' in t.dataset) {

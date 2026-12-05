@@ -363,12 +363,17 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   **A new teacher's version needs the syllabus** (`requiredNew` on `syllabus_pdf`: required only when
   `renderFields(…, { fresh: true })`, i.e. the submit page). Suggesting an edit, or editing an older version
   that never had one, doesn't. Its `missing` message points to a Tip instead.
-  **The teacher card** (course.js `card`, styles "A teacher's version"): one version per school year (`versions()`,
-  the newest approved post of each year), with year tabs (`teacherYear`) when there's more than one and an
-  "Add this year's" line when the newest isn't the current year. Up top: year · length, "Written by X · added
-  to by Y · from the syllabus · checked …" (Y = `edited_by`, embedded as `editor_p:profiles!submissions_edited_by_fkey`,
-  byline columns only), and the syllabus link. Then the answers grouped by `TEACHER_GROUPS` (Grades, Tests,
-  Homework, In class, Getting help) and a "Not filled in yet" line. `meta(…, slim)` drops the repeated byline. `privateDocs` (course.js)
+  **The teacher card is modules** (course.js `card`, styles "A teacher's version as modules"; Ethan 2026-12-05:
+  "更加的模块化", less lines of words): one version per school year (`versions()`, the newest approved post of each
+  year), with year tabs (`teacherYear`) only when there's more than one and an "Add this year's" line when the
+  newest isn't the current year. A header (name, then small tags: year, length, room), a source block (the
+  author's picture, "Written by X", "Added to by Y" = `edited_by` embedded as
+  `editor_p:profiles!submissions_edited_by_fkey` with byline columns only, "From the syllabus · checked …", and an
+  "Open the syllabus" button), then a card per `TEACHER_GROUPS` topic in a 2-column grid (1 on phones; "Anything
+  else" spans both). `answer()` draws grading weights as a bar plus legend (`parseWeights`, only when they add up
+  to ~100%) and cutoffs as chips (`parseCutoffs`), keeping other sentences as text; nothing is shown twice. Long
+  answers fold at 4 lines with "Show more" (`clampAnswers`, re-run after fonts load and on resize; a timer, not
+  rAF). A "Not filled in yet" line and the slim footer (`meta(…, slim)`) close it. `privateDocs` (course.js)
   still shows any future `reviewOnly` file to the review team and the author only.
 - **Terms of Service** (`terms/`, footer link). Plain language, and it must agree
   with the Community rules and the Privacy page. A signed-in member whose
