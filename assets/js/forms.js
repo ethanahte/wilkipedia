@@ -45,12 +45,13 @@ export const KINDS = {
     label: 'Course overview',
     blurb: 'What the class is like no matter who teaches it.',
     scope: 'course',
+    groups: [['In your words', ['summary', 'good_for', 'prep']], ['How much work', ['workload', 'difficulty']], ['Details', ['ap_exam', 'school_year']]],
     fields: [
       { key: 'summary', label: 'What is this class actually like?', type: 'textarea', required: true,
         hint: '2–4 sentences in your own words. Not the catalog description.' },
-      { key: 'workload', label: 'Time outside class', type: 'select', required: true,
+      { key: 'workload', label: 'Time outside class', type: 'select', required: true, scale: true,
         options: ['Under 1 hr/week', '1–2 hrs/week', '2–4 hrs/week', '4–6 hrs/week', '6+ hrs/week'] },
-      { key: 'difficulty', label: 'Difficulty compared to your other classes', type: 'select',
+      { key: 'difficulty', label: 'Difficulty compared to your other classes', type: 'select', scale: true,
         options: ['Easier than most', 'About average', 'Harder than most', 'One of the hardest'] },
       { key: 'good_for', label: 'Who should take it', type: 'textarea',
         hint: 'e.g. "Anyone thinking about nursing or pre-med."' },
@@ -66,6 +67,18 @@ export const KINDS = {
     label: "A teacher's version of the class",
     blurb: "Grading, tests and homework for one teacher, from their syllabus (you’ll need it as a PDF). Facts only: nothing personal.",
     scope: 'teacher',
+    // The questions under topic headings (Ethan, 2026-12-05: "make it easier… choose rather than type
+    // everything"); quick choices for some of them are in picks.js. Same topics as the class page's cards.
+    groups: [
+      ['The syllabus', ['syllabus_pdf']],
+      ['Grades', ['grading', 'grade_scale', 'extra_credit']],
+      ['Tests', ['test_style', 'retakes', 'makeup']],
+      ['Homework and late work', ['homework', 'late_policy']],
+      ['In class', ['routine', 'materials', 'devices']],
+      ['Getting help', ['online', 'help']],
+      ['About this version', ['length', 'room', 'school_year', 'source', 'schedule']],
+      ['Anything else', ['other']],
+    ],
     // The fields follow the parts most Wilcox syllabi have (AP Macro, AP Stats, AP Calc BC, 2025–27).
     fields: [
       // First, so it can answer the rest (Ethan, 2026-12-04). Public on the class page since migration 023
@@ -74,9 +87,9 @@ export const KINDS = {
       // syllabus.js offers answers to the questions below, quoted from it, each with "Use this".
       // `requiredNew`: needed to post a NEW version (Ethan, 2026-12-04: it's how the facts are checked), but
       // not to suggest an edit to one that's up, or to edit an older one that never had it.
-      { key: 'syllabus_pdf', label: 'Start with the syllabus (PDF)', type: 'pdf', redact: true, requiredNew: true,
+      { key: 'syllabus_pdf', label: 'Start with the syllabus (a PDF or photos)', type: 'pdf', redact: true, requiredNew: true,
         missing: 'A new teacher’s version needs the teacher’s syllabus: it’s how reviewers check the facts. Don’t have it? Share a tip about this teacher instead (Tip, at the top), or use “Suggest an edit” on a version that’s already up.',
-        hint: 'Needed for a new version, and it saves typing: we black out the teacher’s email, phone number and class join codes for you before anything is uploaded, then suggest answers to the questions below, quoted from it. Everyone can open it on the class page. Up to 5 MB. A paper copy? Scan it with your phone’s Notes or Files app.' },
+        hint: 'Needed for a new version, and it saves typing: we read it, black out the teacher’s email, phone number and class join codes before anything is uploaded, and suggest answers to the questions below. A paper copy? Take a photo of each page (pick them all at once). Everyone can open it on the class page. Up to 5 MB.' },
       // Some classes are one semester and run again the next (AP Macroeconomics), so a "final" or a
       // "per quarter" rule means something different than in a year-long class.
       { key: 'length', label: 'How long the class runs', type: 'select',
@@ -85,9 +98,9 @@ export const KINDS = {
       { key: 'test_style', label: 'Test style', type: 'textarea', required: true,
         hint: 'Format, length, how often, the final. e.g. "Unit test every ~2 weeks: 30 MC + 2 FRQ. Semester final."' },
       { key: 'grading', label: 'Grading policy', type: 'textarea', required: true,
-        hint: 'Category weights exactly as the syllabus states them, e.g. "Tests/quizzes 50%, assignments 40%, final 10%."' },
+        hint: 'Category weights exactly as the syllabus names them, e.g. “Summative 70%, Formative 30%”.' },
       { key: 'grade_scale', label: 'Grade cutoffs', type: 'text', max: 160,
-        hint: 'Only if they aren’t the usual 90 / 80 / 70 / 60, e.g. "A 89+, B 79+, C 69+, D 59+. No rounding up."' },
+        hint: 'The lowest score for each letter. Wilcox grades are A to F.' },
       { key: 'homework', label: 'Homework style and load', type: 'textarea', required: true,
         hint: 'e.g. "Reading and notes almost every night, posted ahead in a class log."' },
       { key: 'late_policy', label: 'Late work policy', type: 'textarea',
@@ -144,6 +157,7 @@ export const KINDS = {
     label: 'Resource or study guide',
     blurb: 'A study guide you made, or a useful link. Never actual tests or answer keys.',
     scope: 'course-or-teacher',   // optional teacher: guides often follow one teacher's units
+    groups: [['What it is', ['type', 'title']], ['The file or link', ['pdf', 'url']], ['Who it’s for', ['also', 'note']], ['Credit', ['author']]],
     fields: [
       { key: 'title', label: 'Title', type: 'text', required: true },
       { key: 'type', label: 'Type', type: 'select', required: true,
@@ -178,6 +192,7 @@ export const KINDS = {
     label: 'Summer homework',
     blurb: 'What’s assigned over the summer, where to get it, and when it’s due.',
     scope: 'course-or-teacher',
+    groups: [['What’s assigned', ['what']], ['Where and when', ['where', 'due', 'school_year']]],
     fields: [
       { key: 'what', label: 'What is assigned', type: 'textarea', required: true },
       { key: 'where', label: 'Where to get it', type: 'text', required: true,
@@ -208,6 +223,7 @@ export const KINDS = {
     label: 'SAT post',
     blurb: 'A tip, how you studied, your own notes or a useful link for the SAT.',
     scope: 'school',
+    groups: [['What it is', ['type', 'section']], ['Your post', ['title', 'text', 'pdf', 'url', 'score']]],
     fields: [
       { key: 'type', label: 'What is it?', type: 'select', required: true, options: SAT_TYPES },
       { key: 'section', label: 'Which part of the SAT?', type: 'select', required: true, options: SAT_SECTIONS },
@@ -227,6 +243,7 @@ export const KINDS = {
     label: 'Club',
     blurb: 'When and where a club meets, what it does, and how to join.',
     scope: 'activity',
+    groups: [['The club', ['name', 'what']], ['When and where', ['meets', 'room', 'advisor']], ['Joining', ['join', 'link']], ['About this', ['school_year']]],
     fields: [
       { key: 'name', label: 'Club name', type: 'text', required: true, suggest: 'clubs',
         hint: 'Pick it from the list if it’s there, so your info lands on the right club.' },
@@ -244,6 +261,7 @@ export const KINDS = {
     label: 'Sports team',
     blurb: 'Tryouts, practice, and what being on the team is like.',
     scope: 'activity',
+    groups: [['The team', ['name']], ['Joining', ['tryouts', 'practice']], ['What it’s like', ['experience', 'tips']], ['About this', ['school_year']]],
     fields: [
       { key: 'name', label: 'Team', type: 'text', required: true, suggest: 'sports',
         hint: 'Pick it from the list if it’s there, e.g. "Girls Volleyball".' },

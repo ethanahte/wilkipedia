@@ -360,6 +360,20 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   my/me → the teacher's/the teacher, you → students, your → the (their own / their responsibility), we → the
   class. Sentences holding an email, phone or join code are dropped. Tuned on the AP Macro, AP Stats and AP Calc
   BC syllabi (16, 9 and 11 answers); a scan gives none and says so.
+  **Photos and scans are read too** (`ocr.js`, Ethan 2026-12-05: a photographed syllabus gave almost no
+  suggestions). The syllabus box takes a PDF or photos (pick all the pages at once). Photos become one PDF in
+  the browser (`photosToPdf`), each page read by tesseract.js (jsdelivr, loaded only then) and turned upright
+  when it reads better a quarter turn round (`turns`); the words are kept in `OCRED` so the redactor doesn't
+  read them twice. A scanned PDF (under 20 words a page) is read the same way inside redact.js. The words' boxes
+  let the redactor black out emails, phone numbers, "ext 2585" extensions and join codes by itself
+  (`boxesInWords`), and give syllabus.js text to suggest from. Two-column pages: `gutters()` finds the empty
+  strip in sixths of the page (a photo leans), so the left column is read before the right. syllabus.js copes
+  with photo noise: a heading needs a real word, stray letters in front of one are ignored ("N Grading"), a
+  shouted sentence isn't a heading, the full-line length is measured per syllabus, and grade cutoffs are turned
+  into "A 89.5+, B 79.5+, …" (`cutoffs`). Tested on Mr. Burkhead's English 11 photos (4 pages, ~45 s): pages
+  turned right, email and extension found on 3 of 4 pages, 9 suggested answers. The redactor still shows every
+  page to check. Testing in the hidden browser pane: pdf.js waits on animation frames, so stand in for
+  `requestAnimationFrame` with a timer first.
   **A new teacher's version needs the syllabus** (`requiredNew` on `syllabus_pdf`: required only when
   `renderFields(…, { fresh: true })`, i.e. the submit page). Suggesting an edit, or editing an older version
   that never had one, doesn't. Its `missing` message points to a Tip instead.
@@ -375,6 +389,36 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   answers fold at 4 lines with "Show more" (`clampAnswers`, re-run after fonts load and on resize; a timer, not
   rAF). A "Not filled in yet" line and the slim footer (`meta(…, slim)`) close it. `privateDocs` (course.js)
   still shows any future `reviewOnly` file to the review team and the author only.
+- **Contribute, simpler, and choose instead of type** (Ethan 2026-12-05: "a little bit complicated"; "you can
+  just choose rather than type everything"; Wilcox grades are A–F). submit.js: the four kinds people add most
+  (`MAIN`: resource, tip, teacher's version, overview) are cards, the rest small choices under "Something else";
+  once one is picked the picker folds to it with a "Change" link (`#kinds.picked`). A kind with `groups`
+  (forms.js) shows its questions under topic headings (teacher's version: the class page's topics). The end of
+  the form is one panel (`.send`) with a live "Still needed: …" line (`form.todo()` in renderFields).
+  **picks.js** (`picks: true` on a kind): quick choices above each question that WRITE the answer into the
+  question's own box, so the saved answer is still text and class pages, editing and suggestions work as
+  before. Grade cutoffs: an A–F ladder (no plus/minus) with the usual 90/80/70/60 and the rounding-up
+  89.5/79.5/… scale one tap away → "A 90+, B 80+, C 70+, D 60+." Grading: rows you TYPE (the category as the
+  syllabus names it, since teachers use their own names) + %, with only four common names one tap away and a bar
+  that says when it adds up to 100% → "Tests 40%, Homework 20%." (course.js draws both). **Balance** (Ethan, same
+  day): chips (`PICKS`: one-of or any-of; a chip with `n` asks for a number) only on short facts with a few real
+  answers (the final, how much homework, late work, retakes, make-ups, extra credit, phones, AI, where work is
+  posted). Questions that describe something (test format, homework kind, materials, routine) stay plain text.
+  **Every kind** (same day: "redesign all the categories"): a select with up to 6 short options is drawn as tiles
+  (`tilesFor` in ui.js; the select stays hidden as the source of truth; `tiles: false` keeps a dropdown), an
+  ordered one (`scale: true`: time outside class, difficulty) as one joined bar tinted up to the pick. Kinds with
+  5+ questions have `groups`. `PICKS` is keyed by kind, then question: club meeting days/time/how often (written as
+  "Tuesdays and Thursdays at lunch, every other week.", which the clubs page reads days from) and how to join; a
+  team's cuts and practice days; summer homework's where and due. A group set with `sentence` makes one sentence
+  from all its groups (don't name it `join`: an array has a join). A textarea with `max` shows "N characters left".
+  No icons or emoji on the kinds (Ethan: "get rid of the random emoji… 更加有设计感"): typographic instead, the
+  "Contribute, designed" block at the end of style.css. Steps are numbered by a CSS counter with a hairline under
+  each title, and a step with nothing to ask (a club has no class) is hidden so the next moves up; the main four
+  kinds are a numbered index (01–04) with an arrow; the rest a two-column list of names; topic headings inside
+  step 3 are numbered too. In the fresh look panels are `--f-panel` (white), not `--card` (the paper). renderFields' listeners on the container stop when it's drawn
+  again for another kind (`listen`, a generation number), so switching kinds leaves no stale handlers. A builder swaps only the text it wrote last,
+  and puts new text in front if the reader rewrote it; nothing typed is removed. The ladder and the weights
+  rows read the box back (a suggestion from the syllabus fills them).
 - **Terms of Service** (`terms/`, footer link). Plain language, and it must agree
   with the Community rules and the Privacy page. A signed-in member whose
   `profiles.terms_version` is below `TERMS_VERSION` (store.js) gets an agree screen

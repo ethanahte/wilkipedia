@@ -20,7 +20,7 @@ const titleCase = (s) => {
   return w.length >= 1 && w.length <= 6 && !/\d/.test(s)
     && w.every((x, i) => /^[A-Z(“"]/.test(x) || (i > 0 && SMALL.has(x.toLowerCase())));
 };
-const BULLET = /^(?:[●○•▪◦~☐□*]|-(?=\s)|\d+[.)](?=\s))\s*/;
+const BULLET = /^(?:[●○•▪◦~☐□*®©»]|-(?=\s)|\d+[.)](?=\s))\s*/;   // ® ©: how a photo's round bullets come out
 const ENDS = /[.:!?…)"”]$/;
 const contact = (s) => RULES.some(([kind, re]) => {
   const r = new RegExp(re.source, 'i'), m = r.exec(s);
@@ -30,22 +30,30 @@ const sentences = (text) => text.split(/(?<=[.!?])\s+(?=[A-Z0-9“"(])|\n/).map(
 
 // The syllabus as [{head, body}] in reading order
 export function sections(text) {
-  const lines = text.replace(/(\d)\n(st|nd|rd|th)\b/g, '$1$2').split('\n').map((l) => l.trim()).filter(Boolean);
+  const lines = text.replace(/(\d)\n(st|nd|rd|th)\b/g, '$1$2').split('\n')
+    .map((l) => l.replace(/(?:\s+[|~=]+)+\s*$/, '').trim()).filter(Boolean);   // a photo's page edge reads as " |"
+  // How long a full line is in THIS syllabus: a two-column page or a photo read by ocr.js has ~50-character
+  // lines, so a fixed 70 would treat every line as its own paragraph and cut sentences in half.
+  const lens = lines.map((l) => l.length).sort((a, b) => a - b);
+  const FULL = Math.min(70, Math.max(30, 0.8 * (lens[Math.floor(lens.length * 0.75)] || 70)));
   const out = [{ head: '', lines: [] }];
   let prev = '';
   for (const line of lines) {
     // not the middle of a wrapped sentence: the line before ended one, or was a short line of its own
-    const fresh = !prev || ENDS.test(prev) || prev.length < 70 || out.at(-1).lines.length === 0;
+    const fresh = !prev || ENDS.test(prev) || prev.length < FULL || out.at(-1).lines.length === 0;
     const bullet = BULLET.test(line);
     const bare = line.replace(/[:.]$/, '');
     // a heading line: Title Case ("Required Materials", "Technology."), or a short sentence-case one
     // with no full stop ("Extra credit", "Scheduled class work")
     const headLine = line.length <= 48 && !/,/.test(line) && !/:\s*\S/.test(line) && (titleCase(bare)
       || (!/\.$/.test(line) && /^[A-Z]/.test(line) && !/\d/.test(line) && bare.split(/\s+/).length <= 5));
+    // a photo read by ocr.js leaves bits of noise ("EL ee", "Gl ebb"): a heading needs a real word in it
+    const wordy = /[A-Za-z]{4,}/.test(bare) && /[aeiouy]/i.test(bare);
     let m;
-    if (!bullet && fresh && headLine) {
+    if (!bullet && fresh && headLine && wordy) {
       out.push({ head: line.replace(/[:.]$/, ''), lines: [] });
-    } else if (!bullet && fresh && (m = /^([^.:–—]{2,44}?)(?::|\.(?=\s)|\s[–—-]\s)\s*(.+)$/.exec(line)) && titleCase(m[1].trim())) {
+    } else if (!bullet && fresh && (m = /^([^.:–—]{2,44}?)(?::|\.(?=\s)|\s[–—-]\s)\s*(.+)$/.exec(line)) && titleCase(m[1].trim())
+      && !(m[1] === m[1].toUpperCase() && m[1].trim().split(/\s+/).length >= 4)) {   // not a shouted sentence ("YOU CANNOT CHANGE GRADES IN AERIES.")
       out.push({ head: m[1].trim(), lines: [{ t: m[2], len: line.length }] });
     } else {
       out.at(-1).lines.push({ t: line, len: line.length });
@@ -57,7 +65,7 @@ export function sections(text) {
     const paras = [];
     let last = 0;
     for (const { t: l, len } of ls) {
-      if (BULLET.test(l) || !paras.length || last < 70) paras.push(l.replace(BULLET, ''));
+      if (BULLET.test(l) || !paras.length || last < FULL) paras.push(l.replace(BULLET, ''));
       else paras[paras.length - 1] += ` ${l}`;
       last = len;
     }
@@ -67,13 +75,13 @@ export function sections(text) {
 
 // What each question looks for. head: its heading; need: keep only sentences like this;
 // drop: leave out sentences another question takes; say: sentences found anywhere.
-const SCALE = /\d{2}(?:\.\d)?\s*%?\s*(?:[-–]\s*\d{2,3}(?:\.\d)?\+?\s*%?\s*)?=\s*[A-D][+-]?\b|\b[A-D]\s*=\s*\d{2}/;
+const SCALE = /\d{2}(?:\.\d)?\s*%?\s*(?:[-–]\s*\d{2,3}(?:\.\d)?\+?\s*%?\s*)?(?:=|\bis\s*an?)\s*[A-D][+-]?(?![a-z])|\b[A-D]\s*=\s*\d{2}/;
 const LATE = /\blate\b/i;
 const RETAKE = /\b(?:retakes?|re-?take|re-?test|make-?up for each test|test corrections?)\b|earn up to \d+%/i;
 const MISSED = /\bmiss(?:ed|es)? (?:an? )?(?:exam|test|quiz)|\bmake ?(?:it )?up (?:an? |that |the )?(?:exam|test|quiz|work)|absence on the day/i;
 const DEVICE = /generative|artificial intelligence|\bAI\b|cell ?phones?|electronic devices?|computers?\b[^.]*not allowed/i;
 const QUESTIONS = {
-  grading: { head: /^(?:grades?|grading(?: policy)?|grades and grading(?: scale)?|course grade|grade weights?)$/i, need: /%/, drop: [SCALE],
+  grading: { head: /^(?:grades?|grading(?: policy)?|grades and grading(?: scale)?|course grade|grade weights?)$/i, need: /%|\bpoints?\b|weight/i, drop: [SCALE],
     say: /^[A-Z][\w/ ().,&-]{1,45}\s\d{1,3}(?:\.\d)?\s?%$|\d+\s?% of (?:your|the) (?:final )?grade/ },   // a table row "Assignments 10%"
   grade_scale: { head: /grade breakdown|grading scale|grade scale/i, need: /\d|round/i, say: SCALE },
   test_style: { head: /^(?:tests?|exams?|quizzes|tests? and quizzes|assessments?|unit tests?|final exams?)$/i, drop: [RETAKE, MISSED, DEVICE] },
@@ -82,12 +90,25 @@ const QUESTIONS = {
   retakes: { head: /retake|re-?test|correction/i, say: RETAKE },
   makeup: { head: /make[- ]?up|absen|missed/i, say: MISSED },
   extra_credit: { head: /^extra credit/i },
-  materials: { head: /^(?:required |learning |class )?(?:materials|supplies)$|^textbooks?$|^calculators?$|^notebooks?$|^electronic devices?$/i, label: true,
+  materials: { head: /^(?:required |learning |class )?(?:materials|supplies)\b|^textbooks?$|^calculators?$|^notebooks?$|^electronic devices?$/i, label: true,
     first: /^(?:textbook|calculator|notebook|electronic)/i },   // one item: its first paragraph only
   devices: { head: /^technology$|^(?:cell )?phones?$|^devices?$|^electronics?$|artificial intelligence/i, say: DEVICE, also: true },
   online: { say: /google classroom|\baeries\b|ap classroom|\bcanvas\b|class log/i },
   help: { head: /office hours|extra help|getting help|tutoring|help sessions?/i },
+  routine: { head: /^(?:bathroom|restroom|hall ?pass|leaving (?:the )?class|classroom (?:procedures|rules|expectations|policies|norms)|seating|tardies|tardy)/i },
 };
+
+// Cutoffs however a syllabus writes them ("100%-89.5% is an A", "90-100 = A", "A: 90-100", "90% = A") as the
+// form's own "A 89.5+, B 79.5+, C 69.5+, D 59.5+", so the A–F picker (picks.js) can read them. Null if fewer than 3.
+export function cutoffs(text) {
+  const min = {};
+  const put = (l, ...ns) => { const n = Math.min(...ns.filter((x) => !Number.isNaN(x))); if (n >= 40 && n <= 100) min[l] ??= n; };
+  for (const m of text.matchAll(/(\d{2,3}(?:\.\d+)?)\s*%?\s*(?:[-–]|to)\s*(\d{2,3}(?:\.\d+)?)\s*%?\s*(?:=|:|\bis\s*an?|\bfor\s*an?)\s*([A-D])(?![a-z+-])/gi)) put(m[3].toUpperCase(), Number(m[1]), Number(m[2]));
+  for (const m of text.matchAll(/\b([A-D])\s*[:=–-]\s*(\d{2,3}(?:\.\d+)?)\s*%?\s*(?:[-–]|to)\s*(\d{2,3}(?:\.\d+)?)/g)) put(m[1], Number(m[2]), Number(m[3]));
+  for (const m of text.matchAll(/(\d{2,3}(?:\.\d+)?)\s*%?\s*(?:\+|and (?:above|up)|or (?:above|higher))?\s*(?:=|\bis\s*an?)\s*([A-D])(?![a-z+-])/gi)) put(m[2].toUpperCase(), Number(m[1]));
+  const ls = ['A', 'B', 'C', 'D'].filter((l) => min[l] != null);
+  return ls.length >= 3 ? `${ls.map((l) => `${l} ${min[l]}+`).join(', ')}.` : null;
+}
 
 // Sentences back into text: a new line after one with no full stop (a table row) or before a list item
 const join = (list) => list.reduce((out, x) => (out ? `${out}${x.startsWith('•') || !/[.!?:;)]$/.test(out) ? '\n' : ' '}${x}` : x), '');
@@ -143,7 +164,8 @@ export function suggest(text, fields, fileName = '') {
     const max = f.max || 700;
     let picked = [];
     const hits = [];
-    if (q.head) for (const x of secs.filter((y) => q.head.test(y.head.replace(/[:.]$/, '')))) {
+    // (a stray letter or two in front, as a photo can leave: "N Grading")
+    if (q.head) for (const x of secs.filter((y) => { const h = y.head.replace(/[:.;|]+$/, '').trim(); return q.head.test(h) || q.head.test(h.replace(/^(?:\S{1,2}\s+)+/, '')); })) {
       const body = q.first?.test(x.head) ? x.body.split('\n')[0] : x.body;
       let ss = sentences(body).filter((s) => !contact(s));
       if (q.need && (!q.needIf || q.needIf.test(x.head))) ss = ss.filter((s) => q.need.test(s));
@@ -156,6 +178,7 @@ export function suggest(text, fields, fileName = '') {
       for (const { s } of all) if (q.say.test(s) && s.length <= 220 && !picked.some((p) => p.includes(s))) picked.push(s);
     }
     picked = [...new Set(picked)].map(thirdPerson);
+    if (f.key === 'grade_scale' && picked.length) { out[f.key] = cutoffs(picked.join('\n')) || fit(picked, max); continue; }
     if (picked.length) out[f.key] = fit(picked, max);
   }
   // one-word facts

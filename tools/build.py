@@ -948,25 +948,28 @@ def build_static(courses):
 
     page("submit/", "Contribute", """
 <h1>Contribute</h1>
-<p class="lede">Everything goes to a reviewer before it’s published. Write in your own words.</p>
+<p class="lede">Pick what you’re adding and fill in what you know. A reviewer checks it before it’s published.</p>
 <div id="bounty-brief" class="note" hidden></div>
-<form id="submit-form" novalidate>
-  <fieldset><legend>1 · What are you adding?</legend><div id="kinds" class="kinds"></div></fieldset>
+<form id="submit-form" class="contrib" novalidate>
+  <fieldset><legend><span class="st-n" aria-hidden="true"></span>What are you adding?</legend><div id="kinds" class="kinds"></div></fieldset>
   <div id="step2" hidden>
-    <fieldset><legend>2 · Where does it go?</legend>
+    <fieldset><legend><span class="st-n" aria-hidden="true"></span>Where does it go?</legend>
       <div class="field" id="course-row"><label for="course">Class <span class="req">*</span></label>
         <input id="course" list="course-list" placeholder="Start typing a class name…" autocomplete="off"><datalist id="course-list"></datalist></div>
       <div class="field" id="teacher-row" hidden><label for="teacher" id="teacher-label">Teacher</label>
         <select id="teacher"></select><input id="teacher-other" placeholder="Teacher’s name" hidden></div>
       <div class="field" id="bounty-row" hidden><label for="bounty">Bounty</label><select id="bounty"></select></div>
     </fieldset>
-    <fieldset><legend>3 · The details</legend>
+    <fieldset><legend><span class="st-n" aria-hidden="true"></span>The details</legend>
       <p class="draft-note" id="draft-note" hidden>✓ We restored your unsaved draft. <button type="button" class="linkish" id="discard-draft">Start over</button></p>
       <div id="fields"></div></fieldset>
     <p class="meta">Your writing is saved in this browser as you type, so you can switch tabs or come back later.</p>
-    <label class="check"><input type="checkbox" id="rules-ok"> I didn’t include real test or quiz questions or answer keys, and nothing here is about a teacher as a person. <a href="../rules/" target="_blank">Rules</a></label>
-    <p id="form-error" class="error" role="alert" hidden></p>
-    <button class="btn big">Submit for review</button>
+    <div class="send">
+      <p id="todo" class="todo" aria-live="polite"></p>
+      <label class="check"><input type="checkbox" id="rules-ok"> I didn’t include real test or quiz questions or answer keys, and nothing here is about a teacher as a person. <a href="../rules/" target="_blank">Rules</a></label>
+      <p id="form-error" class="error" role="alert" hidden></p>
+      <button class="btn big">Submit for review</button>
+    </div>
   </div>
 </form>
 <div id="done" class="done" hidden aria-live="polite"></div>

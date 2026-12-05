@@ -14,6 +14,7 @@
 // Both libraries come from jsdelivr, loaded only when a syllabus is picked (no installs, no bundler).
 // Used by renderFields for a pdf field with `redact: true` (forms.js: teacher_section.syllabus_pdf).
 import { CLEANED, $, esc, toast } from './ui.js';
+import { OCRED } from './ocr.js';
 
 const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
 const PDFLIB = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.esm.min.js';
@@ -26,6 +27,7 @@ const load = () => (libs ??= Promise.all([import(`${PDFJS}pdf.min.mjs`), import(
 export const RULES = [
   ['email', /[A-Z0-9._%+-]+\s?@\s?[A-Z0-9-]+(?:\.[A-Z0-9-]+)+/gi],
   ['phone', /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]\d{4}\b(?:\s*(?:x|ext\.?)\s*\d{1,5})?/gi],
+  ['phone', /\bext(?:ension)?\.?\s*#?\s*\d{3,5}\b/gi],   // "Room B-217, ext 2585": a school extension on its own
   ['code', /\bcode\s*[:#-]?\s*([A-Z0-9]{5,8})\b/gi],
 ];
 const WHAT = { email: ['an email', 'emails'], phone: ['a phone number', 'phone numbers'], code: ['a join code', 'join codes'], mark: ['something you marked', 'things you marked'] };
@@ -80,6 +82,35 @@ async function find(page) {
     }
   }
   return { boxes, words: text.replace(/\s/g, '').length };
+}
+
+// Boxes over everything RULES finds in words read from a picture (ocr.js): [{from, to, x, y, w, h}]
+export function boxesInWords(text, words) {
+  const boxes = [];
+  for (const [kind, re] of RULES) {
+    re.lastIndex = 0;
+    for (let m; (m = re.exec(text));) {
+      let s = m.index, e = s + m[0].length;
+      if (kind === 'code') {
+        const tok = m[1];
+        if (!/\d/.test(tok) || !/[a-z]/i.test(tok)) continue;
+        s = m.index + m[0].lastIndexOf(tok); e = s + tok.length;
+      }
+      // one box per line of the match ("ext 2585" is two words but one thing to hide)
+      let cur = null;
+      for (const w of words) {
+        if (w.to <= s || w.from >= e) continue;
+        if (cur && Math.abs((w.y + w.h / 2) - (cur.y + cur.h / 2)) < Math.max(w.h, cur.h) * 0.6) {
+          const x1 = Math.max(cur.x + cur.w, w.x + w.w), y1 = Math.max(cur.y + cur.h, w.y + w.h);
+          cur.x = Math.min(cur.x, w.x); cur.y = Math.min(cur.y, w.y); cur.w = x1 - cur.x; cur.h = y1 - cur.y;
+        } else { cur = { x: w.x, y: w.y, w: w.w, h: w.h }; boxes.push(Object.assign(cur, { kind, raw: true })); }
+      }
+    }
+  }
+  return boxes.map(({ raw, ...b }) => {
+    const px = b.h * 0.25;                           // a little room round the letters
+    return { ...b, x: b.x - px * 0.6, y: b.y - px, w: b.w + px * 1.2, h: b.h + px * 2 };
+  });
 }
 
 // The new file: pages with boxes become pictures with the boxes painted in
@@ -176,7 +207,7 @@ export async function redactPdf(file, again = null) {
     return result;
   }
 
-  let words = 0, text = '';                       // the syllabus's words, for suggested answers (syllabus.js)
+  let words = 0, text = '', read = false;         // the syllabus's words, for suggested answers (syllabus.js)
   const paint = () => {
     for (const el of pagesEl.querySelectorAll('.rd-page')) {
       const i = Number(el.dataset.i);
@@ -191,17 +222,46 @@ export async function redactPdf(file, again = null) {
       });
     }
     sum.textContent = boxes.length
-      ? `We’ll black out ${describe(boxes)}. Check the pages: anything else to hide?`
+      ? `We’ll black out ${describe(boxes)}${read ? ' (read from the picture, so check them)' : ''}. Anything else to hide?`
       : words < 20 * pdf.numPages
-        ? 'This looks like a scan, so we can’t read its words. Switch on “Hide something else” and drag a box over the teacher’s email and phone number.'
+        ? 'We couldn’t read the words on these pages. Switch on “Hide something else” and drag a box over the teacher’s email and phone number.'
         : 'We didn’t find an email, phone number or join code. Look over the pages and hide anything we missed.';
   };
 
+  // A scan or photo has no words for pdf.js: read them from the picture (ocr.js). Photos the site turned
+  // into a PDF were read already (OCRED); `again` keeps the words from the first time.
+  const ocred = OCRED.get(file) || again?.ocr || [];
+  const ocrPages = [];
+  let ocrFailed = false;
   for (let i = 0; i < pdf.numPages; i++) {
     const page = await pdf.getPage(i + 1);
     const found = again ? { boxes: again.boxes.filter((b) => b.page === i), words: 99 } : await find(page);
+    let pageWords = (await pageText(page)).text;
+    if (!again && found.words < 20 && !ocrFailed) {
+      try {
+        let r = ocred[i];
+        if (!r) {
+          sum.textContent = `Reading the words on page ${i + 1} of ${pdf.numPages}… (a scan takes a few seconds a page)`;
+          const { readCanvas } = await import('./ocr.js');
+          const big = page.getViewport({ scale: Math.min(3, 2000 / page.getViewport({ scale: 1 }).width) });
+          const c = document.createElement('canvas');
+          c.width = Math.ceil(big.width); c.height = Math.ceil(big.height);
+          const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+          await page.render({ canvasContext: cx, viewport: big }).promise;
+          const got = await readCanvas(c, { turns: true });
+          const { unturn } = await import('./ocr.js');
+          r = { text: got.text, words: got.words.map((w) => ({ ...unturn(w, got.turn), from: w.from, to: w.to })) };
+        }
+        ocrPages[i] = r;
+        pageWords = r.text;
+        found.boxes = boxesInWords(r.text, r.words);
+        found.words = r.text.replace(/\s/g, '').length;
+        found.ocr = true;
+      } catch { ocrFailed = true; }                // the reader didn't load: fall back to drawing boxes by hand
+    } else if (again?.ocr?.[i]) { pageWords = again.ocr[i].text; ocrPages[i] = again.ocr[i]; }
+    if (found.ocr) read = true;
     words += found.words;
-    text += `${(await pageText(page)).text}\n`;
+    text += `${pageWords}\n`;
     boxes.push(...found.boxes.map((b) => ({ ...b, page: i })));
     const el = document.createElement('div');
     el.className = 'rd-page'; el.dataset.i = i;
@@ -259,7 +319,7 @@ export async function redactPdf(file, again = null) {
     ok.disabled = true;
     sum.textContent = 'Making the cleaned copy…';
     try {
-      if (!boxes.length) { CLEANED.set(file, { file, boxes: [], text }); close(file); return; }
+      if (!boxes.length) { CLEANED.set(file, { file, boxes: [], text, ocr: ocrPages }); close(file); return; }
       const byPage = {};
       for (const b of boxes) (byPage[b.page] ||= []).push(b);
       let out = await build(L, bytes, pdf, byPage);
@@ -267,7 +327,7 @@ export async function redactPdf(file, again = null) {
       const left = await leftover(L.pdfjs, out);
       const name = `${file.name.replace(/\.pdf$/i, '')} (contact details hidden).pdf`;
       const clean = new File([out], name, { type: 'application/pdf' });
-      CLEANED.set(clean, { file, boxes: boxes.map((b) => ({ ...b })), left, text });
+      CLEANED.set(clean, { file, boxes: boxes.map((b) => ({ ...b })), left, text, ocr: ocrPages });
       close(clean);
     } catch (e) {
       ok.disabled = false;

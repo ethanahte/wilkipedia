@@ -95,7 +95,8 @@ export function toast(msg, kind = '', opts = {}) {
     $('.toast-n', t).textContent = `${pct}%`;
   };
   t.api = { close, done: (m) => { $('.toast-bar', t)?.remove(); $('.toast-n', t).textContent = ''; settle('good', m); },
-            fail: (m) => { $('.toast-bar', t)?.remove(); $('.toast-n', t).textContent = ''; settle('bad', m); }, progress, el: t };
+            fail: (m) => { $('.toast-bar', t)?.remove(); $('.toast-n', t).textContent = ''; settle('bad', m); }, progress, el: t,
+            update: (m) => { $('.toast-msg', t).textContent = m; } };
   return t.api;
 }
 toast.good = (m, o) => toast(m, 'good', o);
@@ -1191,15 +1192,22 @@ export const fileSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` 
 // A `redact: true` field only ever uploads one of these: the original never leaves the device.
 export const CLEANED = new WeakMap();
 
+// A select becomes tiles when it has a handful of short options (or says `tiles: true`); `tiles: false` keeps the dropdown
+const tilesFor = (f) => f.tiles ?? (optionsOf(f).length <= 6 && optionsOf(f).every((o) => o.length <= 28));
+
 // opts.fresh: a brand-new post (the submit page), where `requiredNew` fields are required too
 export function renderFields(el, kind, preset = {}, files = {}, opts = {}) {
   const def = KINDS[kind];
+  // The same container is drawn into again when the kind changes: listeners from an earlier drawing stop
+  const gen = (el._gen = (el._gen || 0) + 1);
+  const listen = (type, fn) => el.addEventListener(type, (e) => { if (el._gen === gen) return fn(e); });
   const isReq = (f) => !!(f.required || (f.requiredNew && opts.fresh));
   // A legacy field only appears when editing something that already has it
   const fields = def.fields.filter((f) => !f.legacy || preset[f.key]);
   // A study guide shared as a link before PDFs existed keeps its link, and needs no PDF
   const legacyLink = fields.some((f) => f.type === 'pdf') && preset.url && !preset.pdf;
-  el.innerHTML = fields.map((f) => {
+  const html = {};
+  for (const f of fields) html[f.key] = (() => {
     const id = `f-${f.key}`;
     const req = isReq(f) ? ' <span class="req" aria-hidden="true">*</span>' : '';
     const val = preset[f.key] ?? '';
@@ -1212,7 +1220,7 @@ export function renderFields(el, kind, preset = {}, files = {}, opts = {}) {
       const cur = val && typeof val === 'object' && val.path ? val : null;
       input = `<div class="pdf-in">${cur ? `<div class="pdf-cur">📄 <a data-pdf="${esc(cur.path)}" href="#" aria-disabled="true" target="_blank" rel="noopener">${esc(cur.name)}</a>
           <span class="meta">${fileSize(cur.size)}</span></div>` : ''}
-        <input id="${id}" name="${f.key}" type="file" accept="application/pdf,.pdf">${cur ? '<div class="hint">Choose a file only to replace this one.</div>' : ''}
+        <input id="${id}" name="${f.key}" type="file" ${f.redact ? 'accept="application/pdf,.pdf,image/*" multiple' : 'accept="application/pdf,.pdf"'}>${cur ? '<div class="hint">Choose a file only to replace this one.</div>' : ''}
         ${f.redact ? '<div class="rd-status" hidden></div>' : ''}</div>`;
     } else if (f.type === 'periods') {
       const cur = val && typeof val === 'object' ? val : {};
@@ -1222,6 +1230,13 @@ export function renderFields(el, kind, preset = {}, files = {}, opts = {}) {
         <datalist id="dl-periods">${periodOptions()}</datalist>`;
     } else if (f.type === 'textarea') {
       input = `<textarea id="${id}" name="${f.key}" rows="4" ${f.max ? `maxlength="${f.max}"` : ''} ${f.required ? 'required' : ''}>${esc(val)}</textarea>`;
+    } else if (f.type === 'select' && tilesFor(f)) {
+      // A few options: tap one instead of opening a dropdown (Ethan, 2026-12-05). The select stays,
+      // hidden, as the source of truth, so values(), `when` and suggestions read it as before.
+      input = `<div class="tiles-in${f.scale ? ' scale' : ''}" role="radiogroup" aria-labelledby="${id}-l">${optionsOf(f).map((o) =>
+        `<button type="button" class="tile-opt" role="radio" aria-checked="${o === val}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>
+        <select id="${id}" name="${f.key}" data-native hidden ${f.required ? 'required' : ''}><option value="">Choose…</option>
+        ${optionsOf(f).map((o) => `<option ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     } else if (f.type === 'select') {
       input = `<select id="${id}" name="${f.key}" ${f.required ? 'required' : ''}>
         <option value="">Choose…</option>
@@ -1232,9 +1247,45 @@ export function renderFields(el, kind, preset = {}, files = {}, opts = {}) {
       input = `<input id="${id}" name="${f.key}" type="${f.type === 'url' ? 'url' : 'text'}" value="${esc(val)}" ${list} autocomplete="off" ${f.max ? `maxlength="${f.max}"` : ''} ${f.required ? 'required' : ''} ${f.type === 'url' ? 'placeholder="https://…"' : ''}>`
         + (list ? `<datalist id="dl-${f.key}">${suggestions[f.suggest].map((o) => `<option value="${esc(o)}">`).join('')}</datalist>` : '');
     }
-    return `<div class="field" data-f="${f.key}"><label for="${id}"><span class="lbl">${esc(f.label)}</span>${req}</label>
+    return `<div class="field" data-f="${f.key}"><label for="${id}" id="${id}-l"><span class="lbl">${esc(f.label)}</span>${req}</label>
       <div class="hint"${f.hint ? '' : ' hidden'}>${esc(f.hint || '')}</div>${input}</div>`;
-  }).join('');
+  })();
+  // A long kind's questions under topic headings (`groups`); any field not in a group goes last
+  if (def.groups) {
+    const placed = new Set(def.groups.flatMap(([, ks]) => ks));
+    el.innerHTML = def.groups.map(([name, ks]) => {
+      const inner = ks.filter((k) => html[k]).map((k) => html[k]).join('');
+      return inner ? `<section class="fgroup"><h3 class="fgroup-h">${esc(name)}</h3>${inner}</section>` : '';
+    }).join('') + fields.filter((f) => !placed.has(f.key)).map((f) => html[f.key]).join('');
+  } else el.innerHTML = fields.map((f) => html[f.key]).join('');
+  // Quick choices that write the answer for you (picks.js)
+  import('./picks.js').then((m) => { for (const f of fields) { const box = $(`[data-f="${f.key}"]`, el); if (box) m.mountPicks(box, f.key, kind); } });
+  // Tiles for short selects: a tap sets the hidden select; the select changing (a suggestion, a draft) moves the tiles
+  const paintTiles = (sel) => $$('.tile-opt', sel.previousElementSibling).forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === sel.value)));
+  listen('click', (e) => {
+    const b = e.target.closest('.tile-opt'); if (!b) return;
+    const sel = b.parentElement.nextElementSibling;
+    sel.value = sel.value === b.dataset.v && !sel.required ? '' : b.dataset.v;   // tap again to clear an optional one
+    sel.classList.remove('invalid');
+    paintTiles(sel);
+    sel.dispatchEvent(new Event('input', { bubbles: true }));
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  listen('change', (e) => { if (e.target.matches?.('select[data-native][hidden]') && e.target.previousElementSibling?.matches('.tiles-in')) paintTiles(e.target); });
+  // arrow keys move between tiles, like radio buttons
+  listen('keydown', (e) => {
+    const b = e.target.closest?.('.tile-opt'); if (!b || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault();
+    const all = $$('.tile-opt', b.parentElement), i = all.indexOf(b), next = all[(i + (/Right|Down/.test(e.key) ? 1 : all.length - 1)) % all.length];
+    next.focus(); next.click();
+  });
+  // a box with a length limit says how much is left
+  for (const f of fields.filter((x) => x.type === 'textarea' && x.max)) {
+    const t = $(`[name="${f.key}"]`, el), c = document.createElement('div');
+    c.className = 'len-left';
+    const upd = () => { const left = f.max - t.value.length; c.textContent = `${left} characters left`; c.classList.toggle('low', left < f.max * 0.1); };
+    t.after(c); upd(); t.addEventListener('input', upd);
+  }
   // Fields that depend on another one (`when`: only then; `whenAlt`: then optional, relabelled)
   const valueOf = (k) => $(`[name="${k}"]`, el)?.value;
   const on = (w) => !!w && valueOf(w[0]) === w[1];
@@ -1302,7 +1353,7 @@ export function renderFields(el, kind, preset = {}, files = {}, opts = {}) {
     const input = $(`[name="${k}"][type="file"]`, el);
     if (input && file) { const dt = new DataTransfer(); dt.items.add(file); input.files = dt.files; }
   }
-  el.addEventListener('change', (e) => { if (e.target.type === 'file' || fields.some((f) => (f.when || f.whenAlt)?.[0] === e.target.name)) apply(); });
+  listen('change', (e) => { if (e.target.type === 'file' || fields.some((f) => (f.when || f.whenAlt)?.[0] === e.target.name)) apply(); });
   // A syllabus (`redact: true`) goes through redact.js as soon as it's picked: emails, phone numbers
   // and join codes are blacked out, and only the cleaned copy stays in the input.
   const setFile = (input, file) => { const dt = new DataTransfer(); if (file) dt.items.add(file); input.files = dt.files; };
@@ -1347,7 +1398,7 @@ export function renderFields(el, kind, preset = {}, files = {}, opts = {}) {
     $(`[data-sg="${k}"]`, el)?.remove();
   };
   const refreshStatus = () => { for (const f of fields.filter((x) => x.redact)) rdStatus(f); };
-  el.addEventListener('click', (e) => {
+  listen('click', (e) => {
     const sg = e.target.closest('.sg');
     if (sg && e.target.closest('[data-sg-use]')) useSuggestion(sg.dataset.sg);
     else if (sg && e.target.closest('[data-sg-no]')) { delete sugg[sg.dataset.sg]; sg.remove(); }
@@ -1376,15 +1427,32 @@ export function renderFields(el, kind, preset = {}, files = {}, opts = {}) {
     rdStatus(f); apply();
     if (clean && clean !== file) toast.good(CLEANED.get(clean)?.left ? 'Cleaned, but check the pages: something may still show.' : 'Contact details hidden.');
   };
-  el.addEventListener('change', (e) => {
+  // Photos of a paper syllabus (Ethan, 2026-12-05) are turned into one PDF first, each page read and turned
+  // upright (ocr.js), then go through the redactor like any PDF.
+  listen('change', async (e) => {
     const f = fields.find((x) => x.redact && x.key === e.target.name && e.target.type === 'file');
-    const file = f && e.target.files?.[0];
-    if (file && !CLEANED.has(file)) runRedact(f, file);
+    const list = f ? [...(e.target.files || [])] : [];
+    if (!list.length || CLEANED.has(list[0])) return;
+    const ocr = await import('./ocr.js');
+    const pics = list.filter(ocr.isImage), pdf = list.find((x) => !ocr.isImage(x));
+    if (pdf || !pics.length) return runRedact(f, pdf || list[0]);
+    const t = toast.loading(`Reading ${pics.length === 1 ? 'your photo' : `${pics.length} photos`}…`);
+    try {
+      const made = await ocr.photosToPdf(pics, (i, n) => {
+        t.progress?.(i / n);
+        t.update?.(`Reading page ${i + 1} of ${n}… (a few seconds a page)`);
+      });
+      t.close();
+      runRedact(f, made);
+    } catch {
+      t.fail('Those photos couldn’t be read. Try again, or scan them into a PDF with your phone’s Notes or Files app.');
+      setFile(e.target, null);
+    }
   });
-  el.addEventListener('click', (e) => {
+  listen('click', (e) => {
     const b = e.target.closest('[data-rd-again]'); if (!b) return;
     const f = fields.find((x) => x.key === b.dataset.rdAgain), info = CLEANED.get(picked1(f));
-    if (info) runRedact(f, info.file, { boxes: info.boxes });
+    if (info) runRedact(f, info.file, { boxes: info.boxes, ocr: info.ocr });
   });
   for (const f of fields.filter((x) => x.redact && picked1(x))) {   // a file kept from before (switching kinds)
     import('./redact.js').then((m) => { describeHidden = m.describe; rdStatus(f); });
@@ -1395,7 +1463,7 @@ export function renderFields(el, kind, preset = {}, files = {}, opts = {}) {
     input.closest('label').classList.toggle('is-none', on);
     input.nextElementSibling?.setAttribute('aria-pressed', on);
   };
-  el.addEventListener('click', (e) => {
+  listen('click', (e) => {
     const b = e.target.closest('[data-none]'); if (!b) return;
     e.preventDefault();
     const input = $(`[name="${b.dataset.none}"]`, el);
@@ -1404,7 +1472,7 @@ export function renderFields(el, kind, preset = {}, files = {}, opts = {}) {
     paintNone(input);
     input.dispatchEvent(new Event('input', { bubbles: true }));   // so drafts notice
   });
-  el.addEventListener('input', (e) => { if (e.target.matches?.('.periods-in input')) paintNone(e.target); });
+  listen('input', (e) => { if (e.target.matches?.('.periods-in input')) paintNone(e.target); });
   apply();
   linkPdfs(el);
   // Period boxes take a class's catalog name or an approved everyday name, or
@@ -1432,6 +1500,12 @@ export function renderFields(el, kind, preset = {}, files = {}, opts = {}) {
         if (v) out[f.key] = v;
       }
       return out;
+    },
+    // Labels of the required questions still empty, for a "Still needed" line
+    todo() {
+      return fields.filter((f) => shown(f) && needed(f) && (f.type === 'pdf' ? !chosen(f) && !curPdf(f)
+        : f.type === 'periods' ? !Object.keys(periodsOf(f)).length
+        : f.type === 'courses' ? false : !valueIn(f.key))).map((f) => f.label.replace(/\s*\(.*\)$/, ''));
     },
     // New PDFs picked in this form, {key: File}: upload them with withUploads() before saving
     files() {
@@ -1482,7 +1556,8 @@ export function renderFields(el, kind, preset = {}, files = {}, opts = {}) {
         const v = input.value.trim();
         const bad = (needed(f) && !v) || (f.type === 'url' && v && !safeUrl(v));
         input.classList.toggle('invalid', bad);
-        if (bad) { input.focus(); return f.type === 'url' && v ? `“${f.label}” needs to be a full link starting with https://` : `“${f.label}” is required.`; }
+        if (bad && input.hidden) { const t = input.previousElementSibling?.querySelector('.tile-opt'); t?.focus(); t?.scrollIntoView({ block: 'center' }); }
+        if (bad) { if (!input.hidden) input.focus(); return f.type === 'url' && v ? `“${f.label}” needs to be a full link starting with https://` : `“${f.label}” is required.`; }
       }
       return null;
     },

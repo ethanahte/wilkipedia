@@ -36,10 +36,36 @@ const state = {
   bounty: q.get('bounty') || '',
 };
 
-// Kind picker
-$('#kinds').innerHTML = Object.entries(KINDS).map(([k, d]) => `
-  <label class="kind-card"><input type="radio" name="kind" value="${k}" ${state.kind === k ? 'checked' : ''}>
-    <b>${esc(d.label)}</b><span>${esc(d.blurb)}</span></label>`).join('');
+// Kind picker (Ethan, 2026-12-05: the page felt complicated). The four things people add most are cards;
+// the rest are small choices under them. Once one is picked the picker folds to that one card and a
+// "Change" link, so the page is about the form.
+const MAIN = ['resource', 'tip', 'teacher_section', 'course_overview'];
+// Typographic, no icons (Ethan, 2026-12-05: "get rid of the random emoji… 更加有设计感"): the main four are a
+// numbered index, the rest a quiet list of names.
+const no = (i) => `<span class="kind-no" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>`;
+const radio = (k) => `<input type="radio" name="kind" value="${k}" ${state.kind === k ? 'checked' : ''}>`;
+$('#kinds').innerHTML = `<div class="kinds-main">${MAIN.filter((k) => KINDS[k]).map((k, i) => `
+  <label class="kind-card">${radio(k)}${no(i)}<b>${esc(KINDS[k].label)}</b><span>${esc(KINDS[k].blurb)}</span><i class="kind-go" aria-hidden="true">→</i></label>`).join('')}</div>
+  <div class="kinds-more"><span class="kinds-more-h">Or something else</span><div class="kinds-more-list">${Object.entries(KINDS).filter(([k]) => !MAIN.includes(k)).map(([k, d]) => `
+    <label class="kind-chip" title="${esc(d.blurb)}">${radio(k)}<b>${esc(d.label)}</b><span>${esc(d.blurb)}</span></label>`).join('')}</div></div>
+  <button type="button" class="add-link kind-change" id="kind-change">Change</button>`;
+let choosing = false;
+const foldKinds = () => $('#kinds').classList.toggle('picked', !!state.kind && !choosing);
+$('#kind-change').addEventListener('click', () => { choosing = true; foldKinds(); $('#kinds input:checked')?.focus(); });
+
+// "Still needed": the required questions not answered yet, next to the button
+function paintTodo() {
+  const el = $('#todo');
+  if (!el || !form || !state.kind) return;
+  const scope = KINDS[state.kind].scope;
+  const left = [
+    ...(!noCourse(scope) && !courseFromInput() ? ['Class'] : []),
+    ...((scope === 'teacher' || scope === 'staff') && !($('#teacher').value && ($('#teacher').value !== '__other' || $('#teacher-other').value.trim())) ? ['Teacher'] : []),
+    ...form.todo(),
+  ];
+  el.classList.toggle('ok', !left.length);
+  el.textContent = left.length ? `Still needed: ${left.join(' · ')}` : '✓ Everything needed is filled in. Read it over, then send it.';
+}
 
 // Course picker: a <datalist> over the whole catalog
 $('#course-list').innerHTML = data.courses.map((c) => `<option value="${esc(c.name)}">`).join('');
@@ -98,13 +124,18 @@ function paint() {
   form = renderFields($('#fields'), state.kind, { ...preset, ...(draft?.values || {}), ...(keep || {}) }, keepFiles, { fresh: true });
   $('#fields').dataset.kind = state.kind;
   $('#draft-note').hidden = !draft;
+  foldKinds();
+  setTimeout(paintTodo);
   const mine = bounties.filter((b) => b.status === 'open' && (b.claims.some((c) => c.user_id === s.user()?.id) || b.id === state.bounty));
   $('#bounty').innerHTML = '<option value="">Not part of a bounty</option>'
     + mine.map((b) => `<option value="${esc(b.id)}" ${b.id === state.bounty ? 'selected' : ''}>${esc(b.id)} · ${esc(b.title)}</option>`).join('');
   $('#bounty-row').hidden = !mine.length;
 }
 
-$('#kinds').addEventListener('change', (e) => { state.kind = e.target.value; paint(); });
+$('#kinds').addEventListener('change', (e) => {
+  state.kind = e.target.value; choosing = false; paint();
+  $('#step2').scrollIntoView?.({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+});
 $('#course').addEventListener('change', () => { state.course = courseFromInput(); state.teacher = ''; paintTeacher(); });
 $('#teacher').addEventListener('change', () => {
   $('#teacher-other').hidden = $('#teacher').value !== '__other';
@@ -112,8 +143,8 @@ $('#teacher').addEventListener('change', () => {
   periodSuggestions();
 });
 
-$('#submit-form').addEventListener('input', saveDraft);
-$('#submit-form').addEventListener('change', saveDraft);
+$('#submit-form').addEventListener('input', () => { saveDraft(); paintTodo(); });
+$('#submit-form').addEventListener('change', () => { saveDraft(); paintTodo(); });
 $('#discard-draft').addEventListener('click', () => {
   drafts.clear(draftKey());
   form = null;
