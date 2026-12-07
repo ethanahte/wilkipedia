@@ -10,9 +10,16 @@
 // The My classes page (my/): your periods with each class's teacher and room, what's new since you last
 // looked, your teacher's version and the newest guides and tips. The home page's "Right now" line
 // (mountMyNow): which of your classes is on, and where you go next.
-import { $, $$, esc, courses, courseUrl, root, guard, byLastName, fmtDate, collectSchedules, normRoom } from './ui.js';
+//
+// A period can be "No class" (Ethan, 2026-12-06: some people don't have every period): saved as the row
+// course_slug 'none' (NONE), so the page says so instead of looking unfinished. Nothing links to it, the
+// home line skips it, and the daily summary ignores it.
+import { $, $$, esc, courses, courseUrl, root, guard, byLastName, fmtDate, collectSchedules, normRoom, NO_CLASS } from './ui.js';
 import { PERIODS, schoolYear } from './forms.js';
-import { loadBell, dayPlan, clock, mins } from './bell.js';
+import { loadBell, dayPlan, nextSchoolDay, clock, mins } from './bell.js';
+
+export const NONE = 'none';
+const isNone = (r) => r?.course_slug === NONE;
 
 const SEEN = 'wilkipedia-mine-seen';             // {slug: ISO date you last opened it from here}
 const seen = () => { try { return JSON.parse(localStorage.getItem(SEEN)) || {}; } catch { return {}; } };
@@ -40,7 +47,7 @@ async function nowNext(s) {
   let now = null, next = null;
   for (const [name, a, b] of plan.periods) {
     const p = digit(name), row = p && mine[p];
-    if (!row) continue;
+    if (!row || isNone(row)) continue;
     if (m >= mins(a) && m < mins(b)) now = { row, ends: b };
     else if (m < mins(a) && !next) next = { row, starts: a };
   }
@@ -103,20 +110,54 @@ export async function mountMine(el, s) {
     await view();
   };
 
+  // The times to show beside each period: today's, or the next school day's. {label, at: {period: [a, b]}}
+  const times = async () => {
+    const bell = await loadBell().catch(() => null);
+    if (!bell) return { label: '', at: {} };
+    const d = new Date();
+    let plan = dayPlan(bell, d), day = d, label = 'Today';
+    const m = d.getHours() * 60 + d.getMinutes(), last = plan.periods?.at(-1);
+    if (!plan.periods || (last && m >= mins(last[2]))) {           // a day off, or school's out: the next school day
+      [day, plan] = nextSchoolDay(bell, d);
+      label = day ? day.toLocaleDateString('en-US', { weekday: 'long' }) : '';
+    }
+    const at = {};
+    for (const [name, a, b] of plan?.periods || []) { const p = digit(name); if (p && !at[p]) at[p] = [a, b]; }
+    return { label, at, today: label === 'Today', adjusted: plan?.adjusted, schedule: plan?.label || '' };
+  };
+
   // ── your classes ──
   const view = async () => {
-    const mine = thisTerm(rows), term = termNow();
-    const periods = Object.keys(mine).map(Number).sort((a, b) => a - b);
-    el.innerHTML = `<div class="mc-bar"><p class="mc-year">${esc(year)}${rows.some((r) => r.term !== 'year') ? ` · ${term === 'fall' ? 'Fall' : 'Spring'} semester` : ''}</p>
+    const mine = thisTerm(rows), term = termNow(), other = thisTerm(rows, term === 'fall' ? 'spring' : 'fall');
+    const split = rows.some((r) => r.term !== 'year');
+    const used = Object.keys(mine).map(Number);
+    const periods = [...new Set([...PERIODS, ...used])].sort((a, b) => a - b);
+    const t = await times(), m = new Date().getHours() * 60 + new Date().getMinutes();
+    const when = (p) => t.at[p] ? `${clock(t.at[p][0])}–${clock(t.at[p][1])}` : t.adjusted ? '' : (Object.keys(t.at).length ? 'Not today' : '');
+    const nowP = t.today ? periods.find((p) => t.at[p] && m >= mins(t.at[p][0]) && m < mins(t.at[p][1])) : null;
+    const row = (p) => {
+      const r = mine[p], cls = [!r && 'is-empty', isNone(r) && 'is-none', p === nowP && 'is-now', t.at[p] || !Object.keys(t.at).length ? '' : 'is-off'].filter(Boolean).join(' ');
+      const left = `<div class="mc-when"><span class="mc-num">${p}</span><span class="mc-time">${when(p)}</span>${p === nowP ? '<span class="mc-on">Now</span>' : ''}</div>`;
+      const body = !r ? `<div class="mc-card mc-blank"><span>Nothing added for period ${p}.</span> <button type="button" class="add-link" data-mc-edit>Add it</button></div>`
+        : isNone(r) ? `<div class="mc-card mc-blank"><span>No class</span>${otherLine(p)}</div>`
+        : `<div class="mc-card" data-slug="${esc(r.course_slug)}"><div class="meta">Loading…</div></div>`;
+      return `<li class="mc-row ${cls}" data-p="${p}">${left}${body}</li>`;
+    };
+    const otherLine = (p) => {
+      const o = other[p]; if (!o || o.term === 'year') return '';
+      return `<p class="mc-next">${term === 'fall' ? 'Spring' : 'Fall'}: ${isNone(o) ? 'no class' : `<a href="${courseUrl(o.course_slug)}">${esc(nameOf(o.course_slug))}</a>`}</p>`;
+    };
+    el.innerHTML = `<div class="mc-bar"><p class="mc-year">${esc(year)}${split ? ` <span>· ${term === 'fall' ? 'Fall' : 'Spring'} semester</span>` : ''}</p>
         <button type="button" class="btn ghost small" id="mc-edit">Edit schedule</button></div>
       <p class="my-now" id="mc-now" hidden></p>
-      <ol class="mc-list">${periods.map((p) => `<li class="mc-card" data-slug="${esc(mine[p].course_slug)}"><div class="meta">Loading…</div></li>`).join('')}</ol>
+      ${t.label ? `<p class="mc-cap">${t.today ? 'Times for today' : `Times for ${esc(t.label)}`}${t.schedule ? ` · ${esc(t.schedule.split(' · ')[1] || t.schedule)}` : ''}${t.adjusted ? ' · an adjusted day: check with your teachers' : ''}</p>` : ''}
+      <ol class="mc-day">${periods.map(row).join('')}</ol>
       <p class="set-note">Only you can see your schedule. It’s saved to your account, so it follows you to your phone.</p>`;
     $('#mc-edit', el).onclick = () => { editing = true; draw(); };
     mountMyNow($('#mc-now', el), s);
     const last = seen();
-    await Promise.all(periods.map(async (p, i) => {
-      const r = mine[p], card = $$('.mc-card', el)[i];
+    await Promise.all(periods.filter((p) => mine[p] && !isNone(mine[p])).map(async (p) => {
+      const r = mine[p], card = $(`.mc-row[data-p="${p}"] .mc-card`, el);
       const subs = await s.approved({ course_slug: r.course_slug }).catch(() => []);
       const since = last[r.course_slug];
       if (!since) markSeen(r.course_slug);              // first look: everything up to now counts as seen
@@ -124,62 +165,96 @@ export async function mountMine(el, s) {
       const tv = r.teacher && subs.find((x) => x.kind === 'teacher_section' && x.teacher === r.teacher);
       const items = subs.filter((x) => x.kind === 'resource' || x.kind === 'tip').slice(0, 2);
       const href = courseUrl(r.course_slug);
-      card.innerHTML = `<header class="mc-h"><span class="mc-p">Period ${p}</span>
-          <h3><a href="${href}" data-mc-open="${esc(r.course_slug)}">${esc(nameOf(r.course_slug))}</a></h3>
+      card.innerHTML = `<header class="mc-h"><h3><a href="${href}" data-mc-open="${esc(r.course_slug)}">${esc(nameOf(r.course_slug))}</a></h3>
           ${fresh ? `<span class="mc-new">${fresh} new</span>` : ''}</header>
-        <p class="mc-who">${[r.teacher && esc(r.teacher), r.room && `Room ${roomLink(r.room)}`].filter(Boolean).join(' · ') || '<span class="meta">No teacher picked</span>'}</p>
+        <p class="mc-who">${[r.teacher && esc(r.teacher), r.room && `Room ${roomLink(r.room)}`].filter(Boolean).join('<span aria-hidden="true"> · </span>') || '<span class="meta">No teacher picked</span>'}</p>
         <div class="mc-tv">${tv ? `<a href="${href}#s-teachers" data-mc-open="${esc(r.course_slug)}">Your teacher’s version →</a>
             ${tv.payload.grading ? `<span class="meta">${esc(tv.payload.grading.split('\n')[0].slice(0, 90))}</span>` : ''}`
           : r.teacher ? `<span class="meta">Nobody has written ${esc(r.teacher)}’s version yet.</span> <a href="${root}submit/?course=${esc(r.course_slug)}&kind=teacher_section&teacher=${encodeURIComponent(r.teacher)}">Have the syllabus? Add it →</a>` : ''}</div>
-        ${items.length ? `<ul class="mc-items">${items.map((x) => `<li><a href="${href}#${x.kind === 'tip' ? 's-tips' : 's-resources'}" data-mc-open="${esc(r.course_slug)}">${esc(x.kind === 'tip' ? `Tip: ${String(x.payload.text).slice(0, 80)}` : x.payload.title)}</a> <span class="meta">${fmtDate(x.reviewed_at)}</span></li>`).join('')}</ul>` : ''}`;
+        ${items.length ? `<ul class="mc-items">${items.map((x) => `<li><a href="${href}#${x.kind === 'tip' ? 's-tips' : 's-resources'}" data-mc-open="${esc(r.course_slug)}">${esc(x.kind === 'tip' ? `Tip: ${String(x.payload.text).slice(0, 80)}` : x.payload.title)}</a> <span class="meta">${fmtDate(x.reviewed_at)}</span></li>`).join('')}</ul>` : ''}
+        ${otherLine(p)}`;
     }));
-    el.onclick = (e) => { const a = e.target.closest('[data-mc-open]'); if (a) markSeen(a.dataset.mcOpen); };
+    el.onclick = (e) => {
+      const a = e.target.closest('[data-mc-open]'); if (a) markSeen(a.dataset.mcOpen);
+      if (e.target.closest('[data-mc-edit]')) { editing = true; draw(); }
+    };
   };
 
   // ── the schedule editor ──
-  const editor = () => {
+  const editor = async () => {
     const byKey = Object.fromEntries(rows.map((r) => [`${r.period}:${r.term}`, r]));
-    const teacherOpts = (slug, cur) => `<option value="">Teacher</option>${(bySlug[slug]?.teachers || []).slice().sort(byLastName)
-      .map((t) => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('')}`;
-    const line = (p, term, r) => `<div class="mc-line" data-p="${p}" data-term="${term}"${term === 'spring' && !byKey[`${p}:spring`] ? ' hidden' : ''}>
-        <span class="mc-n">${term === 'spring' ? 'Spring' : `Period ${p}`}${term === 'fall' ? ' <small>Fall</small>' : ''}</span>
-        <input class="mc-class" list="mc-classes" placeholder="Class" value="${esc(r ? nameOf(r.course_slug) : '')}" autocomplete="off" aria-label="Period ${p} class${term !== 'year' ? `, ${term}` : ''}">
-        <select class="mc-teacher" aria-label="Period ${p} teacher" data-native>${teacherOpts(r?.course_slug, r?.teacher)}</select>
-        <input class="mc-room" placeholder="Room" maxlength="12" value="${esc(r?.room || '')}" aria-label="Period ${p} room">
+    const t = await times();
+    const teacherOpts = (slug, cur) => `<option value="">${slug ? 'Teacher' : 'Pick the class first'}</option>${(bySlug[slug]?.teachers || []).slice().sort(byLastName)
+      .map((x) => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join('')}`;
+    const line = (p, term, r) => {
+      const none = isNone(r), slug = none ? null : r?.course_slug;
+      return `<div class="mc-line${none ? ' is-none' : ''}" data-p="${p}" data-term="${term}"${term === 'spring' && !byKey[`${p}:spring`] ? ' hidden' : ''}>
+        <span class="mc-term">${term === 'year' ? '' : term === 'fall' ? 'Fall' : 'Spring'}</span>
+        <input class="mc-class" list="mc-classes" placeholder="${none ? 'No class' : 'Class'}" value="${esc(r && !none ? nameOf(r.course_slug) : '')}" autocomplete="off" aria-label="Period ${p} class${term !== 'year' ? `, ${term}` : ''}"${none ? ' disabled' : ''}>
+        <select class="mc-teacher" aria-label="Period ${p} teacher" data-native${none || !slug ? ' disabled' : ''}>${teacherOpts(slug, r?.teacher)}</select>
+        <input class="mc-room" placeholder="Room" maxlength="12" value="${esc(r?.room || '')}" aria-label="Period ${p} room"${none ? ' disabled' : ''}>
+        <button type="button" class="mc-none" aria-pressed="${none}" title="No class this period">No class</button>
       </div>`;
+    };
     el.innerHTML = `<form class="mc-edit" id="mc-form">
-        <div class="mc-bar"><label class="mc-yr">School year <select id="mc-year" data-native>${[schoolYear(0), schoolYear(1)].map((y) => `<option ${y === year ? 'selected' : ''}>${y}</option>`).join('')}</select></label></div>
-        <p class="meta">Type each class and pick it from the list, then your teacher. The room fills in when students have added it. Leave free periods empty. A class that changes at the semester? Tick “Changes in spring”.</p>
+        <div class="mc-bar"><label class="mc-yr"><span>School year</span> <select id="mc-year" data-native>${[schoolYear(0), schoolYear(1)].map((y) => `<option ${y === year ? 'selected' : ''}>${y}</option>`).join('')}</select></label></div>
+        <ol class="mc-howto">
+          <li>Type each class and pick it from the list. Its teachers come next, and the room fills in when students have added it.</li>
+          <li>No class that period? Press <b>No class</b>.</li>
+          <li>A class that changes at the semester (like a one-semester AP)? Press <b>Changes in spring</b>.</li>
+        </ol>
         <datalist id="mc-classes">${data.courses.map((c) => `<option value="${esc(c.call || c.name)}">`).join('')}</datalist>
+        <div class="mc-head" aria-hidden="true"><span>Period</span><span>Class</span><span>Teacher</span><span>Room</span><span></span></div>
         ${PERIODS.map((p) => { const split = !!byKey[`${p}:fall`] || !!byKey[`${p}:spring`];
-          return `<div class="mc-period" data-p="${p}">${line(p, split ? 'fall' : 'year', byKey[`${p}:${split ? 'fall' : 'year'}`])}${line(p, 'spring', byKey[`${p}:spring`])}
-            <label class="mc-split"><input type="checkbox" ${split ? 'checked' : ''}> Changes in spring</label></div>`; }).join('')}
+          return `<div class="mc-period${split ? ' is-split' : ''}" data-p="${p}">
+            <div class="mc-when"><span class="mc-num">${p}</span><span class="mc-time">${t.at[p] ? clock(t.at[p][0]) : ''}</span></div>
+            <div class="mc-lines">${line(p, split ? 'fall' : 'year', byKey[`${p}:${split ? 'fall' : 'year'}`])}${line(p, 'spring', byKey[`${p}:spring`])}
+            <button type="button" class="mc-split add-link" aria-pressed="${split}">${split ? 'Same class all year' : 'Changes in spring'}</button></div></div>`; }).join('')}
         <p class="error" id="mc-err" hidden></p>
         <div class="r-actions"><button class="btn">Save my schedule</button>${rows.length ? '<button type="button" class="btn ghost" id="mc-cancel">Cancel</button>' : ''}</div>
         <p class="set-note">Only you can see your schedule: not other students, and not the review team.</p>
       </form>`;
     const form = $('#mc-form', el);
+    const setNone = (ln, on) => {
+      ln.classList.toggle('is-none', on);
+      $('.mc-none', ln).setAttribute('aria-pressed', on);
+      for (const f of $$('input, select', ln)) f.disabled = on;
+      $('.mc-class', ln).placeholder = on ? 'No class' : 'Class';
+      if (on) { $('.mc-class', ln).value = ''; $('.mc-room', ln).value = ''; $('.mc-class', ln).classList.remove('invalid'); }
+      else { $('.mc-teacher', ln).disabled = !findSlug($('.mc-class', ln).value); $('.mc-class', ln).focus(); }
+    };
     $('#mc-year', el).onchange = async (e) => { year = e.target.value; rows = await s.mySchedule(year).catch(() => []); editor(); };
     $('#mc-cancel', el)?.addEventListener('click', () => { editing = false; draw(); });
+    form.addEventListener('click', (e) => {
+      const nb = e.target.closest('.mc-none');
+      if (nb) { const ln = nb.closest('.mc-line'); setNone(ln, !ln.classList.contains('is-none')); return; }
+      const sb = e.target.closest('.mc-split');
+      if (sb) {
+        const per = sb.closest('.mc-period'), on = !per.classList.contains('is-split');
+        per.classList.toggle('is-split', on);
+        $('.mc-line', per).dataset.term = on ? 'fall' : 'year';
+        $('.mc-term', per).textContent = on ? 'Fall' : '';
+        $('.mc-line[data-term="spring"]', per).hidden = !on;
+        sb.setAttribute('aria-pressed', on);
+        sb.textContent = on ? 'Same class all year' : 'Changes in spring';
+        if (on) $('.mc-line[data-term="spring"] .mc-class', per).focus();
+      }
+    });
     form.addEventListener('change', async (e) => {
       const ln = e.target.closest('.mc-line');
-      if (e.target.matches('.mc-split input')) {
-        const per = e.target.closest('.mc-period'), first = $('.mc-line', per), spring = $('.mc-line[data-term="spring"]', per);
-        first.dataset.term = e.target.checked ? 'fall' : 'year';
-        $('.mc-n', first).innerHTML = `Period ${per.dataset.p}${e.target.checked ? ' <small>Fall</small>' : ''}`;
-        spring.hidden = !e.target.checked;
-        return;
-      }
       if (e.target.matches('.mc-class')) {
+        if (NO_CLASS.test(e.target.value.trim())) { setNone(ln, true); return; }   // "free", "none", "-" typed
         const slug = findSlug(e.target.value);
         e.target.classList.toggle('invalid', !!e.target.value.trim() && !slug);
-        $('.mc-teacher', ln).innerHTML = teacherOpts(slug, '');
+        const sel = $('.mc-teacher', ln);
+        sel.innerHTML = teacherOpts(slug, '');
+        sel.disabled = !slug;
         const ts = bySlug[slug]?.teachers || [];
-        if (ts.length === 1) $('.mc-teacher', ln).value = ts[0];   // the room lookup below then runs for them
+        if (ts.length === 1) sel.value = ts[0];   // the room lookup below then runs for them
       }
       if (e.target.matches('.mc-teacher, .mc-class')) {
-        const slug = findSlug($('.mc-class', ln).value), t = $('.mc-teacher', ln).value, room = $('.mc-room', ln);
-        if (slug && t && !room.value.trim()) room.value = await roomFor(slug, t);
+        const slug = findSlug($('.mc-class', ln).value), tc = $('.mc-teacher', ln).value, room = $('.mc-room', ln);
+        if (slug && tc && !room.value.trim()) room.value = await roomFor(slug, tc);
       }
     });
     form.addEventListener('submit', (e) => {
@@ -187,12 +262,13 @@ export async function mountMine(el, s) {
       const err = $('#mc-err', el), out = [];
       for (const ln of $$('.mc-line', el)) {
         if (ln.hidden) continue;
+        const base = { period: Number(ln.dataset.p), term: ln.dataset.term };
+        if (ln.classList.contains('is-none')) { out.push({ ...base, course_slug: NONE, teacher: null, room: null }); continue; }
         const text = $('.mc-class', ln).value.trim();
         if (!text) continue;
         const slug = findSlug(text);
         if (!slug) { err.textContent = `“${text}” isn’t a class name we know. Pick it from the list.`; err.hidden = false; $('.mc-class', ln).focus(); return; }
-        out.push({ period: Number(ln.dataset.p), term: ln.dataset.term, course_slug: slug,
-          teacher: $('.mc-teacher', ln).value || null, room: normRoom($('.mc-room', ln).value.trim()) || null });
+        out.push({ ...base, course_slug: slug, teacher: $('.mc-teacher', ln).value || null, room: normRoom($('.mc-room', ln).value.trim()) || null });
       }
       err.hidden = true;
       guard(async () => { await s.saveSchedule(year, out); rows = out; editing = false; await draw(); }, 'Schedule saved. Only you can see it.');

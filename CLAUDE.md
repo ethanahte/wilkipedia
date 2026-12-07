@@ -321,6 +321,12 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     else their room schedule), then a card per period: teacher, room, "N new" since you last opened it from here
     (localStorage `wilkipedia-mine-seen`; first look sets the baseline), your teacher's version or "add it", the
     two newest guides/tips. Home: `#my-now` under the bell strip (`mountMyNow`), "You're in … until … · Next …".
+  - Page layout (Ethan 2026-12-06: display and orientation): the view is the whole day, every period 1–7 as a row
+    with its number and time (today's bell schedule, or the next school day's after school / on a day off; "Not today"
+    on block days), the current one marked Now; an unfilled period says so with "Add it", and a split period's card
+    names the other semester's class. **"No class"** is a button on each period in the editor (typing "free", "none",
+    "-" also works, `NO_CLASS` from ui.js); it saves the row with `course_slug = 'none'` (`NONE` in mine.js), which
+    the home line and the daily digest skip. No migration: the column only needs 1–80 characters.
   - **Daily summary, not instant** (Ethan's choice): Settings → Notifications (notify.js). Off until turned on, per
     device, after the browser's permission prompt. `sw.js` (site root, push only: no caching) shows it;
     `manifest.webmanifest` lets iPhones add the site to the Home Screen, which Safari requires for web push.

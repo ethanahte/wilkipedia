@@ -67,7 +67,7 @@ async function summary(p: Prefs, since: string) {
   }
   if (p.classes) {
     const { data: mine } = await db.from('my_classes').select('course_slug').eq('user_id', p.user_id).eq('school_year', schoolYear());
-    const slugs = [...new Set((mine ?? []).map((r) => r.course_slug))];
+    const slugs = [...new Set((mine ?? []).map((r) => r.course_slug).filter((x) => x !== 'none'))];   // 'none' = a No class period
     if (slugs.length) {
       const { data: subs } = await db.from('submissions').select('course_slug').eq('status', 'approved')
         .in('course_slug', slugs).in('kind', ['resource', 'tip', 'teacher_section', 'course_overview']).gt('reviewed_at', since);

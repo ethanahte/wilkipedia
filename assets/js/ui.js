@@ -566,7 +566,7 @@ export function classLinker(list) {
 }
 // A period with no class: "No class" is saved; these words typed in a Period box mean the same
 const NO_CLASS_WORDS = ['no class', 'none', 'free', 'off', 'empty', 'n/a', 'na', '-', '—', 'nothing'];
-const NO_CLASS = new RegExp(`^(${NO_CLASS_WORDS.map((w) => w.replace(/[/\\-]/g, '\\$&')).join('|')})$`, 'i');
+export const NO_CLASS = new RegExp(`^(${NO_CLASS_WORDS.map((w) => w.replace(/[/\\-]/g, '\\$&')).join('|')})$`, 'i');
 
 // The Period boxes' suggestions: suggestions.periods (catalog names, the
 // teacher's first) shown by everyday name where there is one
