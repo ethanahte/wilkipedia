@@ -298,6 +298,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); outl
 .combo-list li[aria-selected="true"] { font-weight: 600; }
 .combo-list li[aria-disabled="true"] { opacity: .45; cursor: default; }
 .combo-list .combo-none { color: var(--muted, #888); cursor: default; }
+.sug-list { overflow: hidden; }
+.sug-list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sug-list li b { font-weight: 700; }
+.sug-list .sug-more { font-size: .8rem; padding-top: 6px; border-top: 1px solid var(--rule); margin-top: 2px; border-radius: 0; }
 .comment-form .combo { max-width: 320px; }
 .bb-fits .combo { display: inline-block; width: 8.5em; vertical-align: middle; }
 .bb-fits .combo > .combo-in { font: .85rem var(--sans); padding: 3px 26px 3px 6px; border-radius: 4px; background-color: var(--paper); }
@@ -5533,3 +5537,44 @@ body:has(.look-fresh) :is(.c-hero h1, .cl-head h1, #main > h1:first-of-type, .t-
 .tiles-in.scale .tile-opt[aria-checked="true"] { background: var(--ink); }
 body:has(.look-fresh) .contrib .kinds.picked .kind-card:has(input:checked) { background: var(--f-panel, var(--card)) !important;
   box-shadow: 0 1px 2px rgba(60, 50, 40, .05), 0 10px 26px -18px rgba(60, 50, 40, .28) !important; transform: none; }
+
+/* ── Your schedule around the site (Ethan 2026-12-06: once you add your classes, the site is yours). Only people
+   with a schedule see any of this; visitors get the same plain, official page. mine.js myClasses(). ── */
+/* bell strip: your class under each period */
+.bell-chips .bell-mine { display: block; font-style: normal; font-size: .72rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bell-chips .bell-mine.none { color: var(--faint); }
+body.home .today .bell-chips li .bell-mine { color: var(--f-ink); font-weight: 500; margin-top: 1px; }
+body.home .today .bell-chips li .bell-mine.none { color: var(--f-faint); font-weight: 400; }
+/* home: Your classes */
+.yc-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--sp-5) var(--sp-4); }
+/* ruled like the bell strip and the guide index above and below it: a hairline over each class, a thick one in
+   the page's tone over the one that's on now */
+body .yc-grid a { position: relative; display: flex; flex-direction: column; gap: 3px; padding: var(--sp-3) 0 0; text-decoration: none; color: var(--f-ink, var(--ink));
+  background: none; box-shadow: inset 0 1px 0 var(--f-ink, var(--ink)); border-radius: 0; height: 100%; transition: box-shadow .15s; }
+body .yc-grid a:hover { box-shadow: inset 0 3px 0 var(--f-ink, var(--ink)); transform: none; }
+body .yc-grid a:hover b { text-decoration: underline; text-decoration-color: var(--m-tone, var(--gold)); text-underline-offset: 3px; }
+body .yc-grid .on a { box-shadow: inset 0 5px 0 var(--m-tone, var(--gold)); }
+.yc-p { display: flex; align-items: center; gap: var(--sp-2); font: italic 400 1.35rem/1 var(--sans); color: var(--f-faint, var(--faint)); font-variant-numeric: tabular-nums; margin-bottom: var(--sp-2); }
+.yc-p i { font: 600 .66rem/1 var(--sans); font-style: normal; letter-spacing: .06em; text-transform: uppercase; padding: 3px 6px; border-radius: var(--r-1); background: var(--gold); color: #111; }
+.yc-grid b { font-weight: 600; font-size: var(--fs-base); line-height: 1.3; }
+.yc-grid small { font-size: var(--fs-xs); color: var(--f-soft, var(--muted)); }
+.yc-new { align-self: flex-start; margin-top: var(--sp-1); font-size: .7rem; font-weight: 600; padding: 1px 7px; border-radius: var(--r-1); background: color-mix(in srgb, var(--gold) 30%, transparent); color: var(--ink); }
+.yc-new[hidden] { display: none; }
+.yc-invite { padding: var(--sp-4) var(--sp-5); border-radius: var(--r-3); border: 1px dashed var(--f-line, var(--rule)); color: var(--f-soft, var(--muted)); font-size: var(--fs-sm); max-width: 62ch; }
+.yc-invite p { margin: 0; }
+.yc-invite b { color: var(--f-ink, var(--ink)); font-weight: 600; }
+.yc-act { display: flex; align-items: center; gap: var(--sp-4); margin-top: var(--sp-3) !important; }
+.yc-act .add-link { font: inherit; background: none; border: 0; padding: 0; color: var(--f-soft, var(--muted)); cursor: pointer; }
+.yc-act .add-link:hover { color: var(--ink); }
+#yours[hidden] { display: none; }
+/* home: study guides for your classes first */
+.hg-tabs { margin: 0 0 var(--sp-2); }
+/* class page: it's your class */
+.c-mine { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); margin: var(--sp-2) 0 var(--sp-3); font-size: var(--fs-sm); color: var(--muted); }
+.c-mine-k { font-size: var(--fs-xs); font-weight: 600; padding: 2px 8px; border-radius: var(--r-1); background: color-mix(in srgb, var(--m-tone, var(--gold)) 30%, transparent); color: var(--ink); }
+.c-mine-go { color: var(--muted); }
+.c-mine-go::after { content: " →"; }
+@media (max-width: 640px) {
+  .yc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.home .today .bell-chips li .bell-mine { font-size: .62rem; }
+}

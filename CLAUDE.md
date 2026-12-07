@@ -327,6 +327,15 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     names the other semester's class. **"No class"** is a button on each period in the editor (typing "free", "none",
     "-" also works, `NO_CLASS` from ui.js); it saves the row with `course_slug = 'none'` (`NONE` in mine.js), which
     the home line and the daily digest skip. No migration: the column only needs 1–80 characters.
+  - **The site changes around your schedule** (Ethan 2026-12-06: "people are not gonna try to find this page"; keep
+    the home page simple and official). `myClasses(s)` in mine.js (fetched once per person; null = can't have one,
+    `{rows: []}` = hasn't added one) feeds: the home bell strip (your class under each period, `mountBellStrip`'s
+    `label()`), a home "Your classes" section (`#yours`, `mountYours`: ruled entries like the bell strip, Now, "N new";
+    a school account with no schedule gets one dismissable invite, localStorage `wilkipedia-mine-invite`; the section
+    numbers are renumbered by pages.js), Study guides "For your classes / Everyone's" tabs when any guide is for your
+    classes, the class page ("Your class · Period 4 · teacher · room" under the title, `#c-mine`, and the teacher tabs
+    open on your teacher, marked "yours"), and "My classes" in the account menu. Signed-out visitors and personal
+    accounts see none of it. `my/#edit` opens the editor.
   - **Daily summary, not instant** (Ethan's choice): Settings → Notifications (notify.js). Off until turned on, per
     device, after the browser's permission prompt. `sw.js` (site root, push only: no caching) shows it;
     `manifest.webmanifest` lets iPhones add the site to the Home Screen, which Safari requires for web push.
@@ -1289,6 +1298,10 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   added later, gets a text box that filters its options (accent-blind, any word). The real select
   stays underneath as the source of truth, so keep reading/setting `select.value` and listening for
   `change` as usual. Opt a select out with `data-native`.
+  Type-ahead boxes (`<input list>`) get `suggest()` in the same file (2026-12-06, Ethan: the browser's datalist popup
+  was "so long and so big"): nothing until you type, then the best 8 matches ranked (whole name, starts with, a word
+  starts with, anywhere) with "N more: keep typing". The `<datalist>` stays as the list of choices; a pick fires
+  `input` + `change`. Opt out with `data-native`.
 - **Teachers are listed by last name** (`surname`/`byLastName` in ui.js, `surname()` in build.py:
   the same rule twice). Last word, skipping Jr/Sr/II/III/IV. Two-part surnames go in `SURNAMES`, and
   only from an official source (Velia **Gandara** Solis: the AVID page lists "Velia Gandara").

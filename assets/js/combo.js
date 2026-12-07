@@ -135,13 +135,120 @@ export function enhance(sel) {
   show();
 }
 
+// Type-ahead boxes (<input list="…">). The browser's own datalist popup showed every class at once, a list as tall
+// as the screen (Ethan 2026-12-06: "so long and so big"). Instead: nothing until you type, then the best 8 matches,
+// ranked (the whole name, then names that start with it, then a word that starts with it, then anywhere), with the
+// typed part in bold. The <datalist> stays in the page as the list of choices, so code that fills it keeps working.
+// Picking fires 'input' and 'change' on the box. Opt out with data-native.
+const SHOW = 8, SUGS = new Set();
+export function suggest(input) {
+  if (input.dataset.suggest || 'native' in input.dataset || !input.getAttribute('list')) return;
+  const listId = input.getAttribute('list');
+  input.dataset.suggest = listId;
+  input.removeAttribute('list');
+  const id = `sug${++n}`;
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-expanded', 'false');
+  input.setAttribute('aria-controls', `${id}-list`);
+  const list = document.createElement('ul');
+  Object.assign(list, { id: `${id}-list`, className: 'combo-list sug-list', hidden: true });
+  list.setAttribute('role', 'listbox');
+  document.body.append(list);
+
+  const values = () => [...new Set([...(document.getElementById(listId)?.options || [])].map((o) => o.value.trim()).filter(Boolean))];
+  const rank = (v, q, words) => {
+    const x = norm(v);
+    if (x === q) return 0;
+    if (x.startsWith(q)) return 1;
+    const parts = x.split(/[\s\-–—/(),.&:]+/);
+    if (words.every((w) => parts.some((p) => p.startsWith(w)))) return 2;
+    if (words.every((w) => x.includes(w))) return 3;
+    return -1;
+  };
+  const bold = (v, words) => {                                   // the typed words, in bold where they start
+    let out = esc(v);
+    for (const w of words) {
+      const i = norm(v).indexOf(w);
+      if (i < 0) continue;
+      const raw = v.slice(i, i + w.length);
+      out = out.replace(esc(raw), `<b>${esc(raw)}</b>`);
+    }
+    return out;
+  };
+  let shown = [], active = -1;
+  const place = () => {
+    const r = input.getBoundingClientRect();
+    const below = innerHeight - r.bottom, up = below < 200 && r.top > below;
+    Object.assign(list.style, {
+      left: `${Math.max(8, Math.min(r.left, innerWidth - Math.max(r.width, 220) - 8))}px`,
+      width: `${Math.max(r.width, 220)}px`,
+      top: up ? '' : `${r.bottom + 4}px`, bottom: up ? `${innerHeight - r.top + 4}px` : '',
+      maxHeight: '',
+    });
+  };
+  const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); active = -1; };
+  const mark = () => {
+    [...list.children].forEach((li, i) => li.classList.toggle('on', i === active));
+    if (active >= 0) input.setAttribute('aria-activedescendant', `${id}-${active}`); else input.removeAttribute('aria-activedescendant');
+  };
+  const open = () => {
+    const q = norm(input.value), words = q.split(/\s+/).filter(Boolean);
+    if (!q) return close();
+    const all = values().map((v) => [v, rank(v, q, words)]).filter(([, r]) => r >= 0)
+      .sort((a, b) => a[1] - b[1] || a[0].length - b[0].length || a[0].localeCompare(b[0]));
+    shown = all.slice(0, SHOW).map(([v]) => v);
+    if (!shown.length || (shown.length === 1 && norm(shown[0]) === q)) return close();   // nothing to add to what's typed
+    list.innerHTML = shown.map((v, i) => `<li role="option" id="${id}-${i}">${bold(v, words)}</li>`).join('')
+      + (all.length > SHOW ? `<li class="combo-none sug-more">${all.length - SHOW} more: keep typing</li>` : '');
+    active = 0;
+    mark(); place();
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  };
+  const pick = (v) => {
+    if (v == null) return;
+    close();
+    input.value = v;
+    quiet = true;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    quiet = false;
+  };
+  let quiet = false;                                             // our own events after a pick don't reopen it
+  input.addEventListener('input', () => { if (!quiet) open(); });
+  input.addEventListener('focus', () => { if (input.value) open(); });
+  input.addEventListener('keydown', (e) => {
+    if (list.hidden) { if (e.key === 'ArrowDown' && input.value) { e.preventDefault(); open(); } return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length;
+      mark();
+    } else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); pick(shown[active]); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (e.key === 'Tab' && active >= 0 && norm(input.value) !== norm(shown[active])) pick(shown[active]);
+  });
+  input.addEventListener('blur', () => setTimeout(close, 0));
+  list.addEventListener('mousedown', (e) => e.preventDefault());
+  list.addEventListener('click', (e) => {
+    const li = e.target.closest('li[role="option"]');
+    if (li) pick(shown[[...list.children].indexOf(li)]);
+  });
+  addEventListener('scroll', (e) => { if (!list.hidden && e.target !== list) place(); }, true);
+  addEventListener('resize', () => { if (!list.hidden) place(); });
+  SUGS.add([input, list]);                                       // a box taken out of the page takes its list with it (init)
+}
+
 export function init() {
   document.querySelectorAll('select').forEach(enhance);
+  document.querySelectorAll('input[list]').forEach(suggest);
   new MutationObserver((recs) => {
+    if (recs.some((r) => r.removedNodes.length)) for (const x of SUGS) if (!x[0].isConnected) { x[1].remove(); SUGS.delete(x); }
     for (const r of recs) for (const node of r.addedNodes) {
       if (node.nodeType !== 1) continue;
       if (node.tagName === 'SELECT') enhance(node);
-      else node.querySelectorAll('select').forEach(enhance);
+      else if (node.tagName === 'INPUT') suggest(node);
+      else { node.querySelectorAll('select').forEach(enhance); node.querySelectorAll('input[list]').forEach(suggest); }
     }
   }).observe(document.body, { childList: true, subtree: true });
 }

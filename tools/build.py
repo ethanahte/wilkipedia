@@ -481,6 +481,11 @@ def build_home(depts, courses, teachers):
     </div>
   </section>
 
+  <section class="hs-row" id="yours" aria-labelledby="yc-h" hidden>
+    <header class="hs-label"><span class="hs-n">02</span><h2 id="yc-h">Your classes</h2><p class="hg-count" id="yc-count"></p></header>
+    <div class="home-sec yours-sec"></div>
+  </section>
+
   <section class="hs-row" aria-labelledby="hg-h">
     <header class="hs-label"><span class="hs-n">02</span><h2 id="hg-h">Study guides</h2><p class="hg-count" id="hg-count"></p></header>
     <div class="home-sec guides-sec">

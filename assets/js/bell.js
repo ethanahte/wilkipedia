@@ -50,7 +50,9 @@ function where(plan, now) {
 
 const left = (n) => (n >= 60 ? `${Math.floor(n / 60)} ${t('hr')} ${n % 60} ${t('min')}` : `${n} ${t('min')}`);
 
-function stripHtml(bell, now) {
+const mineOf = (mine, name) => { const p = (/\d/.exec(name) || [])[0], v = mine && p && mine[p];
+  return v ? `<em class="bell-mine${v === 'No class' ? ' none' : ''}">${esc(v)}</em>` : ''; };
+function stripHtml(bell, now, mine = null) {
   const plan = dayPlan(bell, now);
   let head, status, chips = '';
   if (plan.periods) {
@@ -65,7 +67,7 @@ function stripHtml(bell, now) {
       status = `<b>${t('School’s out.')}</b>${d ? ` ${t('Next')}: ${esc(dayName(d))}${p.periods ? `, ${t('first bell {t}', { t: clock(p.periods[0][1]) })}` : ''}` : ''}`;
     }
     chips = plan.periods.map(([name, a, b], i) => `<li class="${w.i === i ? 'on' : ''}${w.state === 'after' || (w.i ?? 99) > i ? ' done' : ''}">
-      <span>${esc(periodName(name.replace(/ \+ announcements/, '')))}${/announcements/.test(name) ? '+' : ''}</span><small>${clock(a)}–${clock(b)}</small></li>`).join('');
+      <span>${esc(periodName(name.replace(/ \+ announcements/, '')))}${/announcements/.test(name) ? '+' : ''}</span><small>${clock(a)}–${clock(b)}</small>${mineOf(mine, name)}</li>`).join('');
   } else {
     const [d, p] = nextSchoolDay(bell, now);
     head = `${esc(dayName(now))}`;
@@ -80,10 +82,12 @@ function stripHtml(bell, now) {
 }
 
 // The strip on the home page. Re-renders every 30 s so "now" stays true.
-export async function mountBellStrip(el, { expandable = true } = {}) {
+// mine: {period: class name} from your schedule (mine.js myLabels), shown under each period; set it later with
+// the returned label(), which repaints at once.
+export async function mountBellStrip(el, { expandable = true, mine = null } = {}) {
   const bell = await loadBell();
   const paint = () => {
-    el.innerHTML = stripHtml(bell, new Date());
+    el.innerHTML = stripHtml(bell, new Date(), mine);
     if (!expandable) $('.bell-more', el).remove();
     // centre the current period in its own row, without moving the page
     const row = $('.bell-chips', el), on = row && $('.on', row);
@@ -91,6 +95,7 @@ export async function mountBellStrip(el, { expandable = true } = {}) {
   };
   paint();
   setInterval(paint, 30000);
+  return { label(m) { mine = m; paint(); } };
 }
 
 // ── the Bell schedule page (redesigned 2026-10-01, Ethan: "even better") ──

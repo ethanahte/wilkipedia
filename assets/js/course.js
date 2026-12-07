@@ -72,7 +72,7 @@ function scale(kind, key, v) {
 }
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-let teacherTab = null, lastSubs = null;
+let teacherTab = null, lastSubs = null, myTeacher = null;   // myTeacher: yours, from your schedule (mine.js)
 const teacherYear = {};                           // the school year picked on each teacher's card
 // A teacher's version, grouped by topic on the class page (the rest of its fields follow ungrouped)
 const TEACHER_GROUPS = [
@@ -228,7 +228,7 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
   // Several written: one at a time, with tabs, and a Compare tab to see them side by side
   const COMPARE = [['length', 'Length'], ['test_style', 'Tests'], ['grading', 'Grading'], ['grade_scale', 'Cutoffs'], ['homework', 'Homework'],
     ['late_policy', 'Late work'], ['retakes', 'Retakes'], ['makeup', 'Make-ups'], ['extra_credit', 'Extra credit'], ['devices', 'Phones & AI']];
-  if (!written.some(([t]) => t === teacherTab) && teacherTab !== '__compare') teacherTab = written[0]?.[0] ?? null;
+  if (!written.some(([t]) => t === teacherTab) && teacherTab !== '__compare') teacherTab = lastFirst = (written.find(([t]) => t === myTeacher) || written[0])?.[0] ?? null;
   if (written.length < 2 && teacherTab === '__compare') teacherTab = written[0]?.[0] ?? null;
   const compare = () => {
     const rows = COMPARE.filter(([k]) => written.some(([, sec]) => sec.payload[k]));
@@ -236,7 +236,7 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
       <tbody>${rows.map(([k, l]) => `<tr><th scope="row">${l}</th>${written.map(([, sec]) => `<td>${sec.payload[k] ? prose(sec.payload[k]) : '<span class="meta">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   };
   const tabs = written.length >= 2 ? `<div class="vtabs t-tabs" role="tablist" aria-label="Teachers">${written.map(([t]) =>
-      `<button type="button" class="vtab" role="tab" data-ttab="${esc(t)}" aria-selected="${teacherTab === t}">${esc(t)}</button>`).join('')}
+      `<button type="button" class="vtab" role="tab" data-ttab="${esc(t)}" aria-selected="${teacherTab === t}">${esc(t)}${t === myTeacher ? '<span class="c">yours</span>' : ''}</button>`).join('')}
       <button type="button" class="vtab" role="tab" data-ttab="__compare" aria-selected="${teacherTab === '__compare'}">Compare</button></div>` : '';
   const shown = teacherTab === '__compare' ? compare() : written.filter(([t]) => t === teacherTab).map(card).join('');
   $('#teachers').innerHTML = !names.length
@@ -400,5 +400,21 @@ document.addEventListener('click', async (e) => {
   }
 });
 
-s.onAuth(() => { draw(); drawComments(); });
+// Your class (Ethan 2026-12-06): when it's in your schedule, a line under the title says so (period, teacher,
+// room), and the teacher tabs open on your teacher. Nothing changes for anyone else.
+async function markMine() {
+  const r = await import('./mine.js').then((m) => m.myRowFor(s, page.slug)).catch(() => null);
+  $('#c-mine')?.remove();
+  myTeacher = r?.teacher || null;
+  if (!r) return;
+  const when = r.term === 'year' ? '' : r.term === 'fall' ? ' (fall)' : ' (spring)';
+  $('.c-hero h1')?.insertAdjacentHTML('afterend', `<p class="c-mine" id="c-mine"><span class="c-mine-k">Your class</span>
+    <span>Period ${r.period}${when}${r.teacher ? ` · ${esc(r.teacher)}` : ''}${r.room ? ` · Room <a href="${root}map/#${encodeURIComponent(r.room)}">${esc(r.room)}</a>` : ''}</span>
+    <a class="c-mine-go" href="${root}my/">My classes</a></p>`);
+  if (myTeacher && (!teacherTab || teacherTab === lastFirst)) { teacherTab = myTeacher; if (lastSubs) draw(true); }
+}
+let lastFirst = null;   // the tab chosen by default, so your teacher can replace it but a tab you clicked stays
+
+s.onAuth(() => { draw(); drawComments(); markMine(); });
+markMine();
 await Promise.all([draw(), drawComments()]);

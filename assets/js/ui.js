@@ -808,6 +808,7 @@ export async function initHeader() {
              <div class="acct-menu" role="menu" hidden>
                <div class="acct-head">${avatarHtml(u, 'md')}<div><b>${esc(u.name)}</b><span class="meta">${esc(roleLabel(u.role))}</span></div></div>
                <a role="menuitem" href="${root}dashboard/">Dashboard<span class="acct-n" data-n="notes" hidden></span></a>
+               <a role="menuitem" href="${root}my/">My classes</a>
                ${isTeam ? `<a role="menuitem" href="${root}dashboard/#review">Review queue<span class="acct-n gold" data-n="review" hidden></span></a>` : ''}
                <hr><a role="menuitem" href="${root}account/">Profile</a><a role="menuitem" href="${root}settings/">Settings</a>
                <hr>

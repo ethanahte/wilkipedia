@@ -241,7 +241,7 @@ async function heroExamples(input) {
 
 // Home: the study guides, the main thing on the site (Ethan). A class finder (to that class's
 // guides), then the newest guides, each opening the guide itself.
-async function homeGuides(data, name) {
+async function homeGuides(data, name, mineMod) {
   const box = $('#home-guides');
   if (!box) return;
   const bySlug = Object.fromEntries(data.courses.map((c) => [c.slug, c]));
@@ -250,7 +250,8 @@ async function homeGuides(data, name) {
     e.preventDefault();
     const v = $('#hg-class').value.trim().toLowerCase();
     if (!v) return $('#hg-class').focus();
-    const c = data.courses.find((x) => x.name.toLowerCase() === v) || data.courses.find((x) => x.name.toLowerCase().includes(v));
+    const c = data.courses.find((x) => [x.name, x.call, ...(x.also || [])].some((n) => n && n.toLowerCase() === v))
+      || data.courses.find((x) => x.name.toLowerCase().includes(v));
     if (c) location.href = `${courseUrl(c.slug)}#s-resources`;
     else toast(`No class called “${$('#hg-class').value.trim()}”. Pick one from the list.`, 'warn');
   });
@@ -260,13 +261,11 @@ async function homeGuides(data, name) {
   const nClasses = new Set(every.flatMap(classesOf)).size;
   $('#hg-count').textContent = every.length
     ? `${every.length} guide${every.length === 1 ? '' : 's'} for ${nClasses} class${nClasses === 1 ? '' : 'es'} so far` : '';
-  const guides = every.slice(0, 5);
-  if (!guides.length) {
+  if (!every.length) {
     box.innerHTML = '<li class="hg-empty">No study guides yet. <a href="submit/?kind=resource">Be the first to share one</a>.</li>';
     return;
   }
-  const links = await s.pdfUrls(guides.map((g) => g.payload.pdf?.path).filter(Boolean)).catch(() => ({}));
-  box.innerHTML = guides.map((g) => {
+  const rows = (guides, links) => guides.map((g) => {
     const u = (g.payload.pdf?.path && links[g.payload.pdf.path]) || safeUrl(g.payload.url);
     const cl = classesOf(g), where = cl.length ? `${name[cl[0]]}${cl.length > 1 ? ` and ${cl.length - 1} more` : ''}` : 'Study guide';
     const inner = `<span class="hg-title">${esc(g.payload.title)}</span>
@@ -275,6 +274,31 @@ async function homeGuides(data, name) {
     return `<li>${u ? `<a class="hg-row" href="${esc(u)}" target="_blank" rel="noopener nofollow">${inner}</a>`
       : `<a class="hg-row" href="${courseUrl(classesOf(g)[0] || '')}#s-resources">${inner}</a>`}</li>`;
   }).join('');
+  // With a schedule, the guides for your classes come first ("For your classes" / "Everyone"); without one, as before
+  let view = 'all', yours = [];
+  const paint = async () => {
+    const tabs = $('#hg-tabs');
+    if (tabs) tabs.hidden = !yours.length;
+    const guides = (view === 'yours' && yours.length ? yours : every).slice(0, 5);
+    const links = await s.pdfUrls(guides.map((g) => g.payload.pdf?.path).filter(Boolean)).catch(() => ({}));
+    box.innerHTML = rows(guides, links);
+  };
+  await paint();
+  const mine = await mineMod?.then((m) => m.myClasses(s)).catch(() => null);
+  const slugs = new Set(Object.values(mine?.now || {}).map((r) => r.course_slug));
+  yours = every.filter((g) => classesOf(g).some((c) => slugs.has(c)));
+  if (!yours.length) return;
+  box.insertAdjacentHTML('beforebegin', `<div class="vtabs hg-tabs" id="hg-tabs" role="tablist">
+      <button type="button" class="vtab" role="tab" data-hg="yours" aria-selected="true">For your classes<span class="c">${yours.length}</span></button>
+      <button type="button" class="vtab" role="tab" data-hg="all" aria-selected="false">Everyone’s<span class="c">${every.length}</span></button></div>`);
+  $('#hg-tabs').addEventListener('click', (e) => {
+    const t = e.target.closest('[data-hg]'); if (!t) return;
+    view = t.dataset.hg;
+    $$('#hg-tabs [data-hg]').forEach((x) => x.setAttribute('aria-selected', x === t));
+    paint();
+  });
+  view = 'yours';
+  paint();
 }
 
 // The cover's date and its "at a glance" line (2026-10-24): what's on now, the next meal and the newest guide,
@@ -305,15 +329,24 @@ const pages = {
     if (getPref('homebg') === 'pano') import('./pano.js').then((m) => m.mountPano(root));   // the turning quad behind the page
     // homemotion.js (the custom rubber-band pull and the bottom reveal) is no longer mounted (Ethan 2026-10-24:
     // "not bouncy… like all the other websites"): the browser's own overscroll resistance handles the edges.
-    mountBellStrip($('#bell'));
-    import('./mine.js').then((m) => m.mountMyNow($('#my-now'), s));   // your class right now (SCUSD accounts with a schedule)
+    const strip = mountBellStrip($('#bell'));
+    // Your schedule changes the page (Ethan 2026-12-06): your class right now, your class under each period of the
+    // bell strip, a "Your classes" section, and study guides for your classes first. Visitors see none of it.
+    const renumber = () => $$('.hx-sheet > .hs-row:not([hidden]) .hs-n').forEach((n, i) => { n.textContent = String(i + 1).padStart(2, '0'); });
+    const mine = import('./mine.js');
+    mine.then((m) => {
+      m.mountMyNow($('#my-now'), s);
+      m.mountYours($('#yours'), s, renumber);
+      const labels = () => Promise.all([strip, m.myLabels(s)]).then(([b, l]) => b?.label(l)).catch(() => {});
+      labels(); s.onAuth(labels);
+    });
     import('./menu.js').then((m) => m.mountNextMeal($('#next-meal')));
     glance();
     attach($('#home-q'), $('#home-results'));
     addLive(s);
     const [recent, data] = await Promise.all([s.recent(4), courses()]);
     const name = Object.fromEntries(data.courses.map((c) => [c.slug, c.name]));
-    homeGuides(data, name);
+    homeGuides(data, name, mine);
     // What it is leads (a guide's own title, else the class or room); the kind, teacher, who and when
     // follow as one quiet line (Refactoring UI: labels are a last resort, 2026-10-23)
     $('#home-recent').innerHTML = recent.map((x) => { const [where, href] = placeOf(x, name);

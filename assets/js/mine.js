@@ -14,7 +14,7 @@
 // A period can be "No class" (Ethan, 2026-12-06: some people don't have every period): saved as the row
 // course_slug 'none' (NONE), so the page says so instead of looking unfinished. Nothing links to it, the
 // home line skips it, and the daily summary ignores it.
-import { $, $$, esc, courses, courseUrl, root, guard, byLastName, fmtDate, collectSchedules, normRoom, NO_CLASS } from './ui.js';
+import { $, $$, esc, courses, courseUrl, root, guard, byLastName, fmtDate, collectSchedules, normRoom, NO_CLASS, surname } from './ui.js';
 import { PERIODS, schoolYear } from './forms.js';
 import { loadBell, dayPlan, nextSchoolDay, clock, mins } from './bell.js';
 
@@ -33,6 +33,88 @@ export function thisTerm(rows, term = termNow()) {
   const out = {};
   for (const r of rows) if (r.term === 'year' || r.term === term) out[r.period] = r;
   return out;
+}
+
+// Your schedule, shared by the home page, class pages and the bell strip (Ethan, 2026-12-06: "people are not
+// gonna try to find this page", so the site changes around it once you've added it). Fetched once per person:
+// null when you can't have one (signed out, or not a school account), {rows: []} when you haven't added one.
+let mineP = null, mineFor = null;
+export function myClasses(s) {
+  const u = s.user();
+  if (!u?.school) return Promise.resolve(null);
+  if (mineFor !== u.id) {
+    mineFor = u.id;
+    mineP = s.mySchedule(schoolYear(0)).then((rows) => ({ rows, now: thisTerm(rows) })).catch(() => null);
+  }
+  return mineP;
+}
+const forgetMine = () => { mineFor = null; };
+// Your row for a class this term (or either semester), and the period it's in
+export async function myRowFor(s, slug) {
+  const m = await myClasses(s);
+  if (!m) return null;
+  return Object.values(m.now).find((r) => r.course_slug === slug) || m.rows.find((r) => r.course_slug === slug) || null;
+}
+// period number → short class name, for the bell strip
+export async function myLabels(s) {
+  const m = await myClasses(s);
+  if (!m?.rows.length) return null;
+  const { courses: list } = await courses();
+  const name = Object.fromEntries(list.map((c) => [c.slug, c.call || c.name]));
+  return Object.fromEntries(Object.entries(m.now).map(([p, r]) => [p, isNone(r) ? 'No class' : name[r.course_slug] || r.course_slug]));
+}
+
+// The home page's "Your classes" section (#yours): your periods as a compact grid, the one on now marked, and how
+// much is new in each since you last opened it from here. A school account with no schedule gets one quiet line
+// inviting it (dismissable); everyone else never sees the section, so the page stays the same for visitors.
+const INVITE = 'wilkipedia-mine-invite';
+export async function mountYours(sec, s, after = () => {}) {
+  if (!sec) return;
+  const box = $('.yours-sec', sec), count = $('#yc-count', sec);
+  const paint = async () => {
+    const m = await myClasses(s);
+    let hide = !m;
+    try { if (m && !m.rows.length && localStorage.getItem(INVITE) === 'no') hide = true; } catch { /* blocked */ }
+    sec.hidden = hide;
+    after();
+    if (hide) return;
+    if (!m.rows.length) {
+      count.textContent = '';
+      box.innerHTML = `<div class="yc-invite"><p><b>Make this page yours.</b> Add your schedule once, and the home page puts your own
+          classes first: where you are now, your rooms, and what’s new for your classes. Only you can see it.</p>
+        <p class="yc-act"><a class="btn small" href="${root}my/">Add your classes</a><button type="button" class="add-link" id="yc-no">Not now</button></p></div>`;
+      $('#yc-no', box).onclick = () => { try { localStorage.setItem(INVITE, 'no'); } catch { /* blocked */ } sec.hidden = true; after(); };
+      return;
+    }
+    const { courses: list } = await courses();
+    const by = Object.fromEntries(list.map((c) => [c.slug, c]));
+    const bell = await loadBell().catch(() => null), d = new Date(), plan = bell ? dayPlan(bell, d) : {};
+    const mm = d.getHours() * 60 + d.getMinutes();
+    let nowP = null;
+    for (const [name, a, b] of plan.periods || []) if (mm >= mins(a) && mm < mins(b)) nowP = digit(name);
+    const ps = Object.keys(m.now).map(Number).sort((a, b) => a - b).filter((p) => !isNone(m.now[p]));
+    const n = ps.length;
+    count.textContent = `${n} class${n === 1 ? '' : 'es'} · ${termNow() === 'fall' ? 'Fall' : 'Spring'}`;
+    box.innerHTML = `<ol class="yc-grid">${ps.map((p) => { const r = m.now[p], c = by[r.course_slug];
+        return `<li${p === nowP ? ' class="on"' : ''}><a href="${courseUrl(r.course_slug)}" data-mc-open="${esc(r.course_slug)}">
+          <span class="yc-p">${p}${p === nowP ? '<i>Now</i>' : ''}</span>
+          <b>${esc(c?.call || c?.name || r.course_slug)}</b>
+          <small>${[r.teacher && esc(surname(r.teacher)), r.room && esc(r.room)].filter(Boolean).join(' · ') || '&nbsp;'}</small>
+          <span class="yc-new" data-yc="${esc(r.course_slug)}" hidden></span></a></li>`; }).join('')}</ol>
+      <p class="hg-links"><a href="${root}my/">My classes</a><a href="${root}my/#edit">Edit your schedule</a></p>`;
+    box.onclick = (e) => { const a = e.target.closest('[data-mc-open]'); if (a) markSeen(a.dataset.mcOpen); };
+    const last = seen();
+    for (const p of ps) {
+      const slug = m.now[p].course_slug, since = last[slug];
+      if (!since) { markSeen(slug); continue; }
+      s.approved({ course_slug: slug }).then((subs) => {
+        const k = subs.filter((x) => (x.reviewed_at || '') > since).length, b = $(`[data-yc="${CSS.escape(slug)}"]`, box);
+        if (b && k) { b.textContent = `${k} new`; b.hidden = false; }
+      }).catch(() => {});
+    }
+  };
+  await paint();
+  s.onAuth(paint);
 }
 
 // What's on now and next from your schedule: {now: {row, ends}, next: {row, starts}} or null
@@ -80,7 +162,7 @@ export async function mountMine(el, s) {
   const lookup = new Map();
   for (const c of data.courses) for (const n of [c.name, c.call, ...(c.also || [])].filter(Boolean)) if (!lookup.has(n.toLowerCase())) lookup.set(n.toLowerCase(), c.slug);
   const findSlug = (text) => lookup.get(String(text || '').trim().toLowerCase()) || null;
-  let year = schoolYear(0), rows = [], editing = false, rooms = null;
+  let year = schoolYear(0), rows = [], editing = location.hash === '#edit', rooms = null;
 
   // the room a teacher is in: their teacher version for the class, else their room schedule
   const roomFor = async (slug, teacher) => {
@@ -271,7 +353,7 @@ export async function mountMine(el, s) {
         out.push({ ...base, course_slug: slug, teacher: $('.mc-teacher', ln).value || null, room: normRoom($('.mc-room', ln).value.trim()) || null });
       }
       err.hidden = true;
-      guard(async () => { await s.saveSchedule(year, out); rows = out; editing = false; await draw(); }, 'Schedule saved. Only you can see it.');
+      guard(async () => { await s.saveSchedule(year, out); forgetMine(); rows = out; editing = false; await draw(); }, 'Schedule saved. Only you can see it.');
     });
   };
 
