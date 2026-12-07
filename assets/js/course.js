@@ -89,11 +89,13 @@ const OPTIONAL_GROUP = new Set(['other']);
 // when they add up to about 100%; cutoffs ("89 - 100+ = A", "+90% = A", "A 89+") become chips. Only what the
 // text says is drawn, and sentences that aren't weights or cutoffs stay as text. Long text folds (clampAnswers).
 const PCT_LINE = /^(.{2,60}?)\s*[:\-–]?\s*(\d{1,3}(?:\.\d+)?)\s*%\.?$/;
+// "30% Unit Tests", the way most syllabi (and older posts) list it.
+const PCT_LEAD = /^(\d{1,3}(?:\.\d+)?)\s*%\s*[:\-–]?\s*(?:of\s+(?:the\s+)?grade\s*[:\-–]?\s*)?([A-Za-z].{1,58}?)\.?$/i;
 const PCT_FROM = /(\d{1,3})\s*%[^.%]*?\bfrom\s+(?:the\s+)?([a-z][a-z /&-]{1,30}?)(?=\s+and\b|[.,;]|$)/gi;
 function parseWeights(text) {
   const tryParts = (parts) => {
     const out = [], rest = [];
-    for (const part of parts) { const m = PCT_LINE.exec(part.trim()); m ? out.push([m[1].trim(), Number(m[2])]) : part.trim() && rest.push(part.trim()); }
+    for (const part of parts) { const t = part.trim(), m = PCT_LINE.exec(t), l = !m && PCT_LEAD.exec(t); m ? out.push([m[1].trim(), Number(m[2])]) : l ? out.push([l[2].trim().replace(/^./, (c) => c.toUpperCase()), Number(l[1])]) : part.trim() && rest.push(part.trim()); }
     return { out, rest };
   };
   let r = tryParts(text.split(/\n|;/));
@@ -112,6 +114,8 @@ function parseCutoffs(text) {
     let hit = false;
     for (const m of s.matchAll(/(\d{2,3}(?:\.\d)?)\s*(?:[-–]\s*[\d.]+\+?)?\s*%?\s*=\s*([A-D][+-]?)(?![a-z])/g)) { marks[m[2]] ??= m[1]; hit = true; }
     for (const m of s.matchAll(/\b([A-D][+-]?)\s*[:=]?\s*(\d{2,3}(?:\.\d)?)\s*%?\+/g)) { marks[m[1]] ??= m[2]; hit = true; }
+    // "A:100-90" / "B = 80-89%": a range after the letter; the lower end is the cutoff.
+    for (const m of s.matchAll(/\b([A-D][+-]?)\s*[:=]\s*(\d{2,3}(?:\.\d+)?)\s*%?\s*[-–]\s*(\d{2,3}(?:\.\d+)?)/g)) { marks[m[1]] ??= String(Math.min(+m[2], +m[3])); hit = true; }
     if (!hit && s.trim()) rest.push(s.trim());
   }
   const keys = Object.keys(marks).sort();
@@ -127,7 +131,8 @@ function answer(k, v) {
         `<i style="flex:${n};--i:${i}"></i>`).join('')}</div>
       <ul class="tv-legend">${w.out.map(([l, n], i) => `<li style="--i:${i}"><b>${n}%</b> ${esc(l)}</li>`).join('')}</ul>${rest(w.rest)}</dd></div>`;
   }
-  if (k === 'grade_scale') {
+  // Older posts sometimes put the grade cutoffs in Grading policy; draw them as chips there too.
+  if (k === 'grading' || k === 'grade_scale') {
     const c = parseCutoffs(text);
     if (c) return `<div class="tv-qa"><dt>${esc(fieldLabel(k))}</dt><dd><ul class="tv-chips">${c.marks.map(([g, n]) =>
       `<li><b>${esc(g)}</b> ${esc(n)}+</li>`).join('')}</ul>${rest(c.rest)}</dd></div>`;

@@ -5600,3 +5600,12 @@ body:has(.look-fresh) .main-nav > a[aria-current],
 body:has(.look-fresh) :is(.vtab[aria-pressed="true"], .vtab[aria-selected="true"])::after { height: 2px; bottom: 0; border-radius: 2px 2px 0 0; background: var(--f-ink, var(--ink)) !important; z-index: auto; }
 /* home rows: underline the title instead of a band */
 body.home .hg-row:hover .hg-title, body.home .recent-sec .mini-list a:hover b { background: none !important; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+
+/* Bare search boxes: the box is the wrapper (the ⌘K palette's top, the map's and class list's find, the graph's
+   search, the bounty board's), so the input itself takes no well, corner or focus ring. The fresh look's input
+   style once drew a box hugging the text, which then sat off-centre in it (Ethan 2026-12-07). */
+body:has(.look-fresh) :is(.pal-top, .mp-find, .cl-find, .gv-search, .bb-search) input,
+body:has(.look-fresh) :is(.pal-top, .mp-find, .cl-find, .gv-search, .bb-search) input:focus {
+  background: transparent !important; border-radius: 0 !important; box-shadow: none !important; outline: none;
+}
+body:has(.look-fresh) :is(.pal-top, .mp-find, .cl-find) input { border: 0 !important; }
