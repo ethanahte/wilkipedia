@@ -5578,3 +5578,25 @@ body .yc-grid .on a { box-shadow: inset 0 5px 0 var(--m-tone, var(--gold)); }
   .yc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body.home .today .bell-chips li .bell-mine { font-size: .62rem; }
 }
+
+/* ── No highlighting on hover or click (Ethan, 2026-12-06: "when your cursor clicks something there's a
+   highlighting effect… looks very bad"). Replaces the gold highlighter-pen bands of the "Fresh" / "study desk"
+   blocks on links, the current header link, chosen tabs and home rows, the phone tap flash, and outlines left
+   behind by a mouse click (html.by-pointer, set in ui.js). Keyboard users still get their focus outline, and
+   text boxes keep their ring while you type. Don't bring the bands back. ── */
+html { -webkit-tap-highlight-color: transparent; }
+html.by-pointer :is(a, button, summary, [role="tab"], [role="button"], [role="option"], [role="menuitem"], [tabindex], label, .chip, .vtab):focus { outline: none !important; }
+/* links in running text: a quiet underline that darkens on hover */
+body:has(.look-fresh) main a:not([class]) { background: none !important; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; transition: text-decoration-color .15s; }
+body:has(.look-fresh) main a:not([class]):hover { text-decoration-color: currentColor; }
+/* the current page in the header: a thin line under it, no band */
+body:has(.look-fresh) .main-nav > a[aria-current],
+:root[data-theme="dark"] body:has(.look-fresh) .main-nav > a[aria-current] { background: none !important; text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: var(--m-deep, var(--ink)); text-underline-offset: 7px; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body:has(.look-fresh) .main-nav > a[aria-current] { background: none !important; text-decoration-color: var(--m-tone, var(--gold)); }
+}
+:root[data-theme="dark"] body:has(.look-fresh) .main-nav > a[aria-current] { text-decoration-color: var(--m-tone, var(--gold)); }
+/* chosen tab: the plain ink line under it */
+body:has(.look-fresh) :is(.vtab[aria-pressed="true"], .vtab[aria-selected="true"])::after { height: 2px; bottom: 0; border-radius: 2px 2px 0 0; background: var(--f-ink, var(--ink)) !important; z-index: auto; }
+/* home rows: underline the title instead of a band */
+body.home .hg-row:hover .hg-title, body.home .recent-sec .mini-list a:hover b { background: none !important; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }

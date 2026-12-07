@@ -749,6 +749,11 @@ function mountReadBar() {
   measure();
 }
 
+// Outlines only for the keyboard (Ethan 2026-12-06): a mouse click or tap never leaves a ring behind (style.css "No
+// highlighting on hover or click"); pressing Tab brings them back.
+addEventListener('pointerdown', () => document.documentElement.classList.add('by-pointer'), true);
+addEventListener('keydown', (e) => { if (e.key === 'Tab') document.documentElement.classList.remove('by-pointer'); }, true);
+
 export async function initHeader() {
   const slot = $('#auth');
   if (MODE === 'demo' && !$('.demo-banner')) {
