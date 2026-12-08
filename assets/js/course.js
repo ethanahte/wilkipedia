@@ -116,9 +116,22 @@ function parseCutoffs(text) {
     for (const m of s.matchAll(/\b([A-D][+-]?)\s*[:=]?\s*(\d{2,3}(?:\.\d)?)\s*%?\+/g)) { marks[m[1]] ??= m[2]; hit = true; }
     // "A:100-90" / "B = 80-89%": a range after the letter; the lower end is the cutoff.
     for (const m of s.matchAll(/\b([A-D][+-]?)\s*[:=]\s*(\d{2,3}(?:\.\d+)?)\s*%?\s*[-–]\s*(\d{2,3}(?:\.\d+)?)/g)) { marks[m[1]] ??= String(Math.min(+m[2], +m[3])); hit = true; }
+    // "A=90%" (the letter first, then a percent)
+    for (const m of s.matchAll(/\b([A-D][+-]?)\s*=\s*(\d{2,3}(?:\.\d+)?)\s*%/g)) { marks[m[1]] ??= m[2]; hit = true; }
+    // "80% is an A, 70% of B" (AP Chemistry's wording)
+    for (const m of s.matchAll(/(\d{2,3}(?:\.\d+)?)\s*%\s+(?:is\s+)?(?:an?|of)\s+([A-D][+-]?)(?![\w+-])/g)) { marks[m[2]] ??= m[1]; hit = true; }
     // Keep words that share a sentence with the cutoffs ("59 - 69.9 = D Grades will not be rounded up.").
-    const left = hit ? s.replace(/(\d{2,3}(?:\.\d+)?\s*(?:[-–]\s*[\d.]+\+?)?\s*%?\s*=\s*[A-F][+-]?(?![a-z]))|\b[A-F][+-]?\s*[:=]?\s*\d{2,3}(?:\.\d+)?\s*%?\s*(?:[-–]\s*\d{2,3}(?:\.\d+)?\s*%?|\+)/g, ' ').replace(/[\s,;:]+/g, ' ').trim() : s.trim();
+    const left = hit ? s.replace(/\b(?:and so (?:on|forth)|etc)\b\.?/gi, ' ').replace(/\d{2,3}(?:\.\d+)?\s*%\s+(?:is\s+)?(?:an?|of)\s+[A-D][+-]?(?![\w+-])/g, ' ').replace(/\b[A-F][+-]?\s*=\s*\d{2,3}(?:\.\d+)?\s*%/g, ' ').replace(/(\d{2,3}(?:\.\d+)?\s*(?:[-–]\s*[\d.]+\+?)?\s*%?\s*=\s*[A-F][+-]?(?![a-z]))|\b[A-F][+-]?\s*[:=]?\s*\d{2,3}(?:\.\d+)?\s*%?\s*(?:[-–]\s*\d{2,3}(?:\.\d+)?\s*%?|\+)/g, ' ').replace(/[\s,;:]+/g, ' ').trim().replace(/\s+(?:of|is|are|and)$/i, '') : s.trim();
     if (left.split(' ').filter((w) => /[a-z]{2,}/i.test(w)).length >= 3) rest.push(left);
+  }
+  // "A=90%, B=80% and so on": two plain letters a whole step apart, and the text says the pattern goes on, so it
+  // goes on down to D. Only then: never a guess from one letter, or from a scale with pluses and minuses.
+  const plain = Object.keys(marks).filter((k) => /^[A-D]$/.test(k)).sort();
+  if (/\b(?:and so (?:on|forth)|etc)\b/i.test(text) && plain.length >= 2 && plain.length === Object.keys(marks).length) {
+    const [a, b] = plain, step = marks[a] - marks[b], gap = b.charCodeAt(0) - a.charCodeAt(0);
+    if (gap === 1 && step > 0 && Number.isInteger(+marks[a]) && step === Math.round(step)) {
+      for (let c = b.charCodeAt(0) + 1; c <= 68; c++) marks[String.fromCharCode(c)] ??= String(+marks[b] - step * (c - b.charCodeAt(0)));
+    }
   }
   const keys = Object.keys(marks).sort();
   return keys.length >= 3 ? { marks: keys.map((k) => [k, marks[k]]), rest } : null;
@@ -233,7 +246,8 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
     }).join('');
     const grouped = TEACHER_GROUPS.flatMap(([, keys]) => keys);
     const rest = fieldList('teacher_section', p, [...grouped, 'room', 'source', 'syllabus_pdf', 'length']);   // e.g. an old free-text schedule
-    const wanted = grouped.filter((k) => !p[k] && !OPTIONAL_GROUP.has(k)).map((k) => KINDS.teacher_section.fields.find((f) => f.key === k)?.label).filter(Boolean);
+    // Cutoffs written into Grading policy count as filled in (they're drawn there).
+    const wanted = grouped.filter((k) => !p[k] && !OPTIONAL_GROUP.has(k) && !(k === 'grade_scale' && p.grading && !parseWeights(String(p.grading)) && parseCutoffs(String(p.grading)))).map((k) => KINDS.teacher_section.fields.find((f) => f.key === k)?.label).filter(Boolean);
     return `<article class="teacher tv">
       <header class="tv-head"><div class="tv-title">${written.length >= 2 ? (page.teacherSlugs?.[t] ? `<a class="t-page" href="${root}teachers/${page.teacherSlugs[t]}/">${esc(t)}’s teacher page →</a>` : '') : `<h3>${tLink(t)}</h3>`}
         <div class="tv-tags">${tags}</div></div>${yearBar}</header>
