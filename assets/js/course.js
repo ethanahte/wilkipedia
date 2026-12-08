@@ -116,10 +116,27 @@ function parseCutoffs(text) {
     for (const m of s.matchAll(/\b([A-D][+-]?)\s*[:=]?\s*(\d{2,3}(?:\.\d)?)\s*%?\+/g)) { marks[m[1]] ??= m[2]; hit = true; }
     // "A:100-90" / "B = 80-89%": a range after the letter; the lower end is the cutoff.
     for (const m of s.matchAll(/\b([A-D][+-]?)\s*[:=]\s*(\d{2,3}(?:\.\d+)?)\s*%?\s*[-–]\s*(\d{2,3}(?:\.\d+)?)/g)) { marks[m[1]] ??= String(Math.min(+m[2], +m[3])); hit = true; }
-    if (!hit && s.trim()) rest.push(s.trim());
+    // Keep words that share a sentence with the cutoffs ("59 - 69.9 = D Grades will not be rounded up.").
+    const left = hit ? s.replace(/(\d{2,3}(?:\.\d+)?\s*(?:[-–]\s*[\d.]+\+?)?\s*%?\s*=\s*[A-F][+-]?(?![a-z]))|\b[A-F][+-]?\s*[:=]?\s*\d{2,3}(?:\.\d+)?\s*%?\s*(?:[-–]\s*\d{2,3}(?:\.\d+)?\s*%?|\+)/g, ' ').replace(/[\s,;:]+/g, ' ').trim() : s.trim();
+    if (left.split(' ').filter((w) => /[a-z]{2,}/i.test(w)).length >= 3) rest.push(left);
   }
   const keys = Object.keys(marks).sort();
   return keys.length >= 3 ? { marks: keys.map((k) => [k, marks[k]]), rest } : null;
+}
+// Grade cutoffs as a number line (Ethan 2026-12-07: "a visual graph rather than just numbers"): each grade a band
+// from its cutoff up to the next, F (or "below") a short stub on the left, the cutoffs as ticks under it.
+function gradeScale(marks) {
+  const m = marks.map(([g, n]) => [g, Number(n)]).sort((a, b) => b[1] - a[1]);
+  const low = m[m.length - 1][1], lo = Math.max(0, low - 10), span = 100 - lo;
+  const bands = m.map(([g, n], i) => ({ g, n, hi: i ? m[i - 1][1] : 100, i }));
+  if (lo < low) bands.push({ g: /^D/.test(m[m.length - 1][0]) ? 'F' : 'Below', n: lo, hi: low, i: bands.length, stub: true });
+  const at = (n) => ((n - lo) / span) * 100;
+  const label = m.map(([g, n]) => `${g} ${n}+`).join(', ');
+  return `<div class="gs" role="img" aria-label="${esc(label)}">
+    <div class="gs-bar">${bands.slice().reverse().map((b) =>
+      `<i class="${b.stub ? 'stub' : ''}${b.i < 2 && !b.stub ? ' dk' : ''}" style="flex:${b.hi - b.n};--i:${b.i}"><b>${esc(b.g)}</b></i>`).join('')}</div>
+    <div class="gs-ticks">${m.map(([, n]) => `<span style="left:${at(n).toFixed(2)}%">${n}</span>`).join('')}<span class="end" style="left:100%">100</span></div>
+  </div>`;
 }
 const fieldLabel = (k) => KINDS.teacher_section.fields.find((f) => f.key === k)?.label || k;
 function answer(k, v) {
@@ -134,8 +151,7 @@ function answer(k, v) {
   // Older posts sometimes put the grade cutoffs in Grading policy; draw them as chips there too.
   if (k === 'grading' || k === 'grade_scale') {
     const c = parseCutoffs(text);
-    if (c) return `<div class="tv-qa"><dt>${esc(fieldLabel(k))}</dt><dd><ul class="tv-chips">${c.marks.map(([g, n]) =>
-      `<li><b>${esc(g)}</b> ${esc(n)}+</li>`).join('')}</ul>${rest(c.rest)}</dd></div>`;
+    if (c) return `<div class="tv-qa"><dt>${esc(fieldLabel(k))}</dt><dd>${gradeScale(c.marks)}${rest(c.rest)}</dd></div>`;
   }
   return `<div class="tv-qa"><dt>${esc(fieldLabel(k))}</dt><dd><div class="tv-a">${prose(text)}</div></dd></div>`;
 }

@@ -5609,3 +5609,20 @@ body:has(.look-fresh) :is(.pal-top, .mp-find, .cl-find, .gv-search, .bb-search) 
   background: transparent !important; border-radius: 0 !important; box-shadow: none !important; outline: none;
 }
 body:has(.look-fresh) :is(.pal-top, .mp-find, .cl-find) input { border: 0 !important; }
+
+/* Grade cutoffs as a number line (gradeScale in course.js). Bands from the cutoff up, A darkest; F a pale stub. */
+.gs { margin: 6px 0 var(--sp-2); max-width: 420px; }
+.gs-bar { display: flex; gap: 2px; height: 30px; border-radius: var(--r-2); overflow: hidden; }
+.gs-bar i { display: flex; align-items: center; justify-content: center; min-width: 0; overflow: hidden; font-style: normal;
+  background: color-mix(in srgb, var(--m-deep, var(--ink)) calc(100% - var(--i) * 20%), var(--card)); color: var(--ink); }
+.gs-bar i.dk { color: #fff; }
+.gs-bar i.stub { background: color-mix(in srgb, var(--ink) 11%, transparent); color: var(--muted); }
+.gs-bar b { font-weight: 600; font-size: var(--fs-xs); white-space: nowrap; }
+.gs-ticks { position: relative; height: 18px; margin-top: 3px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gs-ticks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.gs-ticks span::before { content: ''; position: absolute; left: 50%; top: -3px; width: 1px; height: 3px; background: var(--rule); }
+.gs-ticks span.end { transform: translateX(-100%); }
+.gs-ticks span.end::before { left: auto; right: 0; }
+:root[data-theme="dark"] .gs-bar i { background: color-mix(in srgb, var(--m-tone, var(--gold)) calc(100% - var(--i) * 20%), var(--card)); }
+:root[data-theme="dark"] .gs-bar i.dk { color: #141311; }
+:root[data-theme="dark"] .gs-bar i.stub { background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--muted); }

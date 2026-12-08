@@ -400,7 +400,8 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   `editor_p:profiles!submissions_edited_by_fkey` with byline columns only, "From the syllabus · checked …", and an
   "Open the syllabus" button), then a card per `TEACHER_GROUPS` topic in a 2-column grid (1 on phones; "Anything
   else" spans both). `answer()` draws grading weights as a bar plus legend (`parseWeights`, only when they add up
-  to ~100%; "Tests 40%" and "30% Unit Tests" both read) and cutoffs as chips (`parseCutoffs`: "A 90+", "90-100% = A", "A:100-90"; also
+  to ~100%; "Tests 40%" and "30% Unit Tests" both read) and cutoffs as a number line (`gradeScale`, Ethan 2026-12-07: a band per grade from its cutoff up, A darkest, F a
+  pale stub 10 points wide, the cutoffs as ticks under it; `parseCutoffs`: "A 90+", "90-100% = A", "A:100-90"; also
   tried on Grading policy, where older posts put them). New drawings must read the formats older posts used, not
   only what the new form writes (Ethan 2026-12-07), keeping other sentences as text; nothing is shown twice. Long
   answers fold at 4 lines with "Show more" (`clampAnswers`, re-run after fonts load and on resize; a timer, not
