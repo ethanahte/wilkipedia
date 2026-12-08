@@ -1798,7 +1798,8 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   biology class"). A catalog listing Wilcox runs as the same class folds into it: its page is removed,
   `courses/<old>/` becomes a redirect to the class it joins, its directory teachers move there, and its
   name still means that class when typed. Now: BSC Biology of the Living Earth and PRT Biology →
-  Biology of the Living Earth (AP Biology stays separate). Add entries only when Ethan confirms.
+  Biology of the Living Earth (AP Biology stays separate). Japanese 4 → AP Japanese Language and Culture (Ethan 2026-12-07: Wilcox
+  only runs AP Japanese; the catalog's own text says "Japanese 4/AP Japanese"), also off the pathways map (`HIDDEN`). Add entries only when Ethan confirms.
 - **Clickable things say so on hover** (Ethan, 2026-12-04): the "Clickable things say so on hover" block at the end
   of style.css gives every link, button, tab, chip, switch, fold-out and PDF link a pointer cursor and, on devices
   that hover, a quiet hover look (underline, a gold tint, a lift on cards). It's all `:where()` (zero specificity),

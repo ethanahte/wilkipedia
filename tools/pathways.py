@@ -74,7 +74,8 @@ GRADE_YEARS = [
 ]
 # By level: EL follows the catalog's beginning / intermediate / advanced
 # descriptions; Japanese 1 comes before Japanese 2 (Ethan; the catalog lists no
-# prerequisite for Japanese 2).
+# prerequisite for Japanese 2). Japanese 4 is off the map: Wilcox teaches it as AP Japanese
+# (Ethan 2026-12-07; the catalog itself says "Japanese 4/AP Japanese"), see data/course-merges.json.
 LEVELS = [
     ("el-beginning", "el-intermediate"), ("el-beginning-grammar-vocabulary-reading", "el-intermediate"),
     ("el-intermediate", "el-advanced"), ("japanese-1", "japanese-2"),
@@ -95,7 +96,7 @@ EL_EXIT = [("el-advanced", s) for s in ("english-9", "english-10", "english-11",
 
 # Left off the map (Ethan): the PRT and BSC classes, and the theatre classes Wilcox
 # doesn't run (its theatre classes are Theater 1 and Theatre Productions)
-HIDDEN = lambda c: c["name"].startswith(("PRT ", "BSC ")) or c["slug"] in {"theater-2", "theatre-productions-honors"}
+HIDDEN = lambda c: c["name"].startswith(("PRT ", "BSC ")) or c["slug"] in {"theater-2", "theatre-productions-honors", "japanese-4"}
 
 # "Completion of Level 2" in a language course means level 2 of that language
 LEVEL = re.compile(r"Level ([1-4])")
