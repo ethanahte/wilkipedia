@@ -112,9 +112,11 @@ void main() {
 #endif
 #ifdef DUST
   // drifting down off the tip and fading
-  float f = mod(uTime * 2.2 + seed * 997.0, 140.0);
-  p.y -= f; p.xz += r.xz * f * 0.18;
-  a *= (1.0 - f / 140.0) * smoothstep(0.0, 8.0, f);
+  float f = mod(uTime * (2.0 + 1.5 * fract(seed * 3.7)) + seed * 997.0, 150.0);
+  p.y -= f;
+  p.x += sin(uTime * 0.5 + seed * 40.0) * f * 0.05 + r.x * f * 0.06;   // swaying as it falls, like snow
+  p.z += cos(uTime * 0.43 + seed * 23.0) * f * 0.05 + r.z * f * 0.06;
+  a *= pow(1.0 - f / 150.0, 1.5) * smoothstep(0.0, 6.0, f);
 #endif
   p += r * uDrift * sin(uTime * 0.8 + seed * 6.2831);
   // the burst: out from the middle, and up
@@ -215,25 +217,29 @@ export function buildIsland(scene) {
   const gauss = () => (R() + R() + R() - 1.5) / 1.5;
   const mats = [];
 
-  // ── the body: a shell of points under the grass, tapering to a point ──
+  // ── the body: not a pyramid (Ethan) but a shallow, uneven, rounded underside, filled with points ──
   const P = [], C = [], S = [];
   const add = (x, y, z, c, k = 1) => { P.push(x, y, z); C.push(c.r * k, c.g * k, c.b * k); S.push(R()); };
   const top = lin('#e9c690'), mid = lin('#cf9460'), deep = lin('#8c5a48'), soil = lin('#7a5238'), grass = lin('#7fae57'), grass2 = lin('#5f8f40');
   const tmp = new THREE.Color();
+  // how deep the underside reaches at this angle and fraction of the way out: a soft bowl with lumps
+  const depthAt = (a, f) => {
+    const lump = 1 + 0.22 * Math.sin(a * 3 + 1.3) + 0.14 * Math.sin(a * 7 - f * 6) + 0.1 * Math.sin(a * 13 + f * 11);
+    return 8 + 46 * Math.pow(Math.max(0, 1 - f * f), 0.75) * lump;
+  };
+  const rockCol = (d) => tmp.copy(d < 3 ? soil : d < 24 ? top : mid).lerp(d < 24 ? mid : deep, d < 3 ? 0 : d < 24 ? (d - 3) / 21 : Math.min(1, (d - 24) / 36));
+  const place = (a, f) => { const [rx, rz] = radial(a); return [cx + (rx - cx) * f, cz + (rz - cz) * f]; };
   const BODY = 150000;
   for (let i = 0; i < BODY; i++) {
-    const a = R() * Math.PI * 2, [rx, rz] = radial(a);
-    const t = Math.pow(R(), 1.35);                                   // more near the top, where it's widest
-    const wob = 1 + Math.sin(a * 7 + t * 9) * 0.03 + Math.sin(a * 13 - t * 5) * 0.02;
-    const fill = i % 3 === 0;   // a third fill the inside, so it's solid all the way through
-    const f = Math.pow(1 - t, 1.15) * wob * (fill ? Math.sqrt(R()) : 1 - Math.abs(gauss()) * 0.025);
-    const y = -3 - t * 202;
-    const x = cx + (rx - cx) * f, z = cz + (rz - cz) * f;
-    tmp.copy(t < 0.45 ? top : mid).lerp(t < 0.45 ? mid : deep, t < 0.45 ? t / 0.45 : (t - 0.45) / 0.55);
-    if (t < 0.02) tmp.copy(soil);
-    // light: the side toward the sun, and the top, a little brighter
-    const ox = Math.cos(a), oz = Math.sin(a), lit = 0.78 + 0.32 * Math.max(0, ox * SUN_XZ.x + oz * SUN_XZ.y) - t * 0.1;
-    add(x, y, z, tmp, lit * (0.92 + R() * 0.16));
+    const a = R() * Math.PI * 2, kind = i % 3;
+    let f, y;
+    if (kind === 0) { f = Math.sqrt(R()); y = -3 - depthAt(a, f) * (1 - Math.abs(gauss()) * 0.02); }     // the underside
+    else if (kind === 1) { f = 1 - Math.abs(gauss()) * 0.01; y = -3 - R() * depthAt(a, 1); }              // the side
+    else { f = Math.sqrt(R()); y = -3 - R() * depthAt(a, f); }                                           // the inside
+    const [x, z] = place(a, f);
+    const d = -3 - y;
+    const ox = Math.cos(a), oz = Math.sin(a), lit = 0.8 + 0.3 * Math.max(0, ox * SUN_XZ.x + oz * SUN_XZ.y) * f - (kind === 0 ? 0.12 : 0);
+    add(x, y, z, rockCol(d), lit * (0.92 + R() * 0.16));
   }
   // the grass edge on top, a little proud of the rim
   for (let i = 0; i < 24000; i++) {
@@ -243,16 +249,16 @@ export function buildIsland(scene) {
   mats.push(pointsMat({ size: 2.0, drift: 0.08 }));
   cloud(scene, P, C, S, mats[mats.length - 1]);
 
-  // ── dust drifting off the tip ──
+  // ── and from every part of the underside, grains keep falling away, slowly, like snow, fading as they go ──
   {
     const P = [], C = [], S = [];
-    for (let i = 0; i < 9000; i++) {
-      const a = R() * Math.PI * 2, [rx, rz] = radial(a), t = 0.72 + R() * 0.28, f = Math.pow(1 - t, 1.15) * R();
-      P.push(cx + (rx - cx) * f, -3 - t * 202, cz + (rz - cz) * f);
-      const c = tmp.copy(deep).lerp(top, R() * 0.5);
+    for (let i = 0; i < 45000; i++) {
+      const a = R() * Math.PI * 2, f = Math.sqrt(R()), [x, z] = place(a, f), d = depthAt(a, f);
+      P.push(x, -3 - d, z);
+      const c = rockCol(d).lerp(top, 0.35);
       C.push(c.r, c.g, c.b); S.push(R());
     }
-    mats.push(pointsMat({ size: 1.3, alpha: 0.8, drift: 0.4, defines: { DUST: '' }, solid: false }));
+    mats.push(pointsMat({ size: 1.5, alpha: 0.9, drift: 0.2, defines: { DUST: '' }, solid: false }));
     cloud(scene, P, C, S, mats[mats.length - 1]);
   }
 
@@ -284,8 +290,8 @@ export function buildIsland(scene) {
       const out = 40 + R() * 90, s = 6 + R() * 10, deepK = 1.5 + R() * 0.7;
       const P = [], C = [], S = [];
       for (let i = 0; i < 2600; i++) {
-        const a = R() * Math.PI * 2, t = Math.pow(R(), 1.2), rr = s * (1 - t) * (1 - Math.abs(gauss()) * 0.03);
-        const y = -t * s * deepK, c = t < 0.04 ? (R() < 0.5 ? grass : grass2) : tmp.copy(top).lerp(deep, t);
+        const a = R() * Math.PI * 2, t = Math.pow(R(), 1.2), rr = s * Math.sqrt(1 - t * t) * (1 - Math.abs(gauss()) * 0.03);
+        const y = -t * s * deepK * 0.55, c = t < 0.04 ? (R() < 0.5 ? grass : grass2) : tmp.copy(top).lerp(deep, t);
         const lit = 0.8 + 0.3 * Math.max(0, Math.cos(a) * SUN_XZ.x + Math.sin(a) * SUN_XZ.y);
         P.push(Math.cos(a) * rr, y, Math.sin(a) * rr); C.push(c.r * lit, c.g * lit, c.b * lit); S.push(R());
       }
