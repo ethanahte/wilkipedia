@@ -5687,11 +5687,21 @@ body:has(.look-fresh[class]) .main-nav > a[aria-current] { background-image: non
 body:has(.look-fresh[class]) .main-nav > a[aria-current]::after { content: ""; position: absolute; left: 50%; bottom: -2px; width: 4px; height: 4px; margin-left: -2px;
   border-radius: 50%; background: var(--ck-gold); }
 
-/* cards: cream, round, a hairline and a breath of shadow */
+/* no cards (Ethan 2026-12-12: "do not use cards"): panels lie flat on the paper, set apart by a hairline and space */
 body:has(.look-fresh[class]) :is(.panel, .act-card, .sec, .person, .bell-full-page .bell-table, .bell-full-page .bell-special, .nb-card, .cal-dayview, .ib-card, .ib-thread, .ib-tile,
   .tc-card a, .bc, .bp-cal, .cy, .members-gate, .fb-form2, .sd, .st, .mn-day, .mn-card, .kind-card, .cal-list, .fb-kinds button, .st-btn, .cl-subj, .cl-explore .nb-fold,
-  .t-stats, .c-facts, .res-rows, .gl-class .gl-rows, .c-todo-item, .comment-form, .t-missing ul, .rq-class .rq-list, .ck-card) {
-  background: var(--ck-card) !important; border: 1px solid var(--ck-line) !important; border-radius: var(--ck-r) !important; box-shadow: var(--ck-sh) !important; }
+  .t-stats, .c-facts, .res-rows, .gl-class .gl-rows, .c-todo-item, .comment-form, .t-missing ul, .rq-class .rq-list, .tip-card, .rq-empty, .c-sec .empty) {
+  background: transparent !important; border: 0 !important; border-top: 1px solid var(--ck-line) !important; border-radius: 0 !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* page heads: the small label over a title is plain spaced capitals, not a sticky note */
+body:has(.look-fresh[class]) :is(.c-kicker, .set-kicker) { display: flex; width: fit-content; align-items: center; gap: 8px; padding: 0 !important; margin: 0 0 var(--sp-3);
+  background: none !important; box-shadow: none !important; transform: none !important; border-radius: 0;
+  color: var(--ck-gold-ink) !important; font: 500 .72rem/1.5 var(--sans) !important; letter-spacing: .2em !important; text-transform: uppercase; }
+body:has(.look-fresh[class]) :is(.c-kicker, .set-kicker)::after { content: none !important; display: none !important; }
+body:has(.look-fresh[class]) :is(.c-kicker, .set-kicker)::before { content: ""; width: 18px; height: 1px; background: currentColor; opacity: .7; }
+/* titles: large and light */
+body:has(.look-fresh[class]) :is(.c-hero h1, .cl-head h1, #main > h1:first-of-type, .t-id h1, .set-head h1) { font-weight: 300 !important; letter-spacing: -.025em; }
 
 /* buttons: pills. Espresso filled is the main one; ghost is an outline; .soft is sand */
 body:has(.look-fresh[class]) :is(.btn, :is(.bar, .auth) .btn, .bp-cdlink) { border-radius: var(--ck-pill) !important; background: var(--ck-pri); color: var(--ck-pri-ink);
@@ -5714,12 +5724,12 @@ body:has(.look-fresh[class]) input[type="search"], body:has(.look-fresh[class]) 
 body:has(.look-fresh[class]) :is(input, select, textarea):focus-visible { outline: none; border-color: var(--ck-gold) !important; box-shadow: 0 0 0 4px var(--ck-gold-hl) !important; }
 
 /* switches slide; checkboxes are rounded squares that fill espresso */
-body:has(.look-fresh[class]) input[type="checkbox"]:not([role="switch"]):not(.sr) { -webkit-appearance: none; appearance: none; width: 19px; height: 19px; margin: 0 .35em 0 0;
+body:has(.look-fresh[class]) input[type="checkbox"]:not([role="switch"]):not(.sr):not(.tgl input) { -webkit-appearance: none; appearance: none; width: 19px; height: 19px; margin: 0 .35em 0 0;
   flex: none; vertical-align: -4px; border: 1.5px solid var(--ck-line-2); border-radius: 6px; background: var(--ck-card) center / 13px no-repeat; cursor: pointer;
   transition: background-color .2s var(--ck-ease), border-color .2s; }
-body:has(.look-fresh[class]) input[type="checkbox"]:not([role="switch"]):not(.sr):checked { background-color: var(--ck-pri); border-color: var(--ck-pri);
+body:has(.look-fresh[class]) input[type="checkbox"]:not([role="switch"]):not(.sr):not(.tgl input):checked { background-color: var(--ck-pri); border-color: var(--ck-pri);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23f8f3ea' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E"); }
-:root[data-theme="dark"] body:has(.look-fresh[class]) input[type="checkbox"]:not([role="switch"]):not(.sr):checked {
+:root[data-theme="dark"] body:has(.look-fresh[class]) input[type="checkbox"]:not([role="switch"]):not(.sr):not(.tgl input):checked {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%231d1a16' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E"); }
 
 /* segmented tabs: a sand track, the chosen one a filled pill (it slides there: ckSlide in ui.js) */
@@ -5761,9 +5771,9 @@ body:has(.look-fresh[class]) :is(.more > .menu.mega) { border-radius: var(--ck-r
 /* footer */
 body:has(.look-fresh[class]) footer.site { background: var(--ck-card-2) !important; border-top: 1px solid var(--ck-line); color: var(--ck-soft); }
 
-/* ── Calm kit: the home page. The cover stays (the campus turning behind it); the sheet becomes numbered cards,
-   each with its "01 · Today" label inside, on the ivory ── */
-body.home:has(.look-fresh[class]) .hx-search { padding: 6px; border-radius: var(--ck-pill); background: color-mix(in srgb, #fbf8f2 94%, transparent);
+/* ── Calm kit: the home page, open and flat (no cards). The cover stays; under it each section is a hairline,
+   a small "01 — TODAY" label and its content on the ivory, like a page of a specimen book ── */
+body.home:has(.look-fresh[class]) .hx-search { padding: 5px; border-radius: var(--ck-pill); background: color-mix(in srgb, #fbf8f2 94%, transparent);
   box-shadow: 0 24px 50px -26px rgba(20, 14, 6, .7); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 body.home:has(.look-fresh[class]) .hx-search .big-search-field > input { border-radius: var(--ck-pill) !important; height: 48px; padding-left: 46px; color: #2b2621; }
 body.home:has(.look-fresh[class]) .hx-search .big-search-field > svg { left: 18px; color: #8f8676; }
@@ -5771,68 +5781,80 @@ body.home:has(.look-fresh[class]) .hx-search .btn { height: 48px; padding: 0 24p
 body.home:has(.look-fresh[class]) .hx-search .btn::after { content: "→"; margin-left: 2px; transition: transform .25s var(--ck-ease); }
 body.home:has(.look-fresh[class]) .hx-search .btn:hover::after { transform: translateX(3px); }
 body.home:has(.look-fresh[class]) .hx-hl { background: none; }
-body.home:has(.look-fresh[class]) .hx-b { font-weight: 300; }
-/* at a glance: three frosted pills along the foot of the cover */
-body.home:has(.look-fresh[class]) .hx-now { gap: var(--sp-3); margin: 0; padding: 0 0 calc(var(--sp-5) + 40px); background: none; -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; }
-body.home:has(.look-fresh[class]) .hx-now li + li { border: 0; }
-body.home:has(.look-fresh[class]) .hx-now a, body.home:has(.look-fresh[class]) .hx-now li:first-child a { position: relative; padding: 12px 20px 12px 34px; border-radius: 18px;
-  background: rgba(30, 24, 16, .38); border: 1px solid rgba(255, 248, 235, .16); -webkit-backdrop-filter: blur(16px) saturate(1.15); backdrop-filter: blur(16px) saturate(1.15);
-  transition: background-color .25s var(--ck-ease), transform .25s var(--ck-ease); }
-body.home:has(.look-fresh[class]) .hx-now a::before { content: ""; position: absolute; left: 18px; top: 19px; width: 6px; height: 6px; border-radius: 50%; background: #d9b86d; }
-body.home:has(.look-fresh[class]) .hx-now a:hover { background: rgba(30, 24, 16, .5); transform: translateY(-2px); }
-:root[data-homebg="plain"] body.home:has(.look-fresh[class]) .hx-now a { background: var(--ck-card); border-color: var(--ck-line); box-shadow: var(--ck-sh); -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.home:has(.look-fresh[class]) .hx-a { font-weight: 400; letter-spacing: -.04em; }
+body.home:has(.look-fresh[class]) .hx-b { font-weight: 200; font-style: normal; }
+body.home:has(.look-fresh[class]) :is(.hx-kicker, .hx-date) { letter-spacing: .24em; font-weight: 400; }
+/* at a glance: one quiet line, a gold dot before each item, thin rules between */
+body.home:has(.look-fresh[class]) .hx-now { margin: 0; padding: 0 0 40px; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-top: 1px solid rgba(255, 248, 235, .28); }
+body.home:has(.look-fresh[class]) .hx-now li + li { border-left: 1px solid rgba(255, 248, 235, .22); }
+body.home:has(.look-fresh[class]) .hx-now a, body.home:has(.look-fresh[class]) .hx-now li:first-child a { position: relative; padding: var(--sp-4) var(--sp-5) var(--sp-5) calc(var(--sp-5) + 12px);
+  text-decoration: none !important; transition: opacity .25s var(--ck-ease); }
+body.home:has(.look-fresh[class]) .hx-now li:first-child a { padding-left: 14px; }
+body.home:has(.look-fresh[class]) .hx-now a::before { content: ""; position: absolute; left: var(--sp-5); top: calc(var(--sp-4) + 6px); width: 5px; height: 5px; border-radius: 50%; background: #d9b86d; }
+body.home:has(.look-fresh[class]) .hx-now li:first-child a::before { left: 0; }
+body.home:has(.look-fresh[class]) .hx-now a:hover { background: none; opacity: .8; }
+body.home:has(.look-fresh[class]) .hx-k { letter-spacing: .2em; font-weight: 500; }
+body.home:has(.look-fresh[class]) .hx-v { font-weight: 400; }
 /* the sheet */
-body.home:has(.look-fresh[class]) .hx-sheet { margin-top: -40px; padding: var(--sp-6) var(--hx-pad) var(--sp-8); border-radius: 32px 32px 0 0; background: var(--ck-bg);
-  display: grid; gap: var(--sp-5); }
-body.home:has(.look-fresh[class]) .hs-row { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); padding: var(--sp-5) var(--sp-6) var(--sp-6);
-  background: var(--ck-card); border: 1px solid var(--ck-line); border-radius: 26px; box-shadow: var(--ck-sh); }
-body.home:has(.look-fresh[class]) .hs-row:first-child { border-top: 1px solid var(--ck-line); }
-body.home:has(.look-fresh[class]) .hs-row[hidden] { display: none; }
-body.home:has(.look-fresh[class]) .hs-label { position: static; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 12px; padding-bottom: var(--sp-3); border-bottom: 1px solid var(--ck-line); }
-body.home:has(.look-fresh[class]) .hs-n { font: 500 .74rem/1.4 var(--sans); letter-spacing: .16em; color: var(--ck-gold-ink); }
-body.home:has(.look-fresh[class]) .hs-n::after { content: "."; }
-body.home:has(.look-fresh[class]) .hs-label h2 { margin: 0 !important; font: 500 .74rem/1.4 var(--sans) !important; letter-spacing: .18em; color: var(--ck-ink); }
-body.home:has(.look-fresh[class]) .hs-label .hg-count { margin: 0 0 0 auto !important; font-size: .78rem; color: var(--ck-faint); }
-body.home:has(.look-fresh[class]) .hx-sheet .hs-n { display: inline; font: 500 .74rem/1.4 var(--sans) !important; letter-spacing: .16em; color: var(--ck-gold-ink) !important; }
+body.home:has(.look-fresh[class]) .hx-sheet { margin-top: -40px; padding: var(--sp-5) var(--hx-pad) var(--sp-8); border-radius: 32px 32px 0 0; background: var(--ck-bg); }
 body.home:has(.look-fresh[class]) .hx-sheet .home-sec { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important;
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-/* 01 Today: the bell and the cafeteria as two soft inner panels */
-body.home:has(.look-fresh[class]) .today { gap: var(--sp-4); }
-body.home:has(.look-fresh[class]) .today > :is(.today-bell, .next-meal) { padding: var(--sp-4) var(--sp-5) !important; border-radius: 18px !important; background: var(--ck-card-2) !important; border: 1px solid var(--ck-line) !important; }
-body.home:has(.look-fresh[class]) :is(.bell-more, .nm-full, .hg-links a) { display: inline-flex; align-items: center; gap: 4px; padding: 5px 13px; border-radius: var(--ck-pill);
-  border: 1px solid var(--ck-line-2); color: var(--ck-ink); text-decoration: none; font-size: .8rem; font-weight: 500; white-space: nowrap;
-  transition: background-color .2s var(--ck-ease), border-color .2s, transform .18s var(--ck-ease); }
-body.home:has(.look-fresh[class]) :is(.bell-more, .nm-full, .hg-links a):hover { background: var(--ck-card); border-color: var(--ck-oat); }
-body.home:has(.look-fresh[class]) :is(.bell-more, .nm-full, .hg-links a):active { transform: scale(.965); }
-body.home:has(.look-fresh[class]) .nm-days { font-size: .8rem; }
-body.home:has(.look-fresh[class]) .nm-more { border-radius: var(--ck-pill); background: var(--ck-sand); border: 0; padding: 2px 10px; color: var(--ck-soft); }
+body.home:has(.look-fresh[class]) .hs-row { grid-template-columns: 180px minmax(0, 1fr); gap: var(--sp-5) var(--sp-7); padding: var(--sp-7) 0 var(--sp-8); border-top: 1px solid var(--ck-line); }
+body.home:has(.look-fresh[class]) .hs-row:first-child { border-top: 0; }
+body.home:has(.look-fresh[class]) .hs-row[hidden] { display: none; }
+body.home:has(.look-fresh[class]) .hs-label { position: sticky; top: 92px; display: grid; gap: 6px; }
+body.home:has(.look-fresh[class]) .hx-sheet .hs-n { display: block; font: 200 2.4rem/1 var(--sans) !important; letter-spacing: -.02em; color: var(--ck-gold) !important; }
+body.home:has(.look-fresh[class]) .hs-n::after { content: none; }
+body.home:has(.look-fresh[class]) .hs-label h2 { margin: 6px 0 0 !important; font: 500 .72rem/1.4 var(--sans) !important; letter-spacing: .22em; color: var(--ck-ink); }
+body.home:has(.look-fresh[class]) .hs-label .hg-count { margin: 0 !important; font-size: .8rem; line-height: 1.5; color: var(--ck-faint); }
+/* 01 Today: the day in large light type, then the cafeteria under a hairline */
+body.home:has(.look-fresh[class]) .today { gap: var(--sp-6); }
+body.home:has(.look-fresh[class]) .today > :is(.today-bell, .next-meal) { padding: 0 !important; background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+body.home:has(.look-fresh[class]) .today > .next-meal { padding-top: var(--sp-6) !important; border-top: 1px solid var(--ck-line) !important; }
 body.home:has(.look-fresh[class]) .hx-sheet .today .bell { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 body.home:has(.look-fresh[class]) .today .bell :is(.bell-top, .bell-text) { background: none !important; box-shadow: none !important; padding-left: 0; padding-right: 0; }
-body.home:has(.look-fresh[class]) .nm-top .nm-days { flex: none; margin-right: auto; }
-/* 02 Study guides: the finder is a pill field with its button inside */
-body.home:has(.look-fresh[class]) .hg-find { position: relative; display: flex; gap: 0; padding: 4px; border-radius: var(--ck-pill); background: var(--ck-card-2); border: 1px solid var(--ck-line-2);
+body.home:has(.look-fresh[class]) .today .bell-status { font-size: clamp(1.4rem, 2.4vw, 1.9rem); font-weight: 300; letter-spacing: -.02em; line-height: 1.25; }
+body.home:has(.look-fresh[class]) .today .bell-status b { font-weight: 400; }
+body.home:has(.look-fresh[class]) :is(.bell-day, .nm-title, .nm-label) { letter-spacing: .2em !important; font-weight: 500 !important; color: var(--ck-faint) !important; }
+body.home:has(.look-fresh[class]) :is(.bell-more, .nm-full, .hg-links a) { display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px; border-radius: var(--ck-pill);
+  border: 1px solid var(--ck-line-2); color: var(--ck-ink); text-decoration: none !important; font-size: .8rem; font-weight: 500; white-space: nowrap;
+  transition: background-color .2s var(--ck-ease), border-color .2s, transform .18s var(--ck-ease); }
+body.home:has(.look-fresh[class]) :is(.bell-more, .nm-full, .hg-links a):hover { background: var(--ck-sand); border-color: var(--ck-sand); }
+body.home:has(.look-fresh[class]) :is(.bell-more, .nm-full, .hg-links a):active { transform: scale(.965); }
+body.home:has(.look-fresh[class]) .nm-top .nm-days { flex: none; margin-right: auto; font-size: .8rem; }
+body.home:has(.look-fresh[class]) .nm-more { border-radius: var(--ck-pill); background: var(--ck-sand); border: 0; padding: 2px 10px; color: var(--ck-soft); }
+body.home:has(.look-fresh[class]) .nm-tiles { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)) !important; grid-auto-flow: row !important; overflow: visible !important; }
+/* 02 Study guides: a pill finder, then the index on hairlines */
+body.home:has(.look-fresh[class]) .hg-sub { color: var(--ck-soft); }
+body.home:has(.look-fresh[class]) .hg-find { position: relative; display: flex; gap: 0; padding: 4px; border-radius: var(--ck-pill); background: transparent; border: 1px solid var(--ck-line-2);
   transition: border-color .2s, box-shadow .2s; }
 body.home:has(.look-fresh[class]) .hg-find:focus-within { border-color: var(--ck-gold); box-shadow: 0 0 0 4px var(--ck-gold-hl); }
 body.home:has(.look-fresh[class]) .hg-find input { flex: 1; min-width: 0; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 16px; border-radius: var(--ck-pill); }
 body.home:has(.look-fresh[class]) .hg-find .btn { padding: 8px 20px; }
-body.home:has(.look-fresh[class]) .hg-list .hg-row { border-radius: 16px; transition: background-color .2s var(--ck-ease); }
-body.home:has(.look-fresh[class]) .hg-list .hg-row:hover { background: var(--ck-card-2); }
-body.home:has(.look-fresh[class]) .hg-go { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--ck-line-2); color: var(--ck-soft);
-  transition: transform .25s var(--ck-ease), background-color .2s; }
-body.home:has(.look-fresh[class]) .hg-row:hover .hg-go { transform: translate(2px, -2px); background: var(--ck-card); }
-body.home:has(.look-fresh[class]) .hg-class { color: var(--ck-gold-ink); }
 body.home:has(.look-fresh[class]) .hg-list { border-top: 1px solid var(--ck-line) !important; }
 body.home:has(.look-fresh[class]) .hg-list > li { border-color: var(--ck-line) !important; }
-/* 03 Recently added: soft tiles */
-body.home:has(.look-fresh[class]) #home-recent.mini-list { gap: var(--sp-3); }
-body.home:has(.look-fresh[class]) #home-recent.mini-list > a { padding: var(--sp-4); border: 1px solid var(--ck-line) !important; border-radius: 18px; background: var(--ck-card-2);
-  transition: transform .25s var(--ck-ease), box-shadow .25s var(--ck-ease); }
-body.home:has(.look-fresh[class]) #home-recent.mini-list > a:hover { transform: translateY(-2px); box-shadow: var(--ck-sh-lift); }
+body.home:has(.look-fresh[class]) .hg-list .hg-row { transition: opacity .2s var(--ck-ease); }
+body.home:has(.look-fresh[class]) .hg-list .hg-row:hover { background: none; }
+body.home:has(.look-fresh[class]) .hg-row > :first-child { font-weight: 400; }
+body.home:has(.look-fresh[class]) .hg-go { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--ck-line-2); color: var(--ck-soft);
+  transition: transform .25s var(--ck-ease), background-color .2s, color .2s; }
+body.home:has(.look-fresh[class]) .hg-row:hover .hg-go { transform: translate(2px, -2px); background: var(--ck-pri); border-color: var(--ck-pri); color: var(--ck-pri-ink); }
+body.home:has(.look-fresh[class]) .hg-class { color: var(--ck-gold-ink); letter-spacing: .14em; }
+/* 03 Recently added: four columns split by thin rules, no boxes */
+body.home:has(.look-fresh[class]) #home-recent.mini-list { gap: 0; }
+body.home:has(.look-fresh[class]) #home-recent.mini-list > a { padding: var(--sp-1) var(--sp-5); border: 0 !important; border-left: 1px solid var(--ck-line) !important; border-radius: 0; background: none;
+  transition: opacity .2s var(--ck-ease); }
+body.home:has(.look-fresh[class]) #home-recent.mini-list > a:first-child { border-left: 0 !important; padding-left: 0; }
+body.home:has(.look-fresh[class]) #home-recent.mini-list > a:hover { opacity: .72; }
+body.home:has(.look-fresh[class]) #home-recent.mini-list > a b { font-weight: 400; }
 body.home:has(.look-fresh[class]) #home-recent.mini-list > a, body.home:has(.look-fresh[class]) #home-recent.mini-list > a * { text-decoration: none !important; background-image: none; }
 @media (max-width: 760px) {
-  body.home:has(.look-fresh[class]) .hx-now { grid-template-columns: 1fr; gap: 8px; }
-  body.home:has(.look-fresh[class]) .hs-row { padding: var(--sp-4); border-radius: 22px; }
-  body.home:has(.look-fresh[class]) .hx-sheet { padding-left: 12px; padding-right: 12px; }
+  body.home:has(.look-fresh[class]) .hs-row { grid-template-columns: minmax(0, 1fr); padding: var(--sp-6) 0; }
+  body.home:has(.look-fresh[class]) .hs-label { position: static; display: flex; align-items: baseline; gap: 12px; }
+  body.home:has(.look-fresh[class]) .hx-now li + li { border-left: 0; border-top: 1px solid rgba(255, 248, 235, .22); }
+  body.home:has(.look-fresh[class]) .hx-now li a, body.home:has(.look-fresh[class]) .hx-now li:first-child a { padding: 12px 0 12px 14px; }
+  body.home:has(.look-fresh[class]) .hx-now li a::before { left: 0 !important; top: 21px; }
+  body.home:has(.look-fresh[class]) #home-recent.mini-list > a { border-left: 0 !important; border-top: 1px solid var(--ck-line) !important; padding: var(--sp-3) 0; }
 }
 
 /* reduced motion: nothing slides, grows or lifts */
@@ -5841,7 +5863,14 @@ body.home:has(.look-fresh[class]) #home-recent.mini-list > a, body.home:has(.loo
 }
 html[data-motion="reduce"] body:has(.look-fresh[class]) :is(*, *::before, *::after) { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 /* "You're in … until …": a neutral line with a gold dot, not a tinted block */
-body:has(.look-fresh[class]) .my-now { position: relative; padding: var(--sp-3) var(--sp-4) var(--sp-3) 30px; background: var(--ck-card) !important; border: 1px solid var(--ck-line);
-  border-radius: var(--ck-r-sm); color: var(--ck-ink); }
-body:has(.look-fresh[class]) .my-now::before { content: ""; position: absolute; left: 14px; top: 1.15em; width: 7px; height: 7px; border-radius: 50%; background: var(--ck-gold); }
-body.home:has(.look-fresh[class]) .hx-now a { text-decoration: none !important; background-image: none; }
+body:has(.look-fresh[class]) .my-now { position: relative; padding: var(--sp-2) 0 var(--sp-2) 16px; background: none !important; border: 0 !important;
+  border-radius: 0; color: var(--ck-ink); }
+body:has(.look-fresh[class]) .my-now::before { content: ""; position: absolute; left: 0; top: 1.15em; width: 7px; height: 7px; border-radius: 50%; background: var(--ck-gold); }
+/* Settings switches: an espresso track, the knob slides with a soft overshoot */
+body:has(.look-fresh[class]) .tgl span { background: var(--ck-oat); transition: background-color .3s var(--ck-ease); }
+body:has(.look-fresh[class]) .tgl input:checked + span { background: var(--ck-pri); }
+body:has(.look-fresh[class]) .tgl span::after { box-shadow: 0 1px 3px rgba(40, 30, 15, .3); transition: transform .35s cubic-bezier(.3, 1.4, .5, 1); }
+/* no coloured left edges, no tinted tabs: the prerequisite is a plain block under a hairline, section numbers are light gold figures */
+body:has(.look-fresh[class]) .c-prereq { border-left: 0 !important; padding-left: 0 !important; border-top: 1px solid var(--ck-line); padding-top: var(--sp-3) !important; background: none !important; }
+body:has(.look-fresh[class]) .c-main > .c-sec:not([hidden]) > h2::before { background: none !important; padding: 0 !important; border-radius: 0 !important;
+  color: var(--ck-gold) !important; font-weight: 300 !important; letter-spacing: .02em; }
