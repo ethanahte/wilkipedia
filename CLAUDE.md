@@ -1154,11 +1154,10 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     PARTICLES (Ethan 2026-12-12: "粒子效果… 几万个粒子组成的"; he rejected copying his reference pictures and any drawn
     lines; then "more 实… the inside also"): ~150k points, a third filling the inside, to a point at y −205, a grass-green edge, dust drifting off the
     tip (`DUST`), the creek's two exits as streams of falling points (`FALL`), and eight floating clusters that bob. One
-    ShaderMaterial (`pointsMat`, sized in metres via `PT.uScale`, shimmer, twinkle, `uSpread` burst, and the cursor's wake, like gauze (Ethan: "像纱布一样", a round push was "死板"): main.js keeps the
-    pointer's recent path as `TRAIL` screen points with their velocity (`PT.uTrail`, strengths `uTrailA` fading over
-    ~2.4 s, squared so the return eases out); each point near the path drifts its own way (its own angle and
-    distance off the cursor's direction, a little outward), with no folds or pull between points: Ethan found folds and
-    a quick snap back "磁力", too much attraction. Never a circle) goes through
+    ShaderMaterial (`pointsMat`, sized in metres via `PT.uScale`, shimmer, twinkle, `uSpread` burst, and the cursor through the air: `flow.js` is a tiny 2D fluid over the screen (96×60, on the CPU,
+    ~1 ms) that the cursor stirs; it's advected, kept divergence-free (so points swirl, never bunch: Ethan felt a
+    circle push "死板", then folds and a quick snap back "磁力"), calms down, and its displacement drifts home and is
+    blurred. `PT.uFlow` (a float texture) moves each point by it, each a bit more or less. Keep it gentle (max 0.035)) goes through
     `gbuffer` with ink 'add' and normal blending, so points never touch the normal/depth target: no outlines, mist or
     tilt blur on them. The rim is walled for walking.
   - **?hero=day|night** is the home page's background (`hero()` in main.js). There the WHOLE island, campus included, is

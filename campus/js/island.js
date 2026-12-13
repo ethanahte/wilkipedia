@@ -67,28 +67,24 @@ function creekExits() {
 // One material for every kind: soft round points sized in metres, a slow shimmer, a twinkle now and then, and a
 // burst (uSpread 0 → 1) that throws them outward and up while they fade. They draw on top of nothing in the
 // normal/depth target (ink 'add' with normal blending leaves it as it was), so no outlines, mist or blur touch them.
-// The cursor drags them like gauze (Ethan: "像纱布一样", not a circle, not ripples): its recent path is a trail of
-// TRAIL points in screen space (xy, and the velocity there, zw) with a strength each that fades; points near the
-// trail are pulled along its direction, folded softly across it, and settle back as it fades.
-export const TRAIL = 16;
-export const PT = { uTime: { value: 0 }, uScale: { value: 800 }, uAspect: { value: 1.6 },
-  uTrail: { value: Array.from({ length: TRAIL }, () => new THREE.Vector4(9, 9, 0, 0)) }, uTrailA: { value: new Array(TRAIL).fill(0) } };
+// The cursor moves them through the air they sit in (flow.js: a small fluid the cursor stirs; Ethan wanted it
+// natural, no circle, no pull between points). uFlow holds how far the air has carried each spot of the screen.
+export const PT = { uTime: { value: 0 }, uScale: { value: 800 }, uFlow: { value: null }, uFlowN: { value: new THREE.Vector2(96, 60) } };
 const SUN_XZ = new THREE.Vector2(-0.8, 0.6).normalize();   // the light comes from the south-west
 
 function pointsMat({ size = 1, alpha = 1, drift = 0.12, defines = {}, uniforms = {}, solid = true } = {}) {
   const m = new THREE.ShaderMaterial({
     defines: { NO_ISLAND_CLIP: '', ...defines },
     uniforms: {
-      uTime: PT.uTime, uScale: PT.uScale, uAspect: PT.uAspect, uTrail: PT.uTrail, uTrailA: PT.uTrailA, uDay: DAY, uSize: { value: size }, uAlpha: { value: alpha },
+      uTime: PT.uTime, uScale: PT.uScale, uFlow: PT.uFlow, uFlowN: PT.uFlowN, uDay: DAY, uSize: { value: size }, uAlpha: { value: alpha },
       uDrift: { value: drift }, uSpread: { value: 0 }, uC: { value: new THREE.Vector2(ISLAND_C.x, ISLAND_C.z) }, ...uniforms,
     },
     vertexShader: `
 attribute vec3 color;
 attribute float seed;
-uniform float uTime, uScale, uSize, uAlpha, uDrift, uSpread, uAspect;
-uniform vec2 uC;
-uniform vec4 uTrail[${TRAIL}];
-uniform float uTrailA[${TRAIL}];
+uniform float uTime, uScale, uSize, uAlpha, uDrift, uSpread;
+uniform vec2 uC, uFlowN;
+uniform sampler2D uFlow;
 #ifdef FALL
 uniform vec3 uE; uniform vec2 uN, uS; uniform float uHW, uLen;
 #endif
@@ -122,32 +118,14 @@ void main() {
   p += (dir * 260.0 + r * 90.0 + vec3(0.0, 120.0, 0.0)) * sp;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  // the cursor's wake: like a breath through loose sand, each point drifts its own way (its own angle off the
-  // cursor's direction, its own distance, a little outward from the path) and eases back with no pull between them
+  // carried by the air the cursor stirred; each point a little more or less, so it reads as loose grains
   vec2 ndc = gl_Position.xy / gl_Position.w;
-  vec2 q = ndc * vec2(uAspect, 1.0), drag = vec2(0.0);
-  float lift = 0.0;
-  float ang = (fract(seed * 5.31) - 0.5) * 1.6, mag = 0.25 + 0.75 * fract(seed * 13.7), outK = fract(seed * 9.13);
-  mat2 rot = mat2(cos(ang), sin(ang), -sin(ang), cos(ang));
-  for (int i = 0; i < ${TRAIL} - 1; i++) {
-    float A = uTrailA[i];
-    if (A < 0.01) continue;
-    A = A * A;                                               // eases back: quick at first, then a long soft tail
-    vec2 a = uTrail[i].xy * vec2(uAspect, 1.0), b = uTrail[i + 1].xy * vec2(uAspect, 1.0);
-    vec2 ab = b - a; float l2 = max(dot(ab, ab), 1e-6);
-    float h = clamp(dot(q - a, ab) / l2, 0.0, 1.0);
-    vec2 off = q - (a + ab * h);
-    float w = 0.06 + 0.03 * fract(seed * 3.7);
-    float f = A * exp(-dot(off, off) / (w * w));
-    vec2 v = mix(uTrail[i].zw, uTrail[i + 1].zw, h);
-    drag += (rot * v * mag + off / max(length(off), 1e-4) * length(v) * 0.4 * outK) * f;
-    lift += f;
-  }
-  float dl = length(drag);
-  if (dl > 0.07) drag *= 0.07 / dl;
-  ndc += drag / vec2(uAspect, 1.0);
+  vec2 g = clamp((ndc * 0.5 + 0.5) * uFlowN - 0.5, vec2(0.0), uFlowN - 1.001);
+  ivec2 gi = ivec2(floor(g)); vec2 gf = fract(g);
+  vec2 d = mix(mix(texelFetch(uFlow, gi, 0).xy, texelFetch(uFlow, gi + ivec2(1, 0), 0).xy, gf.x),
+               mix(texelFetch(uFlow, gi + ivec2(0, 1), 0).xy, texelFetch(uFlow, gi + ivec2(1, 1), 0).xy, gf.x), gf.y);
+  ndc += d * (0.55 + 0.9 * fract(seed * 13.7));
   gl_Position.xy = ndc * gl_Position.w;
-  vCol *= 1.0 + min(lift, 1.0) * 0.12;
   float px = uSize * uScale / max(-mv.z, 1.0) * (1.0 + sp * 2.0);
   gl_PointSize = clamp(px, 1.5, 10.0);
   vPx = gl_PointSize;
