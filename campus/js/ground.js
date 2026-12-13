@@ -397,7 +397,7 @@ function diamond(p, F, o) {
 
 // The creek: a concrete trapezoid channel, water along the bottom.
 function creek(scene) {
-  const conc = new THREE.Color('#c9c5bb'), wet = new THREE.Color('#8f9a8c'), water = new THREE.Color('#3f6f86');
+  const conc = new THREE.Color('#c9c5bb'), wet = new THREE.Color('#8f9a8c'), water = new THREE.Color('#4db3b6');   // teal, like the waterfalls it runs into
   const pos = [], nor = [], col = [], uv = [];
   // the open reaches: north of the culvert, and south of it to the world's edge
   const [c0, c1] = CREEK.culvert;

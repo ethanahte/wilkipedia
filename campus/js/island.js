@@ -62,20 +62,36 @@ function creekExits() {
   return out;
 }
 
+// The falling water, painted like a cartoon (Ethan's reference, 2026-12-12): flat teal with long lighter and darker
+// streaks, scrolling down. The crest (a ragged white band where it tips over) and the white edges are separate.
 function waterTex() {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 512;
   const g = c.getContext('2d');
-  g.fillStyle = '#6cc0de'; g.fillRect(0, 0, 64, 256);
+  g.fillStyle = '#4db3b6'; g.fillRect(0, 0, 128, 512);
   const R = rng(5);
-  const streak = (x, y, w, h) => { g.beginPath(); g.roundRect(x, y, w, h, w / 2); g.fill(); };
-  for (let i = 0; i < 46; i++) {   // long soft streaks, like a painted waterfall
-    const x = R() * 64, y = R() * 256, h = 30 + R() * 90, w = 1.5 + R() * 4;
-    g.fillStyle = R() < 0.6 ? 'rgba(255,255,255,0.75)' : 'rgba(70,150,185,0.45)';
-    streak(x, y, w, h);
-    if (y + h > 256) streak(x, y - 256, w, h);
-  }
+  const streak = (x, y, w, h) => { for (const dy of [0, -512, 512]) { g.beginPath(); g.roundRect(x, y + dy, w, h, w / 2); g.fill(); } };
+  for (let i = 0; i < 26; i++) { g.fillStyle = 'rgba(126, 214, 208, 0.85)'; streak(R() * 128, R() * 512, 3 + R() * 9, 80 + R() * 220); }
+  for (let i = 0; i < 18; i++) { g.fillStyle = 'rgba(46, 140, 152, 0.7)'; streak(R() * 128, R() * 512, 1.5 + R() * 3, 60 + R() * 160); }
+  for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(235, 252, 250, 0.8)'; streak(R() * 128, R() * 512, 1 + R() * 2, 30 + R() * 70); }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+// The crest: solid white at the top, breaking into ragged drips below (cut out with alphaTest).
+function crestTex() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  const R = rng(9);
+  g.fillStyle = '#fbfffe';
+  g.fillRect(0, 0, 256, 14);
+  for (let x = 0; x < 256;) {
+    const w = 5 + R() * 16, h = 14 + R() * 42;
+    g.beginPath(); g.roundRect(x, 0, w, h, Math.min(w / 2, 6)); g.fill();
+    if (R() < 0.4) { const r = 2 + R() * 3; g.beginPath(); g.arc(x + w / 2, h + 4 + r, r, 0, 7); g.fill(); }   // a drop just below
+    x += w + R() * 7;
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
@@ -148,36 +164,48 @@ export function buildIsland(scene) {
   // ── waterfalls where the creek runs off the edge ──
   const tex = waterTex();
   const fallMat = unclipped(new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
-  const foamMat = unclipped(new THREE.MeshToonMaterial({ color: '#f4fbff', gradientMap: TOON, flatShading: true }));
+  const crestMat = unclipped(new THREE.MeshBasicMaterial({ map: crestTex(), alphaTest: 0.5, transparent: false, side: THREE.DoubleSide }));
+  const white = unclipped(new THREE.MeshBasicMaterial({ color: '#f2fffd', side: THREE.DoubleSide }));
+  const ribbon = (pts, mat) => {   // pts: [[left, right, v]…]
+    const P = [], U = [], idx = [];
+    pts.forEach(([a, b, v], k) => { P.push(...a, ...b); U.push(0, v, 1, v); if (k) { const o = (k - 1) * 2; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    geo.setIndex(idx);
+    const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; scene.add(mesh);
+  };
   for (const e of exits) {
     const C = e.south ? CREEK.south : CREEK;
-    const hw = (C.bottom + 0.6) * 2.6, wy = -C.depth + 0.3;
+    const hw = (C.bottom + 0.6) * 2.6, wy = 0.35;   // it tips over the grass lip
     const sx = -e.nz, sz = e.nx;           // across the fall
-    const S = 30, P = [], U = [], len = 215;
+    const S = 30, len = 215;
+    // the fall's centre line: a short run over the lip, then an arc out and down
+    const at = (s, lift = 0) => {
+      const out = -2 + s * 6 + Math.pow(s, 0.4) * 22 + lift;
+      return [e.x + e.nx * out, wy - Math.pow(s, 1.7) * len, e.z + e.nz * out, hw * (1 + s * 0.9)];
+    };
+    const side = ([x, y, z, w], a, b) => [[x + sx * w * a, y, z + sz * w * a], [x + sx * w * b, y, z + sz * w * b]];
+    const body = [], crest = [], edgeL = [], edgeR = [];
     for (let k = 0; k <= S; k++) {
-      const s = k / S;
-      // a short run over the lip, then an arc out and down
-      const out = -3 + s * 6 + Math.pow(s, 0.55) * 16, y = wy - Math.pow(s, 1.7) * len;
-      const w = hw * (1 + s * 0.9);
-      const x = e.x + e.nx * out, z = e.z + e.nz * out;
-      P.push(x - sx * w, y, z - sz * w, x + sx * w, y, z + sz * w);
-      U.push(0, s * 9, 1, s * 9);
+      const s = k / S, c = at(s), [l, r] = side(c, -1, 1);
+      body.push([l, r, s * 4]);
+      const o = at(s, 0.25);   // the white bits sit just in front of the water
+      const [l1, l0] = side(o, -1, -0.93), [r0, r1] = side(o, 0.93, 1);
+      edgeL.push([l1, l0, 0]); edgeR.push([r0, r1, 0]);
     }
-    const idx = [];
-    for (let k = 0; k < S; k++) { const a = k * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-    const fg = new THREE.BufferGeometry();
-    fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-    fg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-    fg.setIndex(idx);
-    const fall = new THREE.Mesh(fg, fallMat);
-    fall.frustumCulled = false;
-    scene.add(fall);
-    // white water where it tips over
-    for (let k = 0; k < 5; k++) {
-      const f = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), foamMat);
-      const a = (k / 4 - 0.5) * 2 * hw;
-      f.position.set(e.x + e.nx * 3.5 + sx * a, wy - 1.2, e.z + e.nz * 3.5 + sz * a);
-      f.scale.set(1.4 + R(), 0.8, 1.4 + R());
+    // the crest covers the first stretch, from the lip to where it has fallen ~25 m
+    const CS = 8, cEnd = Math.pow(14 / len, 1 / 1.7);
+    for (let k = 0; k <= CS; k++) {
+      const s = (k / CS) * cEnd, [l, r] = side(at(s, 0.3), -1.02, 1.02);
+      crest.push([l, r, 1 - k / CS]);   // (canvas top = v 1)
+    }
+    ribbon(body, fallMat); ribbon(edgeL, white); ribbon(edgeR, white); ribbon(crest, crestMat);
+    // white water puffs where it tips over
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 5 - 0.5) * 2 * hw, f = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), white);
+      f.position.set(e.x - e.nx * 0.5 + sx * a, wy + 0.1, e.z - e.nz * 0.5 + sz * a);
+      f.scale.setScalar(0.9 + R() * 0.9);
       scene.add(f);
     }
   }
@@ -208,5 +236,5 @@ export function buildIsland(scene) {
     addSegment(x0, z0, x1, z1, 1);
   }
 
-  return { update(dt) { tex.offset.y -= dt * 0.55; } };
+  return { update(dt) { tex.offset.y -= dt * 0.3; } };
 }

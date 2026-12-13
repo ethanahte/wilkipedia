@@ -1152,7 +1152,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     anything compiles, so every built-in material (shadow passes too) discards what lies outside ISLAND above y −6;
     `NO_ISLAND_CLIP` exempts a material. `buildIsland()` (island.js): a thick grass lip and a soil band, then cartoon
     low-poly sandstone in diamond facets (rings turned half a step each) to a tip at y −205; the creek's two exits
-    get a notch in the lip and a painted waterfall (scrolling streak texture, `update(dt)`); eight faceted rocks float
+    get a cartoon waterfall like Ethan's reference picture: flat teal with long lighter/darker streaks scrolling down
+    (`waterTex`, `update(dt)`), a ragged white crest where it tips over the grass lip (`crestTex`, alphaTest), thin white
+    edges and white puffs; the creek's own water is the same teal; eight faceted rocks float
     beside it; the rim is walled for walking. post.js's mist only takes the rock below y −70.
   - **?hero=day|night** is the home page's background (`hero()` in main.js): body.hero hides every control, no keys,
     no wheel or pan, a drag only turns it (resuming the slow turn 2.5 s after), medium quality, the island drawn low
