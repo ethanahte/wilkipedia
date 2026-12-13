@@ -1190,8 +1190,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     with darker strata going down, plus waterfalls and floating rocks; its own group with
     `noHero`) on layer 0, so walking, flying and the zoom out have no particles at all. body.hero hides every control, no keys,
     no wheel or pan, a drag only turns it (resuming the slow turn 2.5 s after), medium quality, the island drawn low
-    (a view offset that eases away), and its night follows the page's theme. A click (not a drag) posts `enter` to
-    the page; the page answers `enter` (land in the quad, controls fade in) or `exit` (fly back up), and pauses it
+    (a view offset that eases away), and its night follows the page's theme. A click (not a drag) ON THE ISLAND posts `enter` to
+    the page (Ethan 2026-12-13: a click on the sky was a misclick; `onIsland` tests the screen hull of the rim and the
+    mountain's tip, and the cursor is a hand only there); the page answers `enter` (land in the quad, controls fade in) or `exit` (fly back up), and pauses it
     with `run`. "← Wilkipedia" posts `exit` instead of leaving.
   - Default presentation: the island shown from the air, turning slowly, on a golden
     afternoon. Night and rain (the owner's earlier night-rain diorama) are one
@@ -1235,7 +1236,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     home-scene.webp: XDoG ink lines at 2× (1.5× on phones; canvas blurs under ~1px give no lines at all), a light pencil
     tone, in neutral ink: **complete black and white** (Ethan; the watercolour washes are off, `wash: 0`). Night redraws it as light lines on
     charcoal. Settings for the look are `P` in sketch.js (`__sketch.P` + `__sketch.redraw()` to tune live). The old
-    no-image "plain" is gone.
+    no-image "plain" is gone. The Settings tile for 'campus' is a still of the particle island
+    (`assets/img/pv-island-day/-night.webp`, 560×350, rendered from `campus/?hero` at orbit ty −150, el 0.16, dist 900,
+    az 0.75, cropped from the middle of a 1920×1200 frame), bobbing slowly. Re-render it if the island's look changes.
   - 'pano' (the default until 2026-12-12): the quad turning slowly all the way round, like a
     game's title screen (Ethan). `assets/js/pano.js` looks up a cube map in
     one WebGL full-screen triangle (no three.js on the home page). It starts

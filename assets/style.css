@@ -5736,9 +5736,14 @@ body.bursting header.site { background: transparent !important; border-color: tr
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important; transition: background .35s, border-color .35s, box-shadow .35s; }
 body.bursting header.site::before, body.bursting header.site::after { opacity: 0; transition: opacity .35s; }
 /* Settings: the 3D campus tile, a tiny island drawn in CSS */
-.pv-img.pv-island { background: linear-gradient(#f8e9dc, #f0d5c2); }
-.pv-img.pv-island::before { content: ""; position: absolute; left: 20%; right: 20%; top: 34%; height: 13%; background: #8fae6a;
-  clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%); }
-.pv-img.pv-island::after { content: ""; position: absolute; left: 20%; right: 20%; top: 47%; height: 38%;
-  background: linear-gradient(#93806c, #5b524b); clip-path: polygon(0 0, 100% 0, 82% 34%, 66% 52%, 54% 100%, 40% 62%, 22% 44%); }
-:root[data-theme="dark"] .pv-img.pv-island { background: linear-gradient(#141a33, #0b1022); }
+/* the 3D campus tile: a still of the home page's particle island (rendered from campus/?hero), bobbing slowly */
+.pv-img.pv-island { overflow: hidden; background: #f8e9dc; }
+.pv-img.pv-island::before { content: ""; position: absolute; inset: 8% 0 -8%; background: url(img/pv-island-day.webp) center / cover no-repeat;
+  animation: pv-bob 6s ease-in-out infinite; }
+:root[data-theme="dark"] .pv-img.pv-island { background: #0e1430; }
+:root[data-theme="dark"] .pv-img.pv-island::before { background-image: url(img/pv-island-night.webp); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pv-img.pv-island { background: #0e1430; }
+  :root:not([data-theme="light"]) .pv-img.pv-island::before { background-image: url(img/pv-island-night.webp); } }
+@keyframes pv-bob { 50% { transform: translateY(-3%); } }
+@media (prefers-reduced-motion: reduce) { .pv-img.pv-island::before { animation: none; } }
+:root[data-motion="less"] .pv-img.pv-island::before { animation: none; }

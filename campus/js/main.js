@@ -31,7 +31,7 @@ import { clipToIsland, buildIsland, buildSolidIsland, buildFlat, heroPoints, PT,
 // and walking (layer 0), so once you're in there are no particles at all (Ethan)
 const both = (a, b) => ({ mats: a.mats, update(dt) { a.update(dt); b.update(dt); } });
 import { makeFlow } from './flow.js';
-import { FRONT, BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS } from './layout.js';
+import { FRONT, BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS, ISLAND, ISLAND_C } from './layout.js';
 
 const ROOT = document.body.dataset.root || '../';
 const QKEY = 'wilcox-campus-quality';
@@ -508,9 +508,29 @@ async function boot() {
     const tell = (wk) => { if (parent !== window) parent.postMessage({ wk }, location.origin); };
     let down = null;
     canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    // only a click on the island itself flies in (Ethan 2026-12-13: a click on the sky was a misclick): its outline
+    // on screen is the hull of its rim and the tip of the mountain under it
+    const outline = [...ISLAND.map(([x, z]) => new THREE.Vector3(x, 2, z)), new THREE.Vector3(ISLAND_C.x, -175, ISLAND_C.z)];
+    const onIsland = (cx, cy) => {
+      const r = canvas.getBoundingClientRect(), v = new THREE.Vector3();
+      const P = outline.map((p) => { v.copy(p).project(camera); return [(v.x + 1) / 2 * r.width, (1 - v.y) / 2 * r.height]; })
+        .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      const lo = [], hi = [];
+      for (const p of P) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+      for (const p of [...P].reverse()) { while (hi.length > 1 && cross(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); }
+      const H = lo.slice(0, -1).concat(hi.slice(0, -1)), x = cx - r.left, y = cy - r.top;
+      for (let i = 0; i < H.length; i++) if (cross(H[i], H[(i + 1) % H.length], [x, y]) < 0) return false;
+      return true;
+    };
     canvas.addEventListener('pointerup', (e) => {
-      if (controls.hero && down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6 && performance.now() - down.t < 500) tell('enter');
+      if (controls.hero && down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6 && performance.now() - down.t < 500
+        && onIsland(e.clientX, e.clientY)) tell('enter');
       down = null;
+    });
+    canvas.addEventListener('pointermove', (e) => {   // a hand over the island, the usual grab elsewhere
+      if (controls.hero && !e.buttons) canvas.style.cursor = onIsland(e.clientX, e.clientY) ? 'pointer' : '';
+      else if (!controls.hero) canvas.style.cursor = '';
     });
     addEventListener('message', (e) => {
       if (e.origin !== location.origin || !e.data) return;
