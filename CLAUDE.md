@@ -1182,7 +1182,8 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     apart into its particles, every one (the island's own too), flung far off the screen
     (`PT.uBoom` 0→2.2 in 0.55 s, no fading; then "very exaggerated", Ethan), and they slowly come back together (3.4 s).
     The explosion is uneven: chunks share a direction (a slow wave over the island), whole regions blast hard while
-    others barely move, each point flies its own distance and some go a moment later; the way back takes 4.8 s.
+    others barely move, each point flies its own distance and some go a moment later; the way back takes 3.8 s and is pulled in like a magnet (ease-in, k^2.2 on a squared distance: slow, then faster, then
+    together; Ethan).
     **Particles are only the hero's view** (Ethan 2026-12-13): every particle is on layer 1 only (`cloud()`), and the
     home page also builds `buildSolidIsland()` (the same upside-down mountain, `underDepth`, as small toon facets
     with darker strata going down, plus waterfalls and floating rocks; its own group with

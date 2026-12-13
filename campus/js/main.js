@@ -407,7 +407,8 @@ async function boot() {
     if (burst) {   // the home page's particles flying apart (in) or coming back together (out)
       burst.t += dt;
       const k = Math.min(1, Math.max(0, burst.t / burst.dur));
-      const e = burst.ease === 'out' ? 1 - Math.pow(1 - k, 3) : k * k * (3 - 2 * k);
+      // ('in': like a magnet pulling them in, slow at first, faster and faster, then together)
+      const e = burst.ease === 'out' ? 1 - Math.pow(1 - k, 3) : burst.ease === 'in' ? Math.pow(k, 2.2) : k * k * (3 - 2 * k);
       const v = burst.from + (burst.to - burst.from) * e;
       if (burst.boom) PT.uBoom.value = v; else hp.mat.uniforms.uSpread.value = v;
       if (k >= 1) { const done = burst.done; burst = null; done(); }
@@ -539,7 +540,7 @@ async function boot() {
         // explodes into its particles, every one of them (the island's own too), flung far past the edges of the
         // screen, and then they slowly come back together into the particle island (PT.uBoom, no fading)
         hp.mat.uniforms.uSpread.value = 0;
-        const settle = () => { burst = { t: 0, dur: 4.8, from: 2.2, to: 0, boom: true, done: () => {} }; };
+        const settle = () => { burst = { t: 0, dur: 3.8, from: 2.2, to: 0, ease: 'in', boom: true, done: () => {} }; };
         const shatter = () => {
           if (!controls.hero) return;
           camera.layers.set(1);                            // the solid campus is gone; its particles stand in its place
