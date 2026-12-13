@@ -29,7 +29,8 @@ function wireAppearance(s) {
 const s = await initHeader();
 
 import { search, attach, addLive, groupedHtml } from './search.js';
-import { mountBellStrip, loadBell, dayPlan, nextSchoolDay, clock } from './bell.js';
+import { periodName } from './i18n.js';
+import { mountBellStrip, loadBell, dayPlan, nextSchoolDay, clock, phaseAt, figures } from './bell.js';
 
 // ── subject lists: light up classes that have content ──
 // A dot on the row says it (no "Not written yet" on every row). The subject index and the head
@@ -302,6 +303,37 @@ async function homeGuides(data, name, mineMod) {
 
 // The cover's date and its "at a glance" line (2026-10-24): what's on now, the next meal and the newest guide,
 // read from the bell strip, the cafeteria and the guide list as they draw (nothing fetched twice).
+// The cover's live dial (Ethan 2026-12-12: no title, "simple but entertaining"): where the school day is, to the
+// second. A chip (what's on), the time left as big light figures, the elapsed share as a gold arc round a ring of
+// 60 ticks and as a thin bar. Off days count down to the next first bell.
+async function heroLive() {
+  const el = $('#hx-live'); if (!el) return;
+  const bell = await loadBell().catch(() => null); if (!bell) return;
+  const what = $('#hx-what', el), fig = $('#hx-fig', el), ticks = $$('.hx-ticks line', el);
+  let lit = null;
+  const short = (n) => periodName(n.replace(/\s*\+.*$/, ''));
+  const day = (d) => d.toLocaleDateString('en-US', { weekday: 'long' });
+  const tick = () => {
+    const now = new Date(), p = phaseAt(bell, now);
+    let label, left = null, share = 0;
+    if (p.kind === 'period') { label = `${short(p.cur[0])} · until ${clock(p.cur[2])}`; left = p.end - p.s; share = (p.s - p.start) / (p.end - p.start); }
+    else if (p.kind === 'passing') { label = `Passing · ${short(p.next[0])} at ${clock(p.next[1])}`; left = p.end - p.s; share = (p.s - p.start) / (p.end - p.start); }
+    else if (p.kind === 'before') { label = `First bell · ${clock(p.next[1])}`; left = p.end - p.s; share = Math.max(0, (p.s - p.start) / (p.end - p.start)); }
+    else if (p.plan.adjusted) label = 'Adjusted schedule today';
+    else if (p.to) { label = `No school · ${day(p.nextDay)} ${clock(p.nextPlan.periods[0][1])}`; left = (p.to - now) / 1000; }
+    else label = 'No school';
+    el.dataset.kind = p.kind;
+    if (what.textContent !== label) what.textContent = label;
+    fig.textContent = left == null ? '' : figures(left);
+    fig.hidden = left == null;
+    el.style.setProperty('--p', (Math.min(1, Math.max(0, share)) * 100).toFixed(2));
+    // one tick lights up each second, like a second hand (not with reduced motion)
+    lit?.classList.remove('now'); lit = lessMotion() ? null : ticks[now.getSeconds()]; lit?.classList.add('now');
+    el.classList.toggle('last', left != null && left <= 60 && p.kind !== 'off');
+  };
+  tick(); setInterval(tick, 1000);
+}
+
 function glance() {
   const date = $('#hx-date'), box = $('#hx-now');
   if (date) date.textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -314,7 +346,7 @@ function glance() {
     const meal = dish && $('#next-meal .nm-days [aria-selected="true"]')?.textContent.trim();
     const guide = $('#home-guides .hg-row');
     const item = (k, v, href) => `<li><a href="${href}"><span class="hx-k">${k}</span><span class="hx-v">${esc(v)}</span></a></li>`;
-    box.innerHTML = [now && item('Now', now, '#today'), dish && item(meal ? `Lunch · ${meal}` : 'Lunch', [...dish.childNodes].filter((n) => n.nodeType === 3 || !n.matches?.('.diet, abbr, .nm-i, [class*="tag"], [title]')).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim(), '#today'),
+    box.innerHTML = [dish && item(meal ? `Lunch · ${meal}` : 'Lunch', [...dish.childNodes].filter((n) => n.nodeType === 3 || !n.matches?.('.diet, abbr, .nm-i, [class*="tag"], [title]')).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim(), '#today'),
       guide && item('New guide', $('.hg-title', guide).textContent.trim(), guide.getAttribute('href'))].filter(Boolean).join('');
   };
   const mo = new MutationObserver(() => { clearTimeout(mo.t); mo.t = setTimeout(paint, 60); });
@@ -340,7 +372,7 @@ const pages = {
       labels(); s.onAuth(labels);
     });
     import('./menu.js').then((m) => m.mountNextMeal($('#next-meal')));
-    glance();
+    glance(); heroLive();
     attach($('#home-q'), $('#home-results'));
     addLive(s);
     const [recent, data] = await Promise.all([s.recent(4), courses()]);

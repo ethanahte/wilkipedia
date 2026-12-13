@@ -245,7 +245,7 @@ const secsOf = (t) => mins(t) * 60;
 const atTime = (d, t) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), Number(t.slice(0, 2)), Number(t.slice(3)), 0, 0);
 const tidyLabel = (label) => label.replace(/^\w+(\/\w+)? · /, '');
 const nm = (n) => periodName(n.replace(/ \+ announcements/, ''));
-function phaseAt(bell, now) {
+export function phaseAt(bell, now) {
   const plan = dayPlan(bell, now), s = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
   if (plan.periods) {
     const ps = plan.periods;
@@ -259,7 +259,7 @@ function phaseAt(bell, now) {
   const [d, p] = nextSchoolDay(bell, now);
   return { plan, kind: 'off', nextDay: d, nextPlan: p, to: d && p.periods ? atTime(d, p.periods[0][1]) : null, s };
 }
-const figures = (sec) => {
+export const figures = (sec) => {
   const n = Math.max(0, Math.ceil(sec)), dd = Math.floor(n / 86400), h = Math.floor((n % 86400) / 3600), m = Math.floor((n % 3600) / 60), x = n % 60;
   return dd ? `${dd}d ${h}:${pad(m)}` : h ? `${h}:${pad(m)}:${pad(x)}` : `${m}:${pad(x)}`;
 };
