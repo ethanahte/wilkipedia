@@ -34,6 +34,13 @@ export function mountHero3d(root) {
   f.tabIndex = -1;
   f.src = `${root}campus/?hero=${isDark() ? 'night' : 'day'}${still() ? '&still' : ''}`;
   document.body.prepend(f);
+  // The browser's rubber band at the page's edges must show paper, never the island behind (Ethan 2026-12-13): a
+  // block of paper sits just above the page (pulling down past the top), and the frame is hidden once the cover is
+  // scrolled away (pulling up past the bottom then shows the page's own background).
+  const cap = document.createElement('div');
+  cap.className = 'hx-cap';
+  cap.setAttribute('aria-hidden', 'true');
+  document.body.prepend(cap);
   const send = (cmd, extra = {}) => f.contentWindow?.postMessage({ cmd, ...extra }, location.origin);
 
   // (no "drag to look around / click to fly in" hint: people find it on their own, Ethan 2026-12-13)
@@ -49,7 +56,9 @@ export function mountHero3d(root) {
   // only draw while the cover can be seen
   let seen = true;
   const run = () => send('run', { on: !document.hidden && (seen || document.body.classList.contains('in-3d')) });
-  new IntersectionObserver(([en]) => { seen = en.isIntersecting; run(); }).observe(hx);
+  const show = () => f.classList.toggle('away', !seen && !document.body.classList.contains('in-3d'));
+  new IntersectionObserver(([en]) => { seen = en.isIntersecting; run(); show(); }).observe(hx);
+  new MutationObserver(show).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', run);
   new MutationObserver(() => send('night', { on: isDark() })).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
