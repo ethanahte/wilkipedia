@@ -5720,7 +5720,7 @@ body.home .hx-sheet { margin-top: 0; }
    a drag turns it, a click bursts the page outward and flies in. The line drawing shows until it's ready, and
    stays on phones. The cover lets pointers through to the island except on the chip and the search. ── */
 .campus-bg { position: fixed; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; border: 0; opacity: 0;
-  pointer-events: none; transition: opacity .4s ease; color-scheme: normal; }
+  pointer-events: none; transition: opacity .9s ease; color-scheme: normal; }
 .campus-bg.on { opacity: 1; pointer-events: auto; }
 .campus-bg.live { z-index: 2147483000; }
 body.has-3d .hx::before { opacity: 0; transition: opacity 1.4s; }

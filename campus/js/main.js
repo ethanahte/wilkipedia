@@ -364,7 +364,7 @@ async function boot() {
 
   // ── the loop ──
   const clock = new THREE.Clock();
-  let burst = null, hp = null;
+  let burst = null, hp = null, warm = null;
   // the cursor, for the particles (a particle portrait: they part round it)
   const cur = { at: new THREE.Vector2(9, 9), last: new THREE.Vector2(9, 9), on: false, moved: false, wakeT: 0, wakeAt: new THREE.Vector3() };
   const flow = makeFlow(); PT.uFlow.value = flow.tex;
@@ -405,7 +405,7 @@ async function boot() {
       Wk[0].set(PT.uCur.value.x, PT.uCur.value.y, 1);
     }
     if (burst) {   // the home page's particles flying apart (in) or coming back together (out)
-      burst.t += dt;
+      burst.t += burst.smooth ? Math.min(dt, 1 / 40) : dt;
       const k = Math.min(1, Math.max(0, burst.t / burst.dur));
       // ('in': like a magnet pulling them in, slow at first, faster and faster, then together)
       const e = burst.ease === 'out' ? 1 - Math.pow(1 - k, 3) : burst.ease === 'in' ? Math.pow(k, 2.2) : k * k * (3 - 2 * k);
@@ -484,10 +484,11 @@ async function boot() {
       fog: scene.fog.color, tilt, focus: focusZ, hazeFrom: controls.mode === 'fly' ? focusZ * 0.9 : 0 });
   }
   function loop() {
-    const dt = Math.min(0.05, clock.getDelta());
+    const raw = clock.getDelta(), dt = Math.min(0.05, raw);
     if (paused) { requestAnimationFrame(loop); return; }   // the home page scrolled past it, or the tab is hidden
     if (post.w !== Math.max(1, innerWidth) || post.h !== Math.max(1, innerHeight)) onResize();
     frame(dt);
+    warm?.(raw);
     // if frames are slow for a few seconds, step the quality down once
     // (only after the first few seconds, while shaders finish compiling, and never saved as your choice)
     running += dt;
@@ -574,11 +575,19 @@ async function boot() {
     document.querySelector('.bar .back')?.addEventListener('click', (e) => { if (entered) { e.preventDefault(); tell('exit'); } });
     // it arrives the way it comes back after the explosion: every point from far off, pulled together like a magnet
     // (Ethan 2026-12-13: the line drawing first, then a fade, was an awkward hand-over)
+    // Smooth from the first frame (Ethan 2026-12-13: it hitched at the start): the points wait far off, out of sight,
+    // while the first frames compile and upload everything; only once frames come steadily (8 in a row under 25 ms, or
+    // after 4 s at most) is the frame shown and the gathering started, and a slow frame then slows it, never skips it.
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !/[?&]still\b/.test(location.search)) {
       PT.uBoom.value = 2.2;
-      burst = { t: 0, dur: 3.2, from: 2.2, to: 0, ease: 'in', boom: true, done: () => {} };
-    }
-    tell('ready');
+      let calm = 0, go = false;
+      const start = () => {
+        if (go) return; go = true; warm = null; tell('ready');
+        burst = { t: 0, dur: 3.6, from: 2.2, to: 0, ease: 'in', boom: true, smooth: true, done: () => {} };
+      };
+      warm = (raw) => { calm = raw < 0.025 ? calm + 1 : 0; if (calm >= 8) start(); };
+      setTimeout(start, 4000);
+    } else tell('ready');
   }
 
   // for testing in a hidden browser tab, where requestAnimationFrame may not run
