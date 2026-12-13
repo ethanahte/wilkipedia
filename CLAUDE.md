@@ -1151,9 +1151,10 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     groves of instanced trees (props.js `meadow`). `clipToIsland()` patches three.js's clipping shader chunks before
     anything compiles, so every built-in material (shadow passes too) discards what lies outside ISLAND above y −6;
     `NO_ISLAND_CLIP` exempts a material (on `?hero` only). **The island and particles are for the home page only** (Ethan 2026-12-12: "for the normal
-    map view, don't make it particle"): the ordinary 3D map (no `?hero`) has NO island at all (then "no island,
-    just a flat surface"): no `clipToIsland()`, and `buildFlat()` lays a flat meadow plane under the painted ground out
-    to the haze; it doesn't run the cursor's flow. (`buildSolidIsland()`, the old solid sandstone island, is unused.)
+    map view, don't make it particle"): the ordinary 3D map (no `?hero`) is the campus exactly as it was before the
+    island (Ethan: "like the very, very beginning"): a frozen copy of the code at b71387813 in `campus/js/classic/`
+    (houses, streets, the slab), which campus/index.html loads unless `?hero` is set (build.py adds it to the import map).
+    Fix the ordinary map in js/classic; js/ is the home page's island. (`buildFlat`/`buildSolidIsland` there are unused.)
     On `?hero`, `buildIsland()` (island.js) makes the island's body out of
     PARTICLES (Ethan 2026-12-12: "粒子效果… 几万个粒子组成的"; he rejected copying his reference pictures and any drawn
     lines; then "more 实… the inside also"): ~150k points, a third filling the inside, a grass-green edge; the underside is an upside-down mountain
