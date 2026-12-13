@@ -5635,3 +5635,17 @@ body:has(.look-fresh) :is(.c-kicker, .set-kicker), :root[data-theme="dark"] body
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body:has(.look-fresh) :is(.c-kicker, .set-kicker) {
   padding: 0 !important; background: none !important; box-shadow: none !important; transform: none !important; color: var(--m-deep) !important; } }
 body:has(.look-fresh) :is(.c-kicker, .set-kicker)::after { content: none !important; display: none !important; }
+/* No paper notes anywhere (Ethan 2026-12-12: "get rid of all the 便利贴"). Tips were ruled notebook paper with a
+   red margin line, and class sections had their number in a tinted tab like a note's. Now a tip is a plain panel
+   with its quote mark, and a section number is a small figure in the page's colour. */
+body:has(.look-fresh) .tip-card, body:has(.look-fresh) .c-main .tip-list .tip-card,
+:root[data-theme="dark"] body:has(.look-fresh) .tip-card, :root[data-theme="dark"] body:has(.look-fresh) .c-main .tip-list .tip-card {
+  padding: var(--sp-5) var(--sp-5) var(--sp-4) var(--sp-8) !important; background: var(--f-panel, var(--card)) !important; background-position: 0 0 !important; border-radius: 12px !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body:has(.look-fresh) :is(.tip-card, .c-main .tip-list .tip-card) {
+  background: var(--f-panel, var(--card)) !important; background-position: 0 0 !important; } }
+body:has(.look-fresh) .tip-card p { line-height: 1.65; }
+body:has(.look-fresh) .tip-card p + p { margin-top: .8em; }
+body:has(.look-fresh) .tip-card::before { left: var(--sp-4); top: var(--sp-3); color: var(--m-tone, var(--gold)); }
+body:has(.look-fresh) .c-main > .c-sec:not([hidden]) > h2::before, :root[data-theme="dark"] body:has(.look-fresh) .c-main > .c-sec:not([hidden]) > h2::before {
+  padding: 0 !important; background: none !important; border-radius: 0 !important; color: var(--m-deep) !important; font-weight: 500 !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body:has(.look-fresh) .c-main > .c-sec:not([hidden]) > h2::before { background: none !important; color: var(--m-deep) !important; } }
