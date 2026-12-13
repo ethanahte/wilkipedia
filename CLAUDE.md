@@ -1158,9 +1158,10 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     ~1 ms) that the cursor stirs; it's advected, kept divergence-free (so points swirl, never bunch: Ethan felt a
     circle push "死板", then folds and a quick snap back "磁力"), calms down, and its displacement drifts home and is
     blurred. `PT.uFlow` (a float texture) moves each point by it, each a bit more or less. Ethan then asked for it bigger: max 0.09 NDC, grains 0.4–1.7×; and right round the cursor the points thin out a little
-    (`PT.uCur`/`uCurK`: a repulsion from the cursor POINT, not a zone round it (Ethan saw "a big circle", then "近的很少,
-    远一点突然很多"): it's worked backwards from the density wanted, 1 − D·exp(−r²/W²) (W 0.15, D 0.72), so it thins
-    most at the cursor and fills in steadily, with no ring; each point's new distance is solved by Newton), and
+    (`PT.uCur`/`uCurK`: a repulsion from the cursor POINT, not a zone round it; Ethan saw "a big circle", then "近的很少,
+    远一点突然很多"). Kept LOCAL: a short push u = a·r·exp(−r²/W²), zero past ~2W, and the thinning is done by a share
+    of grains dissolving (most at the cursor, fewer further out) so density rises smoothly with no ring. Never make the
+    push conserve every point: that reaches across the whole island and scrambled it (tried and reverted), and
     its path stays parted a moment and closes up behind it like water (`PT.uWake`, `WAKE` points fading over ~0.9 s,
     the channel narrowing as it closes)) goes through
     `gbuffer` with ink 'add' and normal blending, so points never touch the normal/depth target: no outlines, mist or
