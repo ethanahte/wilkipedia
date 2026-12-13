@@ -5678,12 +5678,10 @@ body.home .hx-body { display: flex; flex-direction: column; align-items: center;
 /* the greeting: a book face for a pen drawing */
 /* the title: "Wilcox" lettered by hand as one even pen line, the drawing's own weight (Ethan 2026-12-12: "customized…
    艺术字体, not just any existing font"). A W of two crossing V's, an l with a curled foot, round c and o, the i's dot in
-   Wilcox gold; every stroke is a double line (ink with a paper line through it), like engraved lettering. It writes itself in, stroke by stroke. Exact edges, so it sits evenly between the chip and the search. */
-.hx-title { display: block; width: clamp(220px, 34vw, 440px); height: auto; margin: 0 0 var(--sp-7); overflow: visible; color: var(--hx-ink); }
-.hx-in { stroke: var(--hx-paper); }   /* the paper line through each stroke: hollow, engraved letters */
-.hx-in path { animation-delay: calc(.35s + var(--i) * .16s) !important; }
+   Wilcox gold. Solid ink, letters spaced well apart (the hollow double-line version was disliked). It writes itself in, stroke by stroke. Exact edges, so it sits evenly between the chip and the search. */
+.hx-title { display: block; width: clamp(250px, 40vw, 520px); height: auto; margin: 0 0 var(--sp-7); overflow: visible; color: var(--hx-ink); }
 .hx-title path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: hx-write .7s cubic-bezier(.55, .1, .35, 1) forwards; animation-delay: calc(.15s + var(--i) * .16s); }
-.hx-dot-i { fill: var(--gold, #f5c518); transform-origin: 92px 28px; transform: scale(0); animation: hx-pop .45s cubic-bezier(.3, 1.6, .5, 1) 1.75s forwards; }
+.hx-dot-i { fill: var(--gold, #f5c518); transform-origin: 102px 27px; transform: scale(0); animation: hx-pop .45s cubic-bezier(.3, 1.6, .5, 1) 1.75s forwards; }
 @keyframes hx-write { to { stroke-dashoffset: 0; } }
 @keyframes hx-pop { to { transform: scale(1); } }
 /* the pill search */
@@ -5715,7 +5713,7 @@ body.home .hx-sheet { margin-top: 0; }
 @media (max-width: 760px) {
   body.home .hx { padding: 44px 16px 0; min-height: min(calc(100svh - 56px), 640px); }
   body.home .hx::before { background: linear-gradient(180deg, var(--hx-paper) 0%, var(--hx-paper) 40%, color-mix(in srgb, var(--hx-paper) 70%, transparent) 52%, transparent 70%); }
-  .hx-title { width: min(64vw, 280px); margin-bottom: var(--sp-7); }
+  .hx-title { width: min(74vw, 300px); margin-bottom: var(--sp-7); }
   .sketch-bg { object-position: 72% 55%; }
   body.home .hx-search .btn { padding: 0 18px; }
 }
