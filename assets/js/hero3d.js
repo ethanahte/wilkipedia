@@ -36,15 +36,12 @@ export function mountHero3d(root) {
   document.body.prepend(f);
   const send = (cmd, extra = {}) => f.contentWindow?.postMessage({ cmd, ...extra }, location.origin);
 
-  // a hint, once it's there to drag
-  const hint = document.createElement('p');
-  hint.className = 'hx-hint';
-  hint.innerHTML = '<span>Drag to look around</span><span>Click to fly in</span>';
+  // (no "drag to look around / click to fly in" hint: people find it on their own, Ethan 2026-12-13)
 
   addEventListener('message', (e) => {
     if (e.origin !== location.origin || e.source !== f.contentWindow) return;
     const wk = e.data?.wk;
-    if (wk === 'ready') { f.classList.add('on'); document.body.classList.add('has-3d'); hx.append(hint); run(); }
+    if (wk === 'ready') { f.classList.add('on'); document.body.classList.add('has-3d'); run(); }
     else if (wk === 'enter') enter();
     else if (wk === 'exit') { if (history.state?.campus) history.back(); else leave(); }
   });
@@ -63,7 +60,7 @@ export function mountHero3d(root) {
   // Nothing in the page itself is cut up, so its live text (the countdown) carries on. Paths are uneven on purpose:
   // each piece its own angle off the line from the middle, its own distance, spin, tumble, size, blur, timing and
   // curve, and the way back is drawn fresh, not the way out played backwards.
-  const ROOTS = 'header.site .bar, .hx-live, .hx-title, .hx-search, .hx-hint, body > .fab, .cookie-note, #announce:not([hidden])';
+  const ROOTS = 'header.site .bar, .hx-live, .hx-title, .hx-search, body > .fab, .cookie-note, #announce:not([hidden])';
   const WHOLE = '.hx-sheet, footer.site';
   const onScreen = (r) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
   const clear = (c) => !c || c === 'transparent' || /rgba\(.*,\s*0\)$/.test(c);

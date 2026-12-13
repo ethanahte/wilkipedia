@@ -1227,8 +1227,8 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     every word, the search box's placeholder too, every icon, every box) while the real page waits hidden, and each piece
     flies off its own way (Ethan 2026-12-13: messier: its own angle, distance, spin, tumble, size, blur, delay and curve)
     past the screen's edges (WAAPI, ~1.5 s); the way back is drawn fresh, not reversed, the header's band fades, the camera dives into the quad, then the frame comes forward (`.live`) with
-    the campus controls. Back (a pushed history entry) or "← Wilkipedia" reverses it all. "Drag to look around ·
-    Click to fly in" is the one hint. It pauses when the cover is scrolled away or the tab is hidden.
+    the campus controls. Back (a pushed history entry) or "← Wilkipedia" reverses it all. There is no hint line
+    ("Drag to look around · Click to fly in" was removed, Ethan 2026-12-13: people find it on their own). It pauses when the cover is scrolled away or the tab is hidden.
   - **'plain' = the line drawing** (the default for a few hours on 2026-12-12) (Ethan: "only the line drawing… keep that"; THEME_BOOT
     sets `data-homebg="plain"` when nothing is stored). `assets/js/sketch.js` draws it in the browser from
     home-scene.webp: XDoG ink lines at 2× (1.5× on phones; canvas blurs under ~1px give no lines at all), a light pencil
