@@ -232,7 +232,7 @@ async function posts(s) {
     };
     const todo = `<div class="c-todo-grid">${SAT_TYPES.map((t) => `<a class="c-todo-item" href="${root}submit/?kind=sat&type=${encodeURIComponent(t)}"><b>${esc(t)}</b><span>${esc(PROMPT[t])}</span><i aria-hidden="true">→</i></a>`).join('')}</div>`;
     if (!list.length) {
-      box.innerHTML = `<p class="empty-line">Nothing yet. Took the SAT or PSAT? Share what worked: it takes a few minutes, and a reviewer checks it first.</p>${todo}`;
+      box.innerHTML = `<p class="empty-line">Nothing yet. Took it? Share what worked.</p>${todo}`;
       return;
     }
     const shown = list.filter((x) => !filter || x.payload.section === filter);

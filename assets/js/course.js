@@ -277,7 +277,7 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
   $('#teachers').innerHTML = !names.length
     ? `<p class="empty-line">We don’t know who teaches this yet. <a class="add-link" href="${submitUrl('teacher_section')}">Add a teacher →</a></p>`
     : `${tabs}${shown}
-      ${unwritten.length ? `<div class="t-missing">${written.length ? '<p class="t-missing-h">Not written yet</p>' : '<p class="empty-line">Nobody has described a teacher’s version yet. Took it? Pick your teacher:</p>'}
+      ${unwritten.length ? `<div class="t-missing">${written.length ? '<p class="t-missing-h">Not written yet</p>' : '<p class="empty-line">Took it? Pick your teacher:</p>'}
         <ul>${unwritten.map(([t]) => `<li><span>${tLink(t)}</span><a class="add-link" href="${submitUrl('teacher_section', t)}">Fill it in →</a></li>`).join('')}</ul></div>` : ''}`;
   linkPdfs($('#teachers'), s);                    // syllabus PDFs
   setTimeout(() => clampAnswers($('#teachers')), 0);   // after layout, so heights are real (a timer, not rAF, which a background tab pauses)
@@ -316,10 +316,10 @@ async function draw(reuse = false) {             // reuse: just redraw (switchin
         <p class="gl-who">${who}${alsoFor(r)}${unpub(r)}</p></div>
       ${files ? `<div class="gl-files">${files}</div>` : ''}</li>`;
   };
-  // Grouped by kind, each with a line on what it is (Ethan, 2026-12-04: "each category have a little description")
+  // Grouped by kind. The one-line descriptions under each group were dropped (Ethan 2026-12-12: too many words)
   const groups = RES_GROUPS.map(([key, title, sub]) => [title, sub, res.filter((r) => resGroup(r) === key)]).filter(([, , list]) => list.length);
   $('#resources').innerHTML = res.length ? `${resFilter}${groups.map(([title, sub, list]) => `<section class="res-group">
-      <h3>${title} <span class="rg-n">${list.length}</span></h3><p class="rg-sub">${sub}</p>
+      <h3>${title} <span class="rg-n">${list.length}</span></h3>
       <ol class="gl-rows res-rows">${list.map(row).join('')}</ol></section>`).join('')}<a class="edit" href="${submitUrl('resource')}">Share another</a>`
     : tools ? `<a class="edit" href="${submitUrl('resource')}">Share a study guide</a>` : '';
   linkPdfs($('#resources'), s);

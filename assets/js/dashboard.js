@@ -105,13 +105,13 @@ function frame() {
 // Each section says what it is and what it's for, so you always know where you are
 const HEADS = {
   updates: ['Updates', 'What happened to your work, newest first.'],
-  work: ['My work', 'Everything you’ve sent in, what happens next, and your conversations with the review team about it.'],
-  review: ['Posts to review', 'New posts and changes to live ones, waiting for a reviewer.'],
+  work: ['My work', 'Everything you’ve sent in.'],
+  review: ['Posts to review', 'Waiting for a reviewer.'],
   comments: ['Comments to approve', 'Comments from members who need a reviewer first.'],
   reports: ['Reports', 'Pages someone said are wrong, out of date or inappropriate.'],
-  feedback: ['Feedback', 'Ideas and bug reports from members, from new to finished.'],
-  conversations: ['Conversations', 'Members’ threads with the review team. Anyone waiting for an answer comes first.'],
-  published: ['Published', 'Everything live on the site. Unpublish or bring back from here.'],
+  feedback: ['Feedback', 'Ideas and bug reports.'],
+  conversations: ['Conversations', 'Waiting for a reply comes first.'],
+  published: ['Published', 'Everything live on the site.'],
   announcements: ['Announcements', 'The notices across the top of every page.'],
   people: ['People', 'Everyone who has signed in, and what they can do.'],
   tests: ['Feature tests', 'Check that the site works as it should after a change.'],

@@ -43,7 +43,7 @@ export async function mountCascade(s) {
     .filter((d) => d.list.length).sort((a, b) => a.list.length - b.list.length);
   const written = data.courses.filter((c) => has.has(c.slug)).length;
   if ($('#h-cascade')) $('#h-cascade').textContent = written
-    ? `${written} of ${data.courses.length} classes have student info so far`
+    ? `${written} of ${data.courses.length} classes written`
     : `All ${data.courses.length} classes are still waiting for their first write-up`;
   obsReveal('cascade', (sv) => {
     const n = subj.length, x = (i) => 40 + i * (330 / (n - 1)), base = (i) => 282 - i * 7.5, step = 7.4;

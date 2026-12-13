@@ -168,7 +168,7 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   Ethan 2026-12-04: as a row among the guides it was "really hidden"): a small branching drawing, "Study tool ·
   interactive", the title, terms and units, and an "Open the map →" button. The whole card is one link, nothing
   clickable inside. course.js counts it (`tools`). The guides below are grouped by Type (`RES_GROUPS`: Study guides,
-  Practice, Videos, Textbook and readings, Websites, Other), each with a one-line description; the teacher filter
+  Practice, Videos, Textbook and readings, Websites, Other; their one-line descriptions were dropped 2026-12-12); the teacher filter
   hides a group it empties. No libraries: layout, pan and zoom are hand-written.
 - **Bell schedule vs Calendar** (2026-10-01, Ethan: date features "fit better under calendar";
   keep it simple and effective). The Bell schedule answers "what time is it", the Calendar
@@ -1285,6 +1285,12 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     (明确的结果页): a big ✓/✕, what happens next, and buttons. It's used after sending a post
     (the submit page's #done), sending feedback (#fb-done), and resubmitting or suggesting a
     change (a full-screen sheet; "Back to the page" closes it).
+- **Few words around the content** (Ethan 2026-12-12: "too many words… 视觉疲劳"). A page gets at most one short line
+  under its title, and a section gets no subtitle when its heading already says it. No "how to use this" lines, no
+  restating where data comes from in every section: one short source line per page is enough. What students wrote is
+  never trimmed. Keep the "not an official site" note, rules reminders and the allergy warning, just short.
+- **No paper notes** (Ethan 2026-12-12: no 便利贴): page-head labels are plain small capitals, tips are plain panels,
+  section numbers are plain figures. No tilted, tinted or folded-corner note looks.
 - **No coloured side stripes on cards** (Ethan: "looks very AI"). No `border-left/top: Npx solid
   <colour>` or `inset Npx 0 0` accent edges on cards, rows, modals or nav items. Show a category or
   state with a soft all-round tint (`color-mix(... var(--cc) 7%, var(--card))`), a small dot, or a

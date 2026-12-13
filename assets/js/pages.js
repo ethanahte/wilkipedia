@@ -11,8 +11,7 @@ import { MODE, SIZE_POINTS, REVIEWER_ROLES, canEditOwn } from './store.js';
 const which = JSON.parse($('#page-data')?.textContent || '{}').page;
 
 // The Settings page's theme and class-colour pickers
-const classNote = (me) => `${me?.grad_year ? `Class of ${me.grad_year}’s colour is ${CLASS_COLORS[classColorOf(me.grad_year)]}.` : 'Set your class year in your profile and “My class” uses your class colour.'}
-  It shows as a small accent (your picture’s ring and class chip). The site itself stays Wilcox gold.`;
+const classNote = (me) => `${me?.grad_year ? `Class of ${me.grad_year}’s colour is ${CLASS_COLORS[classColorOf(me.grad_year)]}.` : 'Set your class year in your profile.'}`;
 function wireAppearance(s) {
   $('#class-seg').onclick = (e) => {
     const b = e.target.closest('[data-class-pref]');
@@ -540,7 +539,7 @@ const pages = {
         <p class="meta">By ${byline(x.author, x.verified)} · checked ${fmtDate(x.reviewed_at)}${x.payload.source ? ` · Source: ${esc(x.payload.source)}` : ''}${mod ? ` · <button class="linkish" data-edit="${x.id}">Edit</button> · <button class="linkish danger-link" data-unpub="${x.id}">Unpublish</button>` : suggestLink(s, x)}</p></article>`; };
     $('#school-list').innerHTML = `${written.length ? `<nav class="si-index" aria-label="Topics">${written.map((t) => `<a href="#t-${slugify(t)}">${esc(t)}<span>${by[t].length}</span></a>`).join('')}</nav>
       ${written.map((t) => `<section class="si-topic" id="t-${slugify(t)}"><h3>${esc(t)}</h3>${by[t].map(article).join('')}</section>`).join('')}` : ''}
-      ${empty.length ? `<section class="si-todo">${written.length ? '<p class="si-todo-h">Not written yet</p>' : '<p class="empty-line">Nothing is written yet. Know how something works at Wilcox? Each topic below takes a few minutes.</p>'}
+      ${empty.length ? `<section class="si-todo">${written.length ? '<p class="si-todo-h">Not written yet</p>' : '<p class="empty-line">Nothing written yet.</p>'}
         <div class="c-todo-grid">${empty.map((t) => `<a class="c-todo-item" href="${root}submit/?kind=school_info&topic=${encodeURIComponent(t)}"><b>${esc(t)}</b><span>${esc(PROMPT[t] || '')}</span><i aria-hidden="true">→</i></a>`).join('')}</div></section>` : ''}`;
     $('#school-list').addEventListener('click', async (e) => {
       const ed = e.target.closest('[data-edit]');
@@ -675,11 +674,11 @@ const pages = {
     const sec = (id, title, rows, note = '', n = 1) => `<section class="set-sec" id="${id}"><header class="set-sh"><span class="set-no" aria-hidden="true">${String(n).padStart(2, '0')}</span>
       <h2>${title}</h2>${SEC_SUB[id] ? `<p>${SEC_SUB[id]}</p>` : ''}</header><div class="set-list">${rows}</div>${note ? `<p class="set-note">${note}</p>` : ''}</section>`;
     const SEC_SUB = {
-      appearance: 'How Wilkipedia looks on this device.', language: 'The language for menus, buttons and pages.',
-      pages: 'What shows up around the site.',
-      notifications: 'A daily summary on your phone or computer. Off unless you turn it on.',
-      bounties: 'For the review team: how the bounty board opens.',
-      cookies: 'What this site keeps in your browser, and a fresh start. No ads, no analytics, no tracking.',
+      appearance: '', language: '',
+      pages: '',
+      notifications: 'One daily summary. Off unless you turn it on.',
+      bounties: 'For the review team.',
+      cookies: 'No ads, no analytics, no tracking.',
     };
     // Picture choices: a small preview above each label. attr is the data attribute the wiring reads.
     const tiles = (id, label, cur, opts, attr = 'data-v', cls = '') => `<div class="set-tiles ${cls}" id="${id}" role="radiogroup" aria-label="${label}">${opts.map(([v, l, pv]) =>
@@ -708,27 +707,27 @@ const pages = {
       const o = orrOpts();
       const sections = [
         ['appearance', 'Appearance', [
-          row('Theme', 'Day, night, or follow your device. The moon button in the header does the same.', themeTiles(), true),
+          row('Theme', '', themeTiles(), true),
           row('Class colour', classNote(me), classSwatches(me), true),
-          row('Text size', 'Makes all text on the site bigger.', sizeTiles(), true),
-          row('Profile pictures', 'How everyone’s profile icons look to you: one-line drawings, or the original emoji.', avTiles(me), true),
-          row('Motion', 'Turn off animations like the night-mode circle and the moving planets.', seg('set-motion', 'Motion', getPref('motion'), [['system', 'Match my device'], ['reduce', 'Reduce'], ['full', 'Full']])),
+          row('Text size', '', sizeTiles(), true),
+          row('Profile pictures', 'Drawings or emoji.', avTiles(me), true),
+          row('Motion', '', seg('set-motion', 'Motion', getPref('motion'), [['system', 'Match my device'], ['reduce', 'Reduce'], ['full', 'Full']])),
         ].join('')],
-        ['language', 'Language', row('Language', 'Menus and buttons use our own translations. Everything else is translated by Google.',
+        ['language', 'Language', row('Language', 'Some text is translated by Google.',
           `<select id="set-lang" class="set-select">${LANGS.map(([code, native, english]) => `<option value="${code}" ${code === currentLang() ? 'selected' : ''}>${esc(native)}${native !== english ? ` · ${esc(english)}` : ''}</option>`).join('')}</select>`)],
         ['pages', 'Pages', [
-          row('Home page background', 'What’s behind the home page: the quad turning slowly all the way round, the painting of the courtyard, or nothing (plain).',
+          row('Home page background', '',
             bgTiles(), true),
-          row('Bell schedule on the home page', 'Today’s periods at the top of the home page. The full schedule is always under More.', tgl('set-bell', 'Bell schedule on the home page', getPref('bell') === 'on')),
-          row('Contribute button', 'The round + button in the corner of every page. You can still contribute from the More menu or your account.', tgl('set-fab', 'Contribute button', getPref('fab') === 'on')),
-          row('Tour of the site', 'The speech bubbles from your first sign-in that show where everything is. Also in More → Take the tour.',
+          row('Bell schedule on the home page', '', tgl('set-bell', 'Bell schedule on the home page', getPref('bell') === 'on')),
+          row('Contribute button', 'The round + in the corner.', tgl('set-fab', 'Contribute button', getPref('fab') === 'on')),
+          row('Tour of the site', '',
             '<button type="button" class="btn ghost small" data-act="tour">Start the tour</button>'),
-          row('What’s new', 'A short tour of the newest features. Also in More → What’s new.',
+          row('What’s new', '',
             '<button type="button" class="btn ghost small" data-act="news">Show what’s new</button>'),
           row('Ask before deleting', skips ? `You turned off ${skips} “Are you sure?” question${skips === 1 ? '' : 's'} with “Don’t ask me again”. Bring them back to be asked every time.`
-            : 'Delete and withdraw buttons ask “Are you sure?” first. Some let you tick “Don’t ask me again”; this brings those back.',
+            : 'Brings back “Are you sure?” you turned off.',
             `<button type="button" class="btn ghost small" id="set-ask" ${skips ? '' : 'disabled'}>Ask me again</button>`),
-          row('Closed announcements', closed ? `You closed ${closed} announcement${closed === 1 ? '' : 's'}. Bring them back if they’re still running.` : 'Announcements you close with ✕ stay hidden in this browser.',
+          row('Closed announcements', closed ? `You closed ${closed} announcement${closed === 1 ? '' : 's'}. Bring them back if they’re still running.` : '',
             `<button type="button" class="btn ghost small" id="set-ann" ${closed ? '' : 'disabled'}>Show them again</button>`),
         ].join('')],
         // the daily summary (notify.js, migration 025): drawn into this box by its own module
@@ -747,11 +746,11 @@ const pages = {
       const saved = [...storedKeys().filter((k) => /^(sb-|wilkipedia|wilcox)/.test(k)).map((k) => [keyLabel(k), storeGroup(k), k]),
         ...(gt ? [['Google Translate language', 'google', 'googtrans (cookie)']] : [])];
       sections.push(['cookies', 'Cookies & storage', [
-        row('Needed to work', 'Keeps you signed in and remembers your choices below. Wilkipedia has no ads, analytics or tracking cookies.',
+        row('Needed to work', 'Keeps you signed in. No ads or tracking.',
           '<span class="set-pill">Always on</span>'),
-        row('Remember my settings', 'Night mode, text size, class colour, closed announcements, the 3D campus view and the rest of this page. Off: changes last until you leave the page.',
+        row('Remember my settings', 'Night mode, text size and the rest of this page.',
           tgl('set-c-prefs', 'Remember my settings', cp.prefs)),
-        row('Remember recent classes and drafts', 'Classes you opened lately come first in search, and forms or comments you start are kept until you send them.',
+        row('Remember recent classes and drafts', 'Recent classes in search, unsent forms.',
           tgl('set-c-history', 'Remember recent classes and drafts', cp.history)),
         row('Unsent drafts', drafts_ ? `${drafts_} half-written form${drafts_ === 1 ? '' : 's'} or comment${drafts_ === 1 ? '' : 's'}, saved so you don’t lose them.` : 'Nothing saved. Forms and comments you start are kept here until you send them.',
           `<button type="button" class="btn ghost small" id="set-drafts" ${drafts_ ? '' : 'disabled'}>Delete drafts</button>`),
@@ -761,7 +760,7 @@ const pages = {
         row('What’s saved right now', saved.length ? `${saved.length} item${saved.length === 1 ? '' : 's'} in this browser.` : 'Nothing. This browser has no Wilkipedia data.',
           saved.length ? `<details class="set-keys"><summary>Show the list</summary><ul>${saved.map(([label, g, k]) =>
             `<li><span>${esc(label)}</span><code translate="no">${esc(k)}</code><em class="g-${g}">${GROUP[g] || 'Other'}</em></li>`).join('')}</ul></details>` : '', true),
-        row('Reset all settings', 'Theme, text size, motion, language, class colour and the rest go back to normal. Your account and drafts are kept.',
+        row('Reset all settings', 'Your account and drafts are kept.',
           '<button type="button" class="btn ghost danger small" id="set-reset">Reset</button>'),
         row('Delete everything', 'Removes every setting, draft and choice this site saved in this browser, and turns translation off. You stay signed in.',
           '<button type="button" class="btn ghost danger small" id="set-c-clear">Delete</button>'),
@@ -1002,7 +1001,7 @@ const pages = {
           return `<li class="${quiet ? 'quiet' : ''} ${state}"><span class="tt-time">${clock(a)}</span><span class="tt-p">${n ? `P${n}` : esc(label)}</span>
             <span class="tt-what">${n ? (what ? (quiet ? esc(what) : link(what)) : '<span class="meta">—</span>') : ''}</span>${state === 'now' ? '<span class="tt-now">Now</span>' : ''}</li>`;
         }).join('');
-        $('#t-today').innerHTML = `<header class="tt-h"><h2>${esc(when)}</h2><p class="sec-sub">${esc(plan.label)}${room ? ` · Room ${esc(room)}` : ''}. From the ${esc(list[0].year)} room schedule and the school’s bell schedule.</p></header><ol class="tt-list">${rows}</ol>`;
+        $('#t-today').innerHTML = `<header class="tt-h"><h2>${esc(when)}</h2><p class="sec-sub">${esc(plan.label)}${room ? ` · Room ${esc(room)}` : ''}</p></header><ol class="tt-list">${rows}</ol>`;
         $('#t-today').hidden = false;
       }
     }
