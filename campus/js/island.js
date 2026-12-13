@@ -226,8 +226,11 @@ export function buildIsland(scene) {
   const tmp = new THREE.Color();
   // how deep the underside reaches at this angle and fraction of the way out: a soft bowl with lumps
   const depthAt = (a, f) => {
-    const lump = 1 + 0.22 * Math.sin(a * 3 + 1.3) + 0.14 * Math.sin(a * 7 - f * 6) + 0.1 * Math.sin(a * 13 + f * 11);
-    return 8 + 46 * Math.pow(Math.max(0, 1 - f * f), 0.75) * lump;
+    // an upside-down mountain: a rounded shoulder near the rim, then a long uneven peak hanging down, with ridges
+    const lump = 1 + 0.16 * Math.sin(a * 3 + 1.3) + 0.12 * Math.sin(a * 7 - f * 6) + 0.08 * Math.sin(a * 13 + f * 11);
+    const ridge = 1 + 0.18 * Math.pow(Math.abs(Math.sin(a * 5 + f * 4)), 3) * f;
+    const g = Math.max(0, 1 - f);
+    return (8 + 34 * Math.pow(Math.max(0, 1 - f * f), 0.75) + 125 * Math.pow(g, 1.6)) * lump * ridge;
   };
   const rockCol = (d) => tmp.copy(d < 3 ? soil : d < 24 ? top : mid).lerp(d < 24 ? mid : deep, d < 3 ? 0 : d < 24 ? (d - 3) / 21 : Math.min(1, (d - 24) / 36));
   const place = (a, f) => { const [rx, rz] = radial(a); return [cx + (rx - cx) * f, cz + (rz - cz) * f]; };

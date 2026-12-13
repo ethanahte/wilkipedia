@@ -1152,8 +1152,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     anything compiles, so every built-in material (shadow passes too) discards what lies outside ISLAND above y −6;
     `NO_ISLAND_CLIP` exempts a material. `buildIsland()` (island.js) makes the island's body out of
     PARTICLES (Ethan 2026-12-12: "粒子效果… 几万个粒子组成的"; he rejected copying his reference pictures and any drawn
-    lines; then "more 实… the inside also"): ~150k points, a third filling the inside, a grass-green edge; the underside is a shallow lumpy bowl, not a
-    point (Ethan 2026-12-12: not an upside-down pyramid), and grains keep falling from all of it like snow, swaying and
+    lines; then "more 实… the inside also"): ~150k points, a third filling the inside, a grass-green edge; the underside is an upside-down mountain
+    (`depthAt`: a rounded shoulder by the rim, then a long uneven ridged peak ~165 m down; Ethan first said not a plain
+    pyramid, then 'longer'), and grains keep falling from all of it like snow, swaying and
     fading as they go (`DUST`); no hard line between rock and snow (Ethan): the lowest rock grains loosen, the snow starts
     inside the rock and falls slowly at first (150·u^1.8), so the density thins steadily downward, the creek's two exits as streams of falling points (`FALL`), and eight floating clusters that bob. One
     ShaderMaterial (`pointsMat`, sized in metres via `PT.uScale`, shimmer, twinkle, `uSpread` burst, and the cursor through the air: `flow.js` is a tiny 2D fluid over the screen (96×60, on the CPU,

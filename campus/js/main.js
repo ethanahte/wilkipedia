@@ -464,7 +464,7 @@ async function boot() {
     tilt += (tiltWant - tilt) * Math.min(1, dt * 3);
     // on the home page the island sits low, under the title; the shift eases away as you fly in
     heroShift += ((controls.hero ? 1 : 0) - heroShift) * Math.min(1, dt * 2.5);
-    if (heroShift > 0.002) camera.setViewOffset(innerWidth, innerHeight, 0, -innerHeight * 0.2 * heroShift, innerWidth, innerHeight);
+    if (heroShift > 0.002) camera.setViewOffset(innerWidth, innerHeight, 0, -innerHeight * 0.17 * heroShift, innerWidth, innerHeight);
     else if (camera.view?.enabled) camera.clearViewOffset();
     if (controls.hero) {   // turning again a moment after a drag
       idle = controls.pointers.size ? 0 : idle + dt;
