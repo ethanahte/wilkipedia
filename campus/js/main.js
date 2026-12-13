@@ -26,7 +26,7 @@ import { Controls } from './controls.js';
 import { loadRooms, rooms, byId, makeHighlight, placeHighlight, standFor } from './rooms.js';
 import { Post } from './post.js';
 import { Hud } from './hud.js';
-import { clipToIsland, buildIsland, buildSolidIsland, heroPoints, PT, WAKE } from './island.js';
+import { clipToIsland, buildIsland, buildFlat, heroPoints, PT, WAKE } from './island.js';
 import { makeFlow } from './flow.js';
 import { FRONT, BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS } from './layout.js';
 
@@ -38,7 +38,7 @@ const hud = new Hud(document.body);
 // the island, a click asks the page to fly in (the page answers with postMessage 'enter' / 'exit').
 const HERO = params.has('hero');
 if (HERO) document.body.classList.add('hero');
-clipToIsland();
+if (HERO) clipToIsland();   // (the ordinary map is a flat ground, no island: Ethan)
 
 function autoQuality() {
   try { const q = localStorage.getItem(QKEY); if (q) return q; } catch { /* storage off */ }
@@ -114,7 +114,7 @@ async function boot() {
   steps.push(['Hanging the signs', () => buildLandmarks(W, decals, fontFamily)]);
   steps.push(['Setting down the portables', () => buildPortables(W, decals)]);
   steps.push(['Planting the cedar', () => buildQuad(W, decals)]);
-  steps.push(['Raising the island', () => { buildProps(W, scene, quality, M); island = HERO ? buildIsland(scene) : buildSolidIsland(scene); }]);
+  steps.push(['Raising the island', () => { buildProps(W, scene, quality, M); island = HERO ? buildIsland(scene) : buildFlat(scene); }]);
   let island = null;
   let sky, clouds, birds, flags, leaves, rain, ripples, pools, cones;
   steps.push(['Letting the clouds in', () => {
