@@ -276,7 +276,7 @@ STORAGE_GATE = ("<script>try{(function(){var L=localStorage,S=Storage.prototype,
 # Applies a saved night-mode choice before first paint, so pages never flash.
 THEME_BOOT = ("<script>try{var d=document.documentElement,t=localStorage.getItem('wilkipedia-theme'),"
               "c=localStorage.getItem('wilkipedia-class-applied');if(t)d.dataset.theme=t;if(c)d.dataset.class=c;"
-              "['text','motion','bell','fab','avatars','homebg'].forEach(function(k){var v=localStorage.getItem('wilkipedia-'+k);if(v)d.dataset[k]=v})"
+              "['text','motion','bell','fab','avatars','homebg'].forEach(function(k){var v=localStorage.getItem('wilkipedia-'+k);if(v)d.dataset[k]=v});if(!d.dataset.homebg)d.dataset.homebg='plain'"
               "}catch(e){}</script>")
 
 
@@ -452,9 +452,6 @@ def course_row(c, r):
 # ─────────────────────────── pages ───────────────────────────
 
 def build_home(depts, courses, teachers):
-    _acts = json.loads((DATA / "activities.json").read_text())
-    n_clubs = len(_acts.get("clubs", []))
-    n_rooms = sum(1 for r in json.loads((DATA / "map.json").read_text())["rooms"] if r["kind"] == "classroom")
     # The home page as an editorial front page (Ethan 2026-10-24: "more simple… be creative, more 高级, but fit
     # the overall theme"). A cover over the campus (the date, a two-voice headline, one search, the note, and an
     # "at a glance" line: now / lunch / newest guide), then one ivory sheet on a Swiss grid with numbered
@@ -464,8 +461,7 @@ def build_home(depts, courses, teachers):
   <h1 id="hero-h" class="sr-only">Wilkipedia: Wilcox High School</h1>
   <div class="hx-body">
     <a class="hx-live" id="hx-live" href="bell/countdown/"><i class="hx-dot"></i><span id="hx-what">Bell schedule</span><b class="hx-fig" id="hx-fig"></b></a>
-    <p class="hx-title" id="hx-hello" aria-hidden="true">Hello, Charger.</p>
-    <p class="hx-counts"><a href="subjects/"><b>{len(courses)}</b> classes</a><a href="teachers/"><b>{len(teachers)}</b> teachers</a><a href="clubs/"><b>{n_clubs}</b> clubs</a><a href="map/"><b>{n_rooms}</b> rooms</a></p>
+    <p class="hx-title" id="hx-hello" aria-hidden="true">Hello, <em>Charger</em>.</p>
     <form class="big-search hx-search" action="search/" role="search">
       <div class="big-search-field">{ICONS["search"]}<input name="q" id="home-q" type="search" placeholder="Search anything…" aria-label="Search classes, teachers, clubs and teams" autocomplete="off">
       <div id="home-results" class="results-pop" role="listbox" hidden></div></div>

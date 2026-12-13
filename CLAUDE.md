@@ -1169,7 +1169,13 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
 - The home page (`body.home`) hides the header search: its big hero search replaces it.
 - **Home page background** is a reader setting (Settings → Pages; `homebg` in
   PREF_DEFAULTS, `html[data-homebg]`). There are three choices:
-  - 'pano', the default: the quad turning slowly all the way round, like a
+  - **'plain' = the line drawing, the default since 2026-12-12** (Ethan: "only the line drawing… keep that"; THEME_BOOT
+    sets `data-homebg="plain"` when nothing is stored). `assets/js/sketch.js` draws it in the browser from
+    home-scene.webp: XDoG ink lines at 2× (1.5× on phones; canvas blurs under ~1px give no lines at all), a light pencil
+    tone, and watercolour washes only where the painting is colourful, in blotches. Night redraws it as light lines on
+    charcoal. Settings for the look are `P` in sketch.js (`__sketch.P` + `__sketch.redraw()` to tune live). The old
+    no-image "plain" is gone.
+  - 'pano' (the default until 2026-12-12): the quad turning slowly all the way round, like a
     game's title screen (Ethan). `assets/js/pano.js` looks up a cube map in
     one WebGL full-screen triangle (no three.js on the home page). It starts
     facing east and turns once every 150 s, stops turning with reduced
@@ -1209,7 +1215,6 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
       headless Chrome over CDP (`--remote-debugging-port`, Input.dispatchMouseEvent /
       dispatchTouchEvent) gave reliable frames.
   - 'paint': the painted courtyard (`body.home::before`).
-  - 'plain': no image and no frosted panels, the original white home page.
 
   The cube faces in `assets/img/pano/` (`day`/`night`, n e s w u d) come in
   three sizes: `-lg` 2048 px for big high-density screens, 1536 (no suffix)
@@ -1699,12 +1704,12 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   - **Home page, an editorial front page (2026-10-24).** Ethan: "more simple, don't remove any function", then
     "not good, be creative, more 高级, fit the theme". Replaced the first simplified version. Two places:
     `.hx`, a cover over the campus background: **an illustrated cover** (Ethan 2026-12-12, from his references: Fantasy Valley, Haven,
-    Dorsia, Paris, a cozy writing app; the clock face tried the same day was replaced). Ivory paper at the top fades into
-    the background picture, so the school rises out of the page. On the paper: a live chip (what's on, counting down to
-    the second, links to the countdown), a greeting that follows the time of day ("Good evening, Charger." or your first
-    name), real counts with gold figures linking to their pages (built from the data files), and the pill search. The
-    plain background shows the painting as a soft pencil sketch. `heroLive()` in pages.js; the h1 is `sr-only`. Next
-    (Ethan): the 3D campus itself as a background you can drag, double-click to walk in while the rest flies outward, an "at a
+    Dorsia, Paris, Not Nahid, a cozy writing app). Paper at the top fades into the background, so the school rises out of
+    the page. On the paper: a live chip (what's on, counting down to the second, links to the countdown), the greeting in
+    **Newsreader** ("Good evening, Charger." or your first name; the name in ochre gold, the words in warm ink, to match
+    the drawing; Ethan: the sans title was "boring"), and the pill search. No counts or other lines (Ethan: unnecessary).
+    `heroLive()` in pages.js; the h1 is `sr-only`. Next (Ethan): the 3D campus as a background you can drag, double-click
+    to walk in while the rest flies outward, an "at a
     glance" frosted line (now · lunch · newest guide) filled by `glance()` in pages.js from the bell strip, the
     cafeteria and the guide list as they render (MutationObserver; nothing fetched twice). Then `.hx-sheet`, one
     ivory sheet on a Swiss grid of `.hs-row`s, a sticky label column (italic serif numeral + small-cap title) and
