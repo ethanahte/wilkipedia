@@ -303,33 +303,36 @@ async function homeGuides(data, name, mineMod) {
 
 // The cover's date and its "at a glance" line (2026-10-24): what's on now, the next meal and the newest guide,
 // read from the bell strip, the cafeteria and the guide list as they draw (nothing fetched twice).
-// The cover's live dial (Ethan 2026-12-12: no title, "simple but entertaining"): where the school day is, to the
-// second. A chip (what's on), the time left as big light figures, the elapsed share as a gold arc round a ring of
-// 60 ticks and as a thin bar. Off days count down to the next first bell.
+// The cover (Ethan 2026-12-12, after his illustrated-hero references): a greeting that follows the time of day (and your
+// first name when signed in), and a chip that says what's on and counts it down to the second.
 async function heroLive() {
+  const hello = $('#hx-hello');
+  if (hello) {
+    const part = () => { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : h < 22 ? 'Good evening' : 'Up late'; };
+    const say = (u) => {
+      const first = u && u.name && u.name !== 'New member' ? u.name.trim().split(/\s+/)[0] : '';
+      hello.textContent = `${part()}, ${first || 'Charger'}.`;
+    };
+    say(s.user?.()); s.onAuth?.(() => say(s.user?.()));
+  }
   const el = $('#hx-live'); if (!el) return;
   const bell = await loadBell().catch(() => null); if (!bell) return;
-  const what = $('#hx-what', el), fig = $('#hx-fig', el), ticks = $$('.hx-ticks line', el);
-  let lit = null;
+  const what = $('#hx-what', el), fig = $('#hx-fig', el);
   const short = (n) => periodName(n.replace(/\s*\+.*$/, ''));
   const day = (d) => d.toLocaleDateString('en-US', { weekday: 'long' });
   const tick = () => {
     const now = new Date(), p = phaseAt(bell, now);
-    let label, left = null, share = 0;
-    if (p.kind === 'period') { label = `${short(p.cur[0])} · until ${clock(p.cur[2])}`; left = p.end - p.s; share = (p.s - p.start) / (p.end - p.start); }
-    else if (p.kind === 'passing') { label = `Passing · ${short(p.next[0])} at ${clock(p.next[1])}`; left = p.end - p.s; share = (p.s - p.start) / (p.end - p.start); }
-    else if (p.kind === 'before') { label = `First bell · ${clock(p.next[1])}`; left = p.end - p.s; share = Math.max(0, (p.s - p.start) / (p.end - p.start)); }
+    let label, left = null;
+    if (p.kind === 'period') { label = `${short(p.cur[0])} · until ${clock(p.cur[2])}`; left = p.end - p.s; }
+    else if (p.kind === 'passing') { label = `Passing · ${short(p.next[0])} at ${clock(p.next[1])}`; left = p.end - p.s; }
+    else if (p.kind === 'before') { label = `First bell ${clock(p.next[1])}`; left = p.end - p.s; }
     else if (p.plan.adjusted) label = 'Adjusted schedule today';
     else if (p.to) { label = `No school · ${day(p.nextDay)} ${clock(p.nextPlan.periods[0][1])}`; left = (p.to - now) / 1000; }
     else label = 'No school';
     el.dataset.kind = p.kind;
     if (what.textContent !== label) what.textContent = label;
-    fig.textContent = left == null ? '' : figures(left);
+    fig.textContent = left == null ? '' : `${p.kind === 'off' ? 'in ' : ''}${figures(left)}${p.kind === 'off' ? '' : ' left'}`;
     fig.hidden = left == null;
-    el.style.setProperty('--p', (Math.min(1, Math.max(0, share)) * 100).toFixed(2));
-    // one tick lights up each second, like a second hand (not with reduced motion)
-    lit?.classList.remove('now'); lit = lessMotion() ? null : ticks[now.getSeconds()]; lit?.classList.add('now');
-    el.classList.toggle('last', left != null && left <= 60 && p.kind !== 'off');
   };
   tick(); setInterval(tick, 1000);
 }

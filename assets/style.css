@@ -5650,75 +5650,63 @@ body:has(.look-fresh) .c-main > .c-sec:not([hidden]) > h2::before, :root[data-th
   padding: 0 !important; background: none !important; border-radius: 0 !important; color: var(--m-deep) !important; font-weight: 500 !important; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body:has(.look-fresh) .c-main > .c-sec:not([hidden]) > h2::before { background: none !important; color: var(--m-deep) !important; } }
 
-/* Home cover: the live dial (Ethan 2026-12-12: no title, "simple but entertaining… fits every background", after the
-   calm-kit references: a pill search, a progress bar, a status chip, lots of air, no cards). One centred column on the
-   picture: a chip with what's on, the time left in big light figures inside a ring of 60 ticks whose elapsed share is
-   a gold arc, a thin bar, the pill search, then one quiet line (lunch · newest guide). pages.js heroLive(). */
-body.home .hx { display: flex; flex-direction: column; justify-content: center; align-items: center; overflow-x: clip;
-  min-height: calc(100svh - 128px); padding: var(--sp-9) var(--hx-pad) calc(var(--sp-8) + 40px); text-align: center; isolation: isolate; }
-body.home .hx::before { background: linear-gradient(0deg, rgba(18, 16, 13, .45), transparent 40%), rgba(18, 16, 13, .12); }
-body.home .hx-body { display: flex; flex-direction: column; align-items: center; width: min(600px, 100%); max-width: none; padding: 0; align-self: auto; }
-/* the dial */
-.hx-live { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: var(--sp-8) 0 var(--sp-8); margin-bottom: var(--sp-2);
-  color: inherit !important; text-decoration: none !important; --p: 0; --tick: rgba(255, 255, 255, .55); --arc: var(--gold, #f5c518); }
-.hx-dial { position: absolute; left: 50%; top: 50%; z-index: -1; width: clamp(300px, 34vw, 420px); height: auto; transform: translate(-50%, -50%); overflow: visible; pointer-events: none; }
-.hx-ticks { filter: drop-shadow(0 0 3px rgba(0, 0, 0, .35)); }
-.hx-ticks line { stroke: var(--tick); stroke-width: .8; stroke-linecap: round; opacity: .75; transition: stroke .5s, opacity .5s; }
-.hx-ticks line.maj { stroke-width: 1.5; opacity: 1; }
-.hx-ticks line.now { stroke: var(--arc); opacity: 1; stroke-width: 1.8; transition: none; }
-.hx-arc { fill: none; stroke: var(--arc); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: calc(var(--p) * 1) 100;
-  transform: rotate(-90deg); transform-origin: 100px 100px; transition: stroke-dasharray 1s linear; filter: drop-shadow(0 0 4px rgba(245, 197, 24, .45)); }
-.hx-live[data-kind="off"] .hx-arc { opacity: 0; }
-.hx-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 12px; border-radius: 999px; font: 500 var(--fs-sm)/1.3 var(--sans);
-  background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .28); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-.hx-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--arc); box-shadow: 0 0 0 0 rgba(245, 197, 24, .6); animation: hx-pulse 2.4s ease-out infinite; }
-.hx-live[data-kind="off"] .hx-dot { background: rgba(255, 255, 255, .7); animation: none; }
-@keyframes hx-pulse { 0% { box-shadow: 0 0 0 0 rgba(245, 197, 24, .55); } 70%, 100% { box-shadow: 0 0 0 9px rgba(245, 197, 24, 0); } }
-.hx-fig { font: 200 clamp(3.2rem, 6.4vw, 5.2rem)/1 var(--sans); letter-spacing: -.045em; font-variant-numeric: tabular-nums; text-shadow: 0 2px 30px rgba(0, 0, 0, .25); }
-.hx-live.last .hx-fig { color: var(--arc); }
-.hx-bar { position: relative; width: min(220px, 60vw); height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .22); overflow: hidden; }
-.hx-bar i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(calc(var(--p) / 100)); background: var(--arc); border-radius: inherit; transition: transform 1s linear; }
-.hx-live[data-kind="off"] .hx-bar { display: none; }
-.hx-live:hover .hx-chip { background: rgba(255, 255, 255, .22); }
-/* the face: a frosted disc the same size as the ring, so the ring reads on any picture */
-.hx-live::before { content: ""; position: absolute; left: 50%; top: 50%; z-index: -2; width: clamp(300px, 34vw, 420px); aspect-ratio: 1; border-radius: 50%;
-  transform: translate(-50%, -50%); background: radial-gradient(circle, rgba(18, 16, 13, .42), rgba(18, 16, 13, .24) 70%);
-  -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), 0 30px 80px -30px rgba(0, 0, 0, .5); }
-:root[data-homebg="plain"] .hx-live::before { background: radial-gradient(circle at 50% 35%, #fff, #f6f2ea 75%); -webkit-backdrop-filter: none; backdrop-filter: none;
-  box-shadow: 0 40px 80px -40px rgba(70, 52, 20, .35), 0 2px 6px rgba(70, 52, 20, .06), inset 0 1px 0 #fff, inset 0 0 0 1px rgba(70, 52, 20, .06); }
-:root[data-homebg="plain"][data-theme="dark"] .hx-live::before { background: radial-gradient(circle at 50% 35%, #26231f, #1b1916 75%); box-shadow: 0 40px 80px -40px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 0 0 1px rgba(255, 255, 255, .06); }
-@media (max-width: 760px) { .hx-live::before { width: min(86vw, 330px); } }
-/* the pill search (kit: icon, field, a divider, a round dark button) */
-body.home .hx-search { width: 100%; margin: 0; padding: 6px; border-radius: 999px; background: rgba(255, 255, 255, .96); box-shadow: 0 24px 50px -24px rgba(0, 0, 0, .55), 0 0 0 1px rgba(0, 0, 0, .04); }
-body.home .hx-search .big-search-field > input { height: 50px; padding-left: 48px; font-size: 1.05rem; border-radius: 999px !important; }
+/* Home cover, illustrated (Ethan 2026-12-12, from his references: Fantasy Valley, Haven, Dorsia, Paris, a cozy
+   writing app). Ivory paper at the top fades into the campus scene below, so the school rises out of the page. On the
+   paper: a live chip, a greeting that follows the time of day ("Good afternoon, Charger." / your first name), a line
+   of real counts with gold figures, and the pill search. The plain background gets the painting as a soft pencil
+   sketch instead of nothing. pages.js heroLive(). */
+body.home { --hx-paper: #f7f4ee; --hx-ink: #24211d; --hx-soft: #6f685d; --hx-gold: #a77f12; }
+:root[data-theme="dark"] body.home { --hx-paper: #141311; --hx-ink: #f1ece3; --hx-soft: #a59d90; --hx-gold: #e2b93b; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body.home { --hx-paper: #141311; --hx-ink: #f1ece3; --hx-soft: #a59d90; --hx-gold: #e2b93b; } }
+body.home .hx { display: flex; flex-direction: column; justify-content: flex-start; align-items: center; overflow-x: clip; isolation: isolate;
+  min-height: calc(100svh - 64px); max-height: none; padding: clamp(40px, 9vh, 96px) var(--hx-pad) 0; text-align: center; color: var(--hx-ink); }
+/* the paper, fading into the picture */
+body.home .hx::before { display: block; background: linear-gradient(180deg, var(--hx-paper) 0%, var(--hx-paper) 30%,
+  color-mix(in srgb, var(--hx-paper) 80%, transparent) 40%, color-mix(in srgb, var(--hx-paper) 28%, transparent) 54%, transparent 66%); }
+body.home .hx-body { display: flex; flex-direction: column; align-items: center; width: min(960px, 100%); max-width: none; padding: 0; align-self: auto; }
+/* the live chip (Haven's pill) */
+.hx-live { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 12px; border-radius: 999px; margin-bottom: var(--sp-5);
+  font: 500 var(--fs-sm)/1.3 var(--sans); color: var(--hx-ink) !important; text-decoration: none !important;
+  background: color-mix(in srgb, var(--hx-paper) 70%, #fff); box-shadow: 0 1px 2px rgba(40, 30, 10, .06), 0 0 0 1px color-mix(in srgb, var(--hx-ink) 10%, transparent); transition: transform .2s; }
+:root[data-theme="dark"] .hx-live { background: #211f1b; }
+.hx-live:hover { transform: translateY(-1px); }
+.hx-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold, #f5c518); animation: hx-pulse 2.4s ease-out infinite; }
+.hx-live[data-kind="off"] .hx-dot { background: var(--hx-soft); animation: none; }
+@keyframes hx-pulse { 0% { box-shadow: 0 0 0 0 rgba(245, 197, 24, .55); } 70%, 100% { box-shadow: 0 0 0 8px rgba(245, 197, 24, 0); } }
+.hx-fig { font-weight: 500; color: var(--hx-soft); font-variant-numeric: tabular-nums; }
+.hx-fig::before { content: "·"; margin-right: 8px; }
+/* the greeting */
+.hx-title { margin: 0; font: 500 clamp(2.6rem, 6.4vw, 5.4rem)/1.02 var(--sans); letter-spacing: -.045em; color: var(--hx-ink); text-wrap: balance;
+  animation: hx-rise .8s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes hx-rise { from { opacity: 0; transform: translateY(12px); } }
+/* the counts (Paris / Dorsia: gold figures) */
+.hx-counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 26px; margin: var(--sp-4) 0 var(--sp-6); font: 400 var(--fs-md, 1rem)/1.5 var(--sans); }
+.hx-counts a { color: var(--hx-soft) !important; text-decoration: none !important; }
+.hx-counts b { margin-right: 5px; font-weight: 600; color: var(--hx-gold); font-variant-numeric: tabular-nums; }
+.hx-counts a:hover { color: var(--hx-ink) !important; }
+/* the pill search (Fantasy Valley: white pill, dark round button) */
+body.home .hx-search { width: min(620px, 100%); margin: 0; padding: 6px; border-radius: 999px; background: #fff;
+  box-shadow: 0 18px 44px -20px rgba(40, 30, 10, .35), 0 0 0 1px rgba(40, 30, 10, .07); }
+body.home .hx-search .big-search-field > input { height: 50px; padding-left: 48px; font-size: 1.05rem; border-radius: 999px !important; color: #2f2c28; }
 body.home .hx-search .big-search-field > svg { left: 18px; }
 body.home .hx-search .btn { height: 50px; padding: 0 24px; border-radius: 999px !important; }
-/* one quiet line under it */
-body.home .hx-now { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; margin: var(--sp-5) 0 0; padding: 0; background: none !important; border: 0;
-  -webkit-backdrop-filter: none; backdrop-filter: none; }
-body.home .hx-now li + li { border: 0; }
-body.home .hx-now a { display: inline-flex; align-items: baseline; gap: 8px; max-width: 300px; min-width: 0; padding: 0 !important; color: inherit; }
-body.home .hx-now a:hover { background: none; }
-body.home .hx-now a, body.home .hx-now a :is(.hx-k, .hx-v) { text-decoration: none !important; }
-body.home .hx-now a:hover .hx-v { text-decoration: underline !important; text-underline-offset: 3px; }
-body.home .hx-k { flex: none; white-space: nowrap; font-size: .66rem; color: rgba(255, 255, 255, .75); }
-body.home .hx-v { font-weight: 500; text-shadow: 0 1px 12px rgba(0, 0, 0, .3); }
-/* plain background: ink on paper, the ring in soft grey, a warm glow behind it so it isn't bare */
-:root[data-homebg="plain"] body.home .hx { color: var(--f-ink); min-height: calc(100svh - 200px); }
-:root[data-homebg="plain"] body.home .hx::before { display: block; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--gold, #f5c518) 14%, transparent), transparent 42%); }
-:root[data-homebg="plain"] .hx-live { --tick: var(--f-ink); --arc: #c9a227; }
-:root[data-homebg="plain"] .hx-ticks line { opacity: .22; }
-:root[data-homebg="plain"] .hx-ticks line.maj { opacity: .45; }
-:root[data-homebg="plain"] .hx-chip { background: var(--f-panel, #fff); border-color: var(--f-line); -webkit-backdrop-filter: none; backdrop-filter: none; }
-:root[data-homebg="plain"] .hx-fig, :root[data-homebg="plain"] body.home .hx-v { text-shadow: none; }
-:root[data-homebg="plain"] .hx-bar { background: var(--f-line); }
-:root[data-homebg="plain"] body.home .hx-k { color: var(--f-soft, var(--muted)); }
-:root[data-homebg="plain"] body.home .hx-search { box-shadow: 0 18px 40px -22px rgba(40, 32, 20, .35), 0 0 0 1px var(--f-line); }
-@media (prefers-reduced-motion: reduce) { .hx-dot { animation: none; } .hx-arc, .hx-bar i { transition: none; } }
-:root[data-motion="reduce"] .hx-dot { animation: none; }
+:root[data-theme="dark"] body.home .hx-search { background: #2a2722; box-shadow: 0 18px 44px -20px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .16); }
+:root[data-theme="dark"] body.home .hx-search .big-search-field > input { color: #f1ece3; }
+/* the sheet starts lower, so more of the scene shows */
+body.home .hx-sheet { margin-top: 0; }
+/* plain: the painting as a soft pencil sketch rising out of the paper */
+:root[data-homebg="plain"] body.home::before { content: ""; display: block; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: url(img/home-scene.webp) center 70% / cover no-repeat; filter: grayscale(1) sepia(.18) contrast(1.25) brightness(1.18); opacity: .42; }
+:root[data-homebg="plain"][data-theme="dark"] body.home::before { background-image: url(img/home-scene-night.webp); filter: grayscale(1) contrast(1.1) brightness(.9); opacity: .3; }
+@media (max-width: 700px) { :root[data-homebg="plain"] body.home::before { background-image: url(img/home-scene-800.webp); } }
+:root[data-homebg="plain"] body.home .hx { min-height: calc(100svh - 64px); }
+:root[data-homebg="plain"] body.home .hx::before { display: block; }
+@media (prefers-reduced-motion: reduce) { .hx-dot, .hx-title { animation: none; } }
+:root[data-motion="reduce"] :is(.hx-dot, .hx-title) { animation: none; }
 @media (max-width: 760px) {
-  body.home .hx { padding: var(--sp-7) 16px calc(var(--sp-7) + 40px); min-height: min(calc(100svh - 150px), 600px); }
-  .hx-dial { width: min(86vw, 330px); }
+  body.home .hx { padding: 40px 16px 0; min-height: min(calc(100svh - 56px), 640px); }
+  body.home .hx::before { background: linear-gradient(180deg, var(--hx-paper) 0%, var(--hx-paper) 44%, color-mix(in srgb, var(--hx-paper) 70%, transparent) 56%, transparent 74%); }
+  .hx-counts { gap: 2px 12px; font-size: .84rem; }
+  .hx-counts b { margin-right: 3px; }
   body.home .hx-search .btn { padding: 0 18px; }
-  body.home .hx-now { flex-direction: column; align-items: center; }
 }

@@ -1698,12 +1698,13 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     Gotcha fixed in doodles.py: the per-tone highlighter vars (`--mk-*`) must go in the first (day) block.
   - **Home page, an editorial front page (2026-10-24).** Ethan: "more simple, don't remove any function", then
     "not good, be creative, more 高级, fit the theme". Replaced the first simplified version. Two places:
-    `.hx`, a cover over the campus background: **a live clock face, then the search** (Ethan 2026-12-12: no title, "simple but
-    entertaining, fits every background", from his calm-kit references; the h1 is `sr-only`). `heroLive()` in pages.js uses
-    bell.js `phaseAt`/`figures`: a chip (what's on, until when), the time left in big light figures, the period's elapsed share
-    as a gold arc round 60 ticks (one tick lights gold each second) and a thin bar; off days count down to the next first
-    bell. It sits on a round face: frosted glass on the pictures, a raised ivory disc on the plain background (dark at
-    night). Then a pill search crossing the face's foot, and `#hx-now`, an "at a
+    `.hx`, a cover over the campus background: **an illustrated cover** (Ethan 2026-12-12, from his references: Fantasy Valley, Haven,
+    Dorsia, Paris, a cozy writing app; the clock face tried the same day was replaced). Ivory paper at the top fades into
+    the background picture, so the school rises out of the page. On the paper: a live chip (what's on, counting down to
+    the second, links to the countdown), a greeting that follows the time of day ("Good evening, Charger." or your first
+    name), real counts with gold figures linking to their pages (built from the data files), and the pill search. The
+    plain background shows the painting as a soft pencil sketch. `heroLive()` in pages.js; the h1 is `sr-only`. Next
+    (Ethan): the 3D campus itself as a background you can drag, double-click to walk in while the rest flies outward, an "at a
     glance" frosted line (now · lunch · newest guide) filled by `glance()` in pages.js from the bell strip, the
     cafeteria and the guide list as they render (MutationObserver; nothing fetched twice). Then `.hx-sheet`, one
     ivory sheet on a Swiss grid of `.hs-row`s, a sticky label column (italic serif numeral + small-cap title) and
