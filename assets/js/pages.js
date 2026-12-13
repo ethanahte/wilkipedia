@@ -336,11 +336,11 @@ function glance() {
     // your class when your schedule knows it (mine.js #my-now), else the bell's period
     const mine = $('#my-now:not([hidden]) span');
     const now = (mine?.textContent || $('#bell .bell-status')?.textContent || '').replace(/\s+/g, ' ').replace(/^(Now:|You’re in)\s*/, '').trim();
-    const dish = $('#next-meal .nm-tiles .nm-name') || $('#next-meal .nm-lhead ~ .nm-row .nm-dish');   // lunch, never breakfast
-    const meal = dish && $('#next-meal .nm-days [aria-selected="true"]')?.textContent.trim();
+    const dish = $('#next-meal .cf-dishes .cf-name');   // lunch, never breakfast
+    const meal = dish && $('#next-meal .cf-days [aria-selected="true"]')?.textContent.trim();
     const guide = $('#home-guides .hg-row');
     const item = (k, v, href) => `<li><a href="${href}"><span class="hx-k">${k}</span><span class="hx-v">${esc(v)}</span></a></li>`;
-    box.innerHTML = [dish && item(meal ? `Lunch · ${meal}` : 'Lunch', [...dish.childNodes].filter((n) => n.nodeType === 3 || !n.matches?.('.diet, abbr, .nm-i, [class*="tag"], [title]')).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim(), '#today'),
+    box.innerHTML = [dish && item(meal ? `Lunch · ${meal}` : 'Lunch', [...dish.childNodes].filter((n) => n.nodeType === 3 || !n.matches?.('.diet, abbr, [class*="tag"], [title]')).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim(), '#today'),
       guide && item('New guide', $('.hg-title', guide).textContent.trim(), guide.getAttribute('href'))].filter(Boolean).join('');
   };
   const mo = new MutationObserver(() => { clearTimeout(mo.t); mo.t = setTimeout(paint, 60); });

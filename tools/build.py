@@ -1199,7 +1199,6 @@ def build_static(courses):
     page("menu/", "Cafeteria menu", """
 <h1>Cafeteria menu</h1>
 <div id="menu-app">
-  <p class="mn-src"><a class="official-link" href="https://www.schoolnutritionandfitness.com/webmenus2/#/view?id=6a7f7a63fe03f3701a08feef&amp;siteCode=2714" target="_blank" rel="noopener">View the original on the district’s menu site ↗</a></p>
   <div class="menu-bar">
     <div class="seg" id="menu-which" role="radiogroup" aria-label="Meal">
       <button type="button" role="radio" data-which="breakfast">Breakfast</button>
@@ -1209,7 +1208,7 @@ def build_static(courses):
       <b id="week-label" translate="no"></b><button type="button" class="week-btn" id="next-week" aria-label="Next week">›</button>
       <button type="button" class="chip" id="this-week">This week</button></div>
   </div>
-  <div id="mn-week" class="mn-week" role="tablist" aria-label="Day"></div>
+  <div id="mn-week" class="mz-week" role="tablist" aria-label="Day"></div>
   <div id="mn-filters" class="mn-filters" role="group" aria-label="Filter dishes"></div>
   <p id="mn-fnote" class="mn-fnote" aria-live="polite"></p>
   <div id="mn-view" class="mn-view" role="tabpanel"></div>

@@ -1480,33 +1480,36 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     means the district doesn't say. Never show null as "free of". allergen_milk is
     folded into dairy. The panel says "Contains …", "None marked by the district"
     or "Not listed by the district", always with "check with the cafeteria staff".
-  - **Menu page.** A week strip (each day's headline dish photo). The day's
-    changing dishes are photo cards and the regulars (`regularsIn`, ≥70% of the
-    week) a compact row. The other categories are "On the side" chips.
-    Show/Avoid filters dim rather than hide. Diet marks come from names
-    (V/VG/GF) and apply to main dishes only. An avoid-allergen the district
-    doesn't list for a dish gets a dashed border.
+  - **Redone 2026-12-13** (Ethan: "make the menu page better, including the menu section on the hero page"). The photo
+    leads and the frames go: a dish is its photo, its name and two figures. Styles: the "Cafeteria, redone" block at the
+    end of style.css (`.mz-*` for the page, `.cf-*` for the home card); the dead `.mn-day/.mn-card/.nm-*` rules were removed.
+  - **Menu page.** Breakfast/Lunch and the week arrows, then the week as a ruled strip (big date, weekday, the day's
+    headline dish; the chosen day has an ink rule on top, today a gold dot). The day's head gives lunch's times and,
+    today, "in 2 hr" / "on now". The changing dishes are photo cards with no frame (photo 4:3, name, cal · protein);
+    the regulars (`regularsIn`, ≥70% of the week) are "Most days", a row of small photos; the other categories are
+    "On the side", a ruled list of names with their calories and no icons. Show/Avoid filters dim rather than hide.
+    Diet marks come from names (V/VG/GF) and apply to main dishes only. An avoid-allergen the district doesn't list
+    for a dish gets a dashed outline. The district's link is in the footer line only.
   - **Dish panel.** Hover only previews (carbs · fat · sodium on the photo).
     Tap/click opens the panel: a right-side drawer, or a bottom sheet under 640px.
     It shows the photo, calories, a protein/carbs/fat calorie split
     (4/4/9 kcal per g), the nutrition table (`FACTS`), allergens, and the other
     days this week it's served.
   - **Links.** `menu/#lunch/2026-09-30[/<dish id>]` opens a day or a dish. The
-    home card's tiles and breakfast dishes link this way.
+    home card's photos and its Breakfast / Lunch labels link this way.
   - **Photos** are the district's 200px thumbnails (docs.isitesoftware.com): fine
     on cards, never shown large. A photo that fails to load becomes the dish's
-    `FOOD` icon.
-  The home page's "next meal" card (`mountNextMeal`, under the bell strip):
+    `FOOD` icon on the page, and a plain tile on the home card.
+  The home page's "next meal" card (`mountNextMeal`, in Today):
   - It shows today until that day's Lunch period ends (from `data/bell.json`),
     then the next school day. Tabs cover the next 5 menu days, all from one
-    two-week fetch per meal.
+    two-week fetch per meal (lunch with `{ photos: true }`: just `image_url1` added, not the full nutrition).
   - Most entrées repeat daily. A "regular" is an entrée on ≥70% of the fetched
     days (`REGULAR`). It's computed, never hand-listed. The day's changing lunch
-    entrées are tiles and the regulars are one line ("+N regulars" on phones).
-    Breakfast is a single line, shown until the first bell, with its regulars
-    folded behind "+N regulars".
-  - Today's lunch shows "in 2 hr 5 min" / "on now". Icons come from dish names
-    (`FOOD`, first match wins; 🍽️ otherwise). Only Entrées are shown; sides and
+    entrées are a row of square photos with names (six fit; more scroll, with a fade at the edge), the regulars one
+    "Most days" line. Breakfast is one line, shown until the first bell, its regulars as "+N regulars" linking to the
+    menu page.
+  - Today's lunch shows "in 2 hr 5 min" / "on now". No emoji on the card. Only Entrées are shown; sides and
     calories stay on the menu page.
 - **Clubs & sports**: `data/activities.json` is the official list scraped from the
   Wilcox site (see its `sources`/`notes`); students add details as `club`/`sport`

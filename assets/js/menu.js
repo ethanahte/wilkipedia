@@ -57,13 +57,13 @@ function toDish(p) {
 }
 
 // → { 'M/D/YYYY': { Entrees: [dish], ... } }. `full` adds photos, nutrition and allergens.
-export async function fetchMenu(which, start, end, { full = false } = {}) {
+export async function fetchMenu(which, start, end, { full = false, photos = false } = {}) {
   const res = await fetch(API, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       query: `query m($t: String!, $s: String!, $e: String!) { menuType(id: $t) {
-        items(start_date: $s, end_date: $e) { date product { ${full ? FULL : BASIC} } } } }`,
+        items(start_date: $s, end_date: $e) { date product { ${full ? FULL : photos ? `${BASIC} image_url1` : BASIC} } } } }`,
       variables: { t: MENUS[which].type, s: mdy(start), e: mdy(end) },
     }),
   });
@@ -157,7 +157,7 @@ export async function mountNextMeal(el) {
     const start = (today.periods || today.adjusted) && m < lunchEnd ? dayOnly(now) : nextSchoolDay(bell, now)[0];
     if (!start) { el.hidden = true; return; }
     const end = new Date(start); end.setDate(end.getDate() + 14);
-    const [lunch, breakfast] = await Promise.all([fetchMenu('lunch', start, end), fetchMenu('breakfast', start, end)]);
+    const [lunch, breakfast] = await Promise.all([fetchMenu('lunch', start, end, { photos: true }), fetchMenu('breakfast', start, end)]);
     // Up to 5 days from `start` that have a lunch posted (skips days off the bell data doesn't know)
     const days = [];
     for (let d = new Date(start), i = 0; i < 15 && days.length < 5; i++, d.setDate(d.getDate() + 1)) {
@@ -169,23 +169,21 @@ export async function mountNextMeal(el) {
     const tmr = new Date(now); tmr.setDate(tmr.getDate() + 1);
     const tab = (d) => (key(d) === key(now) ? relDay(0) : key(d) === key(tmr) ? relDay(1)
       : `${dateText(d, { weekday: 'short' })} ${d.getDate()}`);
-    const sep = '<i class="nm-sep" aria-hidden="true">·</i>';
-    const link = (which, d, x) => `${root}menu/#${which}/${iso(d)}/${encodeURIComponent(x.id)}`;
-    const inline = (x, href) => `<${href ? `a href="${href}"` : 'span'} class="nm-dish"><span class="nm-i" aria-hidden="true">${x.icon}</span>&#8288;${esc(x.name)}${x.tags.length ? ` ${diet(x.tags)}` : ''}</${href ? 'a' : 'span'}>`;
+    const link = (which, d, id) => `${root}menu/#${which}/${iso(d)}${id ? `/${encodeURIComponent(id)}` : ''}`;
+    const names = (list) => list.map((x) => `<span class="cf-n">${esc(x.name)}</span>`).join('<i aria-hidden="true"> · </i>');
     // The day's dishes, changing ones first; if everything is a regular, show it all as changing
     const split = (list, reg) => {
-      const all = list.map(dish);
-      const fresh = all.filter((x) => !reg.has(x.raw));
-      return fresh.length ? [fresh, all.filter((x) => reg.has(x.raw))] : [all, []];
+      const fresh = list.filter((x) => !reg.has(x.name));
+      return fresh.length ? [fresh, list.filter((x) => reg.has(x.name))] : [list, []];
     };
 
-    el.innerHTML = `<div class="nm-top">
-        <span class="nm-title">Cafeteria</span>
-        <div class="nm-days" role="tablist" aria-label="Day">${days.map((d, i) =>
+    el.innerHTML = `<div class="cf-top">
+        <span class="cf-title">Cafeteria</span>
+        <div class="cf-days" role="tablist" aria-label="Day">${days.map((d, i) =>
           `<button type="button" role="tab" data-i="${i}" aria-selected="${i === 0}" tabindex="${i ? -1 : 0}" translate="no">${tab(d)}</button>`).join('')}</div>
-        <a class="nm-full" href="${root}menu/">Full menu <span aria-hidden="true">→</span></a></div>
-      <div class="nm-body" role="tabpanel"></div>`;
-    const body = el.querySelector('.nm-body');
+        <a class="cf-full" href="${root}menu/">Full menu <span aria-hidden="true">→</span></a></div>
+      <div class="cf-body" role="tabpanel"></div>`;
+    const body = el.querySelector('.cf-body');
 
     const paint = (i) => {
       const d = days[i];
@@ -194,7 +192,7 @@ export async function mountNextMeal(el) {
       const plan = dayPlan(bell, d);
       const lp = lunchOf(plan);
       const firstBell = plan.periods?.[0]?.[1];
-      const [lFresh, lReg] = split(entrees(lunch[k]), regL);
+      const [fresh, reg] = split(entrees(lunch[k]), regL);
       const bList = entrees(breakfast[k]);
       const showB = bList.length && !(isToday && firstBell && m >= mins(firstBell));   // breakfast is over once class starts
       const [bFresh, bReg] = split(bList, regB);
@@ -205,51 +203,42 @@ export async function mountNextMeal(el) {
         when = m < a ? `in ${span(a - m)}` : m < b ? 'on now' : '';
       }
       body.innerHTML = `
-        ${showB ? `<div class="nm-row nm-bfast"><span class="nm-label">Breakfast</span>
-          <span class="nm-list">${bFresh.map((x) => inline(x, link('breakfast', d, x))).join(sep)}</span>
-          ${bReg.length ? `<button type="button" class="nm-more" aria-expanded="false" translate="no">${tr('+{n} regulars', { n: bReg.length })}</button>
-            <span class="nm-list nm-extra" hidden>${bReg.map((x) => inline(x)).join(sep)}</span>` : ''}</div>` : ''}
-        <div class="nm-row nm-lhead"><span class="nm-label">Lunch</span>
-          ${lp ? `<span class="nm-time">${clock(lp[1])}–${clock(lp[2])}</span>` : ''}
-          ${when ? `<span class="nm-when${when === 'on now' ? ' now' : ''}">${when}</span>` : ''}
-          ${lReg.length ? `<button type="button" class="nm-more nm-more-l" aria-expanded="false" translate="no">${tr('+{n} regulars', { n: lReg.length })}</button>` : ''}</div>
-        <ul class="nm-tiles">${lFresh.map((x, j) => `<li><a class="nm-tile" style="--i:${j}" href="${link('lunch', d, x)}">
-          <span class="nm-ic" aria-hidden="true">${x.icon}</span><span class="nm-name">${esc(x.name)}${x.tags.length ? ` ${diet(x.tags)}` : ''}</span></a></li>`).join('')}</ul>
-        ${lReg.length ? `<div class="nm-row nm-regulars" title="On the menu most days"><span class="nm-label">Regulars</span>
-          <span class="nm-list">${lReg.map((x) => inline(x)).join(sep)}</span></div>` : ''}`;
+        ${showB ? `<p class="cf-line"><a class="cf-label" href="${link('breakfast', d)}">Breakfast</a>
+          <span class="cf-list">${names(bFresh.map(dish))}${bReg.length ? `<i aria-hidden="true"> · </i><a class="cf-more" href="${link('breakfast', d)}">${tr('+{n} regulars', { n: bReg.length })}</a>` : ''}</span></p>` : ''}
+        <p class="cf-line cf-lhead"><a class="cf-label" href="${link('lunch', d)}">Lunch</a>
+          ${lp ? `<span class="cf-time">${clock(lp[1])}–${clock(lp[2])}</span>` : ''}
+          ${when ? `<span class="cf-when${when === 'on now' ? ' now' : ''}">${when}</span>` : ''}</p>
+        <ul class="cf-dishes${fresh.length > 6 ? ' many' : ''}">${fresh.map((x, j) => { const v = dish(x); return `<li><a class="cf-dish" style="--i:${j}" href="${link('lunch', d, x.id)}">
+          <span class="cf-ph">${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" decoding="async">` : ''}</span>
+          <span class="cf-name">${esc(v.name)}${v.tags.length ? ` ${diet(v.tags)}` : ''}</span></a></li>`; }).join('')}</ul>
+        ${reg.length ? `<p class="cf-line cf-reg"><span class="cf-label">Most days</span>
+          <span class="cf-list">${names(reg.map(dish))}</span></p>` : ''}`;
+      // a photo that won't load leaves the plain tile
+      body.querySelectorAll('.cf-ph img').forEach((img) => { img.onerror = () => img.remove(); });
     };
     paint(0);
 
-    const tabs = [...el.querySelectorAll('.nm-days [role=tab]')];
+    const tabs = [...el.querySelectorAll('.cf-days [role=tab]')];
     const pick = (i, focus) => {
       tabs.forEach((b, j) => { b.setAttribute('aria-selected', j === i); b.tabIndex = j === i ? 0 : -1; });
       if (focus) tabs[i].focus();
       paint(i);
     };
-    el.querySelector('.nm-days').addEventListener('click', (e) => {
+    el.querySelector('.cf-days').addEventListener('click', (e) => {
       const b = e.target.closest('[role=tab]');
       if (b) pick(Number(b.dataset.i));
     });
-    el.querySelector('.nm-days').addEventListener('keydown', (e) => {
+    el.querySelector('.cf-days').addEventListener('keydown', (e) => {
       const i = tabs.indexOf(document.activeElement);
       const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
       if (i < 0 || !step) return;
       e.preventDefault();
       pick((i + step + tabs.length) % tabs.length, true);
     });
-    // "+N regulars": breakfast's are listed inline after the button; lunch's line is
-    // always shown on wide screens and folded behind the button on phones (CSS)
-    body.addEventListener('click', (e) => {
-      const b = e.target.closest('.nm-more');
-      if (!b) return;
-      if (b.classList.contains('nm-more-l')) body.querySelector('.nm-regulars')?.classList.add('open');
-      else b.nextElementSibling.hidden = false;
-      b.remove();
-    });
   } catch (e) {
     console.error(e);
-    el.innerHTML = `<div class="nm-top"><span class="nm-title">Cafeteria</span>
-      <span class="nm-time">Couldn’t load the menu right now.</span><a class="nm-full" href="${root}menu/">Full menu <span aria-hidden="true">→</span></a></div>`;
+    el.innerHTML = `<div class="cf-top"><span class="cf-title">Cafeteria</span>
+      <span class="cf-time">Couldn’t load the menu right now.</span><a class="cf-full" href="${root}menu/">Full menu <span aria-hidden="true">→</span></a></div>`;
   }
 }
 
@@ -304,7 +293,7 @@ if ($('#menu-app')) {
     $('#week-label').textContent = `${dateText(week[0], { month: 'short', day: 'numeric' })} – ${dateText(week[4], { month: 'short', day: 'numeric', year: 'numeric' })}`;
     $$('.official-link').forEach((a) => { a.href = MENUS[state.which].official; });   // the district's own page for this meal
     $$('#menu-which [data-which]').forEach((b) => b.setAttribute('aria-checked', b.dataset.which === state.which));
-    $('#mn-view').innerHTML = `<div class="mn-cards">${'<div class="mn-card mn-skel"><span class="mn-photo"></span><span class="mn-name">&nbsp;</span></div>'.repeat(5)}</div>`;
+    $('#mn-view').innerHTML = `<div class="mz-grid">${'<div class="mz-card mz-skel"><span class="mz-ph"></span><span class="mz-name">&nbsp;</span></div>'.repeat(4)}</div>`;
     const ck = `${state.which}:${key(state.monday)}`;
     try {
       data = cache[ck] || (cache[ck] = await fetchMenu(state.which, week[0], week[4], { full: true }));
@@ -345,12 +334,11 @@ if ($('#menu-app')) {
       const k = key(d);
       const [fresh] = splitDay(k);
       const star = fresh.find((x) => x.image) || fresh[0];
-      return `<button type="button" role="tab" class="mn-day${k === todayK ? ' today' : ''}" data-k="${k}"
+      return `<button type="button" role="tab" class="mz-day${k === todayK ? ' today' : ''}" data-k="${k}"
           aria-selected="${k === state.day}" tabindex="${k === state.day ? 0 : -1}" ${data[k] ? '' : 'disabled'}>
-        <span class="mn-dow" translate="no">${k === todayK ? relDay(0) : dateText(d, { weekday: 'short' })}</span>
-        <span class="mn-date">${d.getDate()}</span>
-        <span class="mn-thumb">${star ? pic(star) : ''}</span>
-        <span class="mn-star">${star ? esc(dish(star).name) : 'No menu'}</span></button>`;
+        <span class="mz-dow" translate="no">${k === todayK ? relDay(0) : dateText(d, { weekday: 'short' })}</span>
+        <span class="mz-date">${d.getDate()}</span>
+        <span class="mz-star">${star ? esc(dish(star).name) : 'No menu'}</span></button>`;
     }).join('');
   }
 
@@ -371,7 +359,7 @@ if ($('#menu-app')) {
     $$('#mn-view [data-id]').forEach((el) => {
       const x = byId[el.dataset.id];
       const tags = dish(x).tags;
-      const main = el.classList.contains('mn-card');
+      const main = el.classList.contains('mz-card');
       const dietOk = !main || [...state.diet].every((t) => (t === 'V' ? tags.includes('V') || tags.includes('VG') : tags.includes(t)));
       const has = [...state.avoid].filter((a) => x.allergens[a]);
       const unknown = [...state.avoid].filter((a) => !(a in x.allergens));
@@ -391,19 +379,28 @@ if ($('#menu-app')) {
     }
   }
 
+  const peekOf = (n) => [n.prod_carbs != null && `${num(n.prod_carbs)}g carbs`, n.prod_total_fat != null && `${num(n.prod_total_fat)}g fat`,
+    n.prod_sodium != null && `${num(n.prod_sodium)}mg sodium`].filter(Boolean).join(' · ');
+  const facts = (x) => `${x.calories ? `<span translate="no"><b>${x.calories}</b> ${tr('cal')}</span>` : ''}${
+    x.nut.prod_protein != null ? `${x.calories ? ' · ' : ''}${num(x.nut.prod_protein)}g protein` : ''}`;
   const card = (x, i) => {
     const v = dish(x);
-    const n = x.nut;
-    const peek = [n.prod_carbs != null && `${num(n.prod_carbs)}g carbs`, n.prod_total_fat != null && `${num(n.prod_total_fat)}g fat`,
-                  n.prod_sodium != null && `${num(n.prod_sodium)}mg sodium`].filter(Boolean).join(' · ');
-    return `<button type="button" class="mn-card" data-id="${esc(x.id)}" style="--i:${i}">
-      <span class="mn-photo">${pic(x)}${peek ? `<span class="mn-peek">${peek}</span>` : ''}</span>
-      <span class="mn-name">${esc(v.name)}${v.tags.length ? ` ${diet(v.tags)}` : ''}</span>
-      <span class="mn-kcal">${x.calories ? `<span translate="no"><b>${x.calories}</b> ${tr('cal')}</span>` : ''}${n.prod_protein != null ? `${x.calories ? ' · ' : ''}${num(n.prod_protein)}g protein` : ''}</span></button>`;
+    const peek = peekOf(x.nut);
+    return `<button type="button" class="mz-card" data-id="${esc(x.id)}" style="--i:${i}">
+      <span class="mz-ph">${pic(x)}${peek ? `<span class="mz-peek">${peek}</span>` : ''}</span>
+      <span class="mz-name">${esc(v.name)}${v.tags.length ? ` ${diet(v.tags)}` : ''}</span>
+      <span class="mz-k">${facts(x)}</span></button>`;
+  };
+  const row = (x) => {
+    const v = dish(x);
+    return `<button type="button" class="mz-card mz-row" data-id="${esc(x.id)}">
+      <span class="mz-ph">${pic(x)}</span>
+      <span class="mz-name">${esc(v.name)}${v.tags.length ? ` ${diet(v.tags)}` : ''}</span>
+      <span class="mz-k">${facts(x)}</span></button>`;
   };
   const side = (x) => {
     const v = dish(x);
-    return `<button type="button" class="mn-side" data-id="${esc(x.id)}"><span aria-hidden="true">${v.icon}</span>${esc(v.name)}${
+    return `<button type="button" class="mz-side" data-id="${esc(x.id)}">${esc(v.name)}${
       x.calories ? `<small translate="no">${x.calories} ${tr('cal')}</small>` : ''}</button>`;
   };
 
@@ -413,10 +410,15 @@ if ($('#menu-app')) {
     const day = data[k];
     $$('#mn-week [role=tab]').forEach((b) => { const on = b.dataset.k === k; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
     const plan = bell && d ? dayPlan(bell, d) : null;
-    const lp = plan?.periods?.find(([name]) => /^Lunch/.test(name));
-    const head = `<div class="mn-dayhead"><h2 translate="no">${dateText(d, { weekday: 'long', month: 'long', day: 'numeric' })}</h2>
-      ${k === todayK ? `<span class="tag today-tag" translate="no">${relDay(0)}</span>` : ''}
-      ${state.which === 'lunch' && lp ? `<span class="mn-when">Lunch ${clock(lp[1])}–${clock(lp[2])}</span>` : ''}</div>`;
+    const lp = state.which === 'lunch' && plan?.periods?.find(([name]) => /^Lunch/.test(name));
+    let when = '';
+    if (lp && k === todayK) {
+      const t = new Date(), m = t.getHours() * 60 + t.getMinutes(), a = mins(lp[1]), b = mins(lp[2]);
+      when = m < a ? `in ${span(a - m)}` : m < b ? 'on now' : '';
+    }
+    const head = `<div class="mz-head"><h2 translate="no">${dateText(d, { weekday: 'long', month: 'long', day: 'numeric' })}</h2>
+      ${lp ? `<span class="mz-time">Lunch ${clock(lp[1])}–${clock(lp[2])}</span>` : ''}
+      ${when ? `<span class="mz-when${when === 'on now' ? ' now' : ''}">${when}</span>` : ''}</div>`;
     if (!day) {
       $('#mn-view').innerHTML = `${head}<p class="empty">No ${state.which} menu posted for this day. It may be a holiday or a day off.</p>`;
       return;
@@ -424,11 +426,11 @@ if ($('#menu-app')) {
     const [mains, regulars] = splitDay(k);
     const sides = sortedCats(day).filter((c) => c !== 'Entrees' && day[c].length);
     $('#mn-view').innerHTML = `${head}
-      <div class="mn-cards">${mains.map(card).join('')}</div>
-      ${regulars.length ? `<h3 class="mn-h">Regulars <span>on the menu most days</span></h3>
-        <div class="mn-cards mn-small">${regulars.map((x, i) => card(x, i + mains.length)).join('')}</div>` : ''}
-      ${sides.length ? `<h3 class="mn-h">On the side</h3><div class="mn-sides">${sides.map((c) =>
-        `<div class="mn-side-group"><span class="mn-side-label">${esc(c)}</span>${day[c].map(side).join('')}</div>`).join('')}</div>` : ''}`;
+      <div class="mz-grid">${mains.map(card).join('')}</div>
+      ${regulars.length ? `<h3 class="mz-h">Most days</h3>
+        <div class="mz-rows">${regulars.map(row).join('')}</div>` : ''}
+      ${sides.length ? `<h3 class="mz-h">On the side</h3><dl class="mz-sides">${sides.map((c) =>
+        `<div><dt>${esc(c)}</dt><dd>${day[c].map(side).join('')}</dd></div>`).join('')}</dl>` : ''}`;
     applyFilters();
   }
 
