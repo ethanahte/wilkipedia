@@ -508,7 +508,7 @@ async function boot() {
     camera.layers.set(1);
     const tell = (wk) => { if (parent !== window) parent.postMessage({ wk }, location.origin); };
     let down = null;
-    canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; if (controls.hero) tell('down'); });
     // only a click on the island itself flies in (Ethan 2026-12-13: a click on the sky was a misclick): its outline
     // on screen is the hull of its rim and the tip of the mountain under it
     const outline = [...ISLAND.map(([x, z]) => new THREE.Vector3(x, 2, z)), new THREE.Vector3(ISLAND_C.x, -175, ISLAND_C.z)];

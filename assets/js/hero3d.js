@@ -49,6 +49,8 @@ export function mountHero3d(root) {
     if (e.origin !== location.origin || e.source !== f.contentWindow) return;
     const wk = e.data?.wk;
     if (wk === 'ready') { f.classList.add('on'); document.body.classList.add('has-3d'); run(); }
+    // a press on the island is a press outside every open dropdown: the page never sees it, so pass it on
+    else if (wk === 'down') document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     else if (wk === 'enter') enter();
     else if (wk === 'exit') { if (history.state?.campus) history.back(); else leave(); }
   });

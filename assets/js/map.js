@@ -422,6 +422,9 @@ $('#room-q').addEventListener('keydown', (e) => {
   } else if (e.key === 'Escape') { $('#map-results').hidden = true; e.stopPropagation(); }
 });
 $('#room-find').addEventListener('submit', (e) => { e.preventDefault(); pick(active); });
+document.addEventListener('pointerdown', (e) => {   // a press anywhere else closes the results
+  if (!$('#map-results').hidden && !e.target.closest('#map-results, #room-q')) { $('#map-results').hidden = true; $('#room-q').setAttribute('aria-expanded', 'false'); }
+});
 $('#map-results').addEventListener('pointerdown', (e) => { const li = e.target.closest('[data-i]'); if (li) { e.preventDefault(); pick(Number(li.dataset.i)); } });
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.map-dock')) $('#map-results').hidden = true; });
 
