@@ -379,11 +379,11 @@ async function boot() {
     island?.update(dt);
     PT.uScale.value = post.h * post.dpr / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
     PT.uAspect.value = camera.aspect;
-    // the cursor's trail for the particles: a new point every ~1/30 s while it moves, each fading over ~1.6 s
+    // the cursor's trail for the particles: a new point every ~1/30 s while it moves, each fading over ~2.4 s
     cur.ease.lerp(cur.at, Math.min(1, dt * 14));
     cur.acc += dt;
     const T = PT.uTrail.value, TA = PT.uTrailA.value;
-    for (let i = 0; i < TRAIL; i++) TA[i] = Math.max(0, TA[i] - dt / 1.6);
+    for (let i = 0; i < TRAIL; i++) TA[i] = Math.max(0, TA[i] - dt / 2.4);
     if (cur.acc > 0.033 && cur.on && controls.mode !== 'walk') {
       const v = cur.ease.clone().sub(cur.last).divideScalar(Math.max(cur.acc, 1e-3)).multiplyScalar(0.05);
       if (v.length() > 0.12) v.setLength(0.12);

@@ -122,31 +122,32 @@ void main() {
   p += (dir * 260.0 + r * 90.0 + vec3(0.0, 120.0, 0.0)) * sp;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  // the cursor's wake: pulled along the path it took, folded across it like cloth, fading as the trail fades
+  // the cursor's wake: like a breath through loose sand, each point drifts its own way (its own angle off the
+  // cursor's direction, its own distance, a little outward from the path) and eases back with no pull between them
   vec2 ndc = gl_Position.xy / gl_Position.w;
   vec2 q = ndc * vec2(uAspect, 1.0), drag = vec2(0.0);
   float lift = 0.0;
+  float ang = (fract(seed * 5.31) - 0.5) * 1.6, mag = 0.25 + 0.75 * fract(seed * 13.7), outK = fract(seed * 9.13);
+  mat2 rot = mat2(cos(ang), sin(ang), -sin(ang), cos(ang));
   for (int i = 0; i < ${TRAIL} - 1; i++) {
     float A = uTrailA[i];
     if (A < 0.01) continue;
+    A = A * A;                                               // eases back: quick at first, then a long soft tail
     vec2 a = uTrail[i].xy * vec2(uAspect, 1.0), b = uTrail[i + 1].xy * vec2(uAspect, 1.0);
     vec2 ab = b - a; float l2 = max(dot(ab, ab), 1e-6);
     float h = clamp(dot(q - a, ab) / l2, 0.0, 1.0);
     vec2 off = q - (a + ab * h);
-    float age = 1.0 - A;
-    float w = 0.05 + age * 0.06 + 0.02 * sin(seed * 31.0);   // the wake widens as it settles, ragged at its edge
+    float w = 0.06 + 0.03 * fract(seed * 3.7);
     float f = A * exp(-dot(off, off) / (w * w));
     vec2 v = mix(uTrail[i].zw, uTrail[i + 1].zw, h);
-    vec2 side = vec2(-v.y, v.x);
-    float fold = sin(dot(q, normalize(v + 1e-5)) * 38.0 - uTime * 2.5 + seed * 0.8) * 0.35;   // soft folds across it
-    drag += (v + side * fold) * f;
+    drag += (rot * v * mag + off / max(length(off), 1e-4) * length(v) * 0.4 * outK) * f;
     lift += f;
   }
   float dl = length(drag);
-  if (dl > 0.12) drag *= 0.12 / dl;
-  ndc += (drag + r.xy * 0.012 * min(lift, 1.0)) / vec2(uAspect, 1.0);
+  if (dl > 0.07) drag *= 0.07 / dl;
+  ndc += drag / vec2(uAspect, 1.0);
   gl_Position.xy = ndc * gl_Position.w;
-  vCol *= 1.0 + min(lift, 1.0) * 0.25;
+  vCol *= 1.0 + min(lift, 1.0) * 0.12;
   float px = uSize * uScale / max(-mv.z, 1.0) * (1.0 + sp * 2.0);
   gl_PointSize = clamp(px, 1.5, 10.0);
   vPx = gl_PointSize;
