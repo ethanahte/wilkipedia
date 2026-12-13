@@ -676,9 +676,9 @@ const pages = {
     const SEC_SUB = {
       appearance: '', language: '',
       pages: '',
-      notifications: 'One daily summary. Off unless you turn it on.',
-      bounties: 'For the review team.',
-      cookies: 'No ads, no analytics, no tracking.',
+      notifications: '',
+      bounties: '',
+      cookies: '',
     };
     // Picture choices: a small preview above each label. attr is the data attribute the wiring reads.
     const tiles = (id, label, cur, opts, attr = 'data-v', cls = '') => `<div class="set-tiles ${cls}" id="${id}" role="radiogroup" aria-label="${label}">${opts.map(([v, l, pv]) =>
@@ -708,26 +708,26 @@ const pages = {
       const sections = [
         ['appearance', 'Appearance', [
           row('Theme', '', themeTiles(), true),
-          row('Class colour', classNote(me), classSwatches(me), true),
+          row('Class colour', '', classSwatches(me), true),
           row('Text size', '', sizeTiles(), true),
-          row('Profile pictures', 'Drawings or emoji.', avTiles(me), true),
+          row('Profile pictures', '', avTiles(me), true),
           row('Motion', '', seg('set-motion', 'Motion', getPref('motion'), [['system', 'Match my device'], ['reduce', 'Reduce'], ['full', 'Full']])),
         ].join('')],
-        ['language', 'Language', row('Language', 'Some text is translated by Google.',
+        ['language', 'Language', row('Language', '',
           `<select id="set-lang" class="set-select">${LANGS.map(([code, native, english]) => `<option value="${code}" ${code === currentLang() ? 'selected' : ''}>${esc(native)}${native !== english ? ` · ${esc(english)}` : ''}</option>`).join('')}</select>`)],
         ['pages', 'Pages', [
           row('Home page background', '',
             bgTiles(), true),
           row('Bell schedule on the home page', '', tgl('set-bell', 'Bell schedule on the home page', getPref('bell') === 'on')),
-          row('Contribute button', 'The round + in the corner.', tgl('set-fab', 'Contribute button', getPref('fab') === 'on')),
+          row('Contribute button', '', tgl('set-fab', 'Contribute button', getPref('fab') === 'on')),
           row('Tour of the site', '',
             '<button type="button" class="btn ghost small" data-act="tour">Start the tour</button>'),
           row('What’s new', '',
             '<button type="button" class="btn ghost small" data-act="news">Show what’s new</button>'),
-          row('Ask before deleting', skips ? `You turned off ${skips} “Are you sure?” question${skips === 1 ? '' : 's'} with “Don’t ask me again”. Bring them back to be asked every time.`
+          row('Ask before deleting', skips ? `${skips} turned off`
             : 'Brings back “Are you sure?” you turned off.',
             `<button type="button" class="btn ghost small" id="set-ask" ${skips ? '' : 'disabled'}>Ask me again</button>`),
-          row('Closed announcements', closed ? `You closed ${closed} announcement${closed === 1 ? '' : 's'}. Bring them back if they’re still running.` : '',
+          row('Closed announcements', closed ? `${closed} closed` : '',
             `<button type="button" class="btn ghost small" id="set-ann" ${closed ? '' : 'disabled'}>Show them again</button>`),
         ].join('')],
         // the daily summary (notify.js, migration 025): drawn into this box by its own module
@@ -735,34 +735,34 @@ const pages = {
       ];
       // (Your profile used to be a section here with one link; it's a line in the page head and in the account menu.)
       if (team) sections.push(['bounties', 'Bounty board', [
-        row('Open the board on', 'The view the bounty page starts with.', seg('set-bview', 'Bounty board view', ls.get('wilkipedia-bounty-view', 'board'), [['board', 'Board'], ['agenda', 'Agenda'], ['ledger', 'Ledger'], ['orrery', 'Orrery']])),
-        row('Orrery: motion', 'Planets orbit the sun.', tgl('set-o-motion', 'Orrery motion', o.motion)),
-        row('Orrery: labels', 'Bounty names under the planets.', tgl('set-o-labels', 'Orrery labels', o.labels)),
-        row('Orrery: completed belt', 'Finished bounties as rocks between rings B and C.', tgl('set-o-belt', 'Orrery completed belt', o.belt)),
-        row('Orrery: photo sky', 'The real Milky Way photo (1.2 MB). Off uses a drawn sky.', tgl('set-o-photo', 'Orrery photo sky', o.photo)),
+        row('Open the board on', '', seg('set-bview', 'Bounty board view', ls.get('wilkipedia-bounty-view', 'board'), [['board', 'Board'], ['agenda', 'Agenda'], ['ledger', 'Ledger'], ['orrery', 'Orrery']])),
+        row('Orrery: motion', '', tgl('set-o-motion', 'Orrery motion', o.motion)),
+        row('Orrery: labels', '', tgl('set-o-labels', 'Orrery labels', o.labels)),
+        row('Orrery: completed belt', '', tgl('set-o-belt', 'Orrery completed belt', o.belt)),
+        row('Orrery: photo sky', '1.2 MB', tgl('set-o-photo', 'Orrery photo sky', o.photo)),
       ].join('')]);
       const cp = cookiePrefs();
       const gt = currentLang() !== 'en';
       const saved = [...storedKeys().filter((k) => /^(sb-|wilkipedia|wilcox)/.test(k)).map((k) => [keyLabel(k), storeGroup(k), k]),
         ...(gt ? [['Google Translate language', 'google', 'googtrans (cookie)']] : [])];
       sections.push(['cookies', 'Cookies & storage', [
-        row('Needed to work', 'Keeps you signed in. No ads or tracking.',
+        row('Needed to work', '',
           '<span class="set-pill">Always on</span>'),
-        row('Remember my settings', 'Night mode, text size and the rest of this page.',
+        row('Remember my settings', '',
           tgl('set-c-prefs', 'Remember my settings', cp.prefs)),
-        row('Remember recent classes and drafts', 'Recent classes in search, unsent forms.',
+        row('Remember recent classes and drafts', '',
           tgl('set-c-history', 'Remember recent classes and drafts', cp.history)),
-        row('Unsent drafts', drafts_ ? `${drafts_} half-written form${drafts_ === 1 ? '' : 's'} or comment${drafts_ === 1 ? '' : 's'}, saved so you don’t lose them.` : 'Nothing saved. Forms and comments you start are kept here until you send them.',
+        row('Unsent drafts', drafts_ ? `${drafts_} saved` : 'Nothing saved',
           `<button type="button" class="btn ghost small" id="set-drafts" ${drafts_ ? '' : 'disabled'}>Delete drafts</button>`),
-        row('Google Translate', gt ? 'On. Google translates the page’s text and keeps a cookie with your language. Google’s own cookie rules apply while it’s on.'
-          : 'Off. It only turns on when you pick a language, and then Google keeps a cookie with your choice.',
+        row('Google Translate', gt ? 'On'
+          : 'Off',
           gt ? '<button type="button" class="btn ghost small" id="set-c-gt">Turn off</button>' : '<span class="set-pill off">Off</span>'),
-        row('What’s saved right now', saved.length ? `${saved.length} item${saved.length === 1 ? '' : 's'} in this browser.` : 'Nothing. This browser has no Wilkipedia data.',
+        row('What’s saved right now', saved.length ? `${saved.length} item${saved.length === 1 ? '' : 's'}` : 'Nothing',
           saved.length ? `<details class="set-keys"><summary>Show the list</summary><ul>${saved.map(([label, g, k]) =>
             `<li><span>${esc(label)}</span><code translate="no">${esc(k)}</code><em class="g-${g}">${GROUP[g] || 'Other'}</em></li>`).join('')}</ul></details>` : '', true),
-        row('Reset all settings', 'Your account and drafts are kept.',
+        row('Reset all settings', '',
           '<button type="button" class="btn ghost danger small" id="set-reset">Reset</button>'),
-        row('Delete everything', 'Removes every setting, draft and choice this site saved in this browser, and turns translation off. You stay signed in.',
+        row('Delete everything', 'You stay signed in.',
           '<button type="button" class="btn ghost danger small" id="set-c-clear">Delete</button>'),
       ].join(''), `Everything here stays in this browser. See the <a href="${root}privacy/">Privacy page</a>.`]);
 

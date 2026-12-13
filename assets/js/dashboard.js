@@ -484,7 +484,7 @@ async function route() {
   const panel = $('#ib-panel', app);
   const head = !arg && HEADS[active];                                  // a thread or a person has its own heading
   $('#db-ph', app).hidden = !head;
-  if (head) $('#db-ph', app).innerHTML = `<h2>${head[0]}</h2><p>${head[1]}</p>`;
+  if (head) $('#db-ph', app).innerHTML = `<h2>${head[0]}</h2>`;
   panel.onclick = panel.onchange = null;
   panel.innerHTML = '<div class="meta">Loading…</div>';
   refreshCount();

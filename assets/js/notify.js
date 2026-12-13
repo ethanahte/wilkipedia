@@ -27,7 +27,7 @@ export async function mountNotifySettings(el, s) {
   const draw = async () => {
     const u = s.user();
     if (!u) {
-      el.innerHTML = row('Daily summary', 'One notification a day with what’s new for you: replies, your posts, your classes. Sign in to turn it on.',
+      el.innerHTML = row('Daily summary', 'Sign in to turn it on.',
         '<button type="button" class="btn ghost small" id="nt-signin">Sign in</button>');
       $('#nt-signin', el).onclick = () => s.signIn();
       return;
@@ -42,14 +42,14 @@ export async function mountNotifySettings(el, s) {
       : Notification.permission === 'denied' ? 'Notifications are blocked for this site. Allow them in your browser’s site settings, then come back.'
       : '';
     el.innerHTML = [
-      row('Daily summary on this device', why || (on ? 'On. At most one a day, and only when something’s new.' : 'One notification a day with what’s new for you. Off until you turn it on.'),
+      row('Daily summary on this device', why || '',
         tgl('nt-on', 'Daily summary on this device', on, !!why)),
-      on ? row('When', 'Pacific time. A day with nothing new sends nothing.', `<div class="seg" id="nt-hour" role="radiogroup" aria-label="When">${HOURS.map(([h, l]) =>
+      on ? row('When', 'Pacific time', `<div class="seg" id="nt-hour" role="radiogroup" aria-label="When">${HOURS.map(([h, l]) =>
         `<button type="button" role="radio" aria-checked="${(prefs.hour ?? 16) === h}" data-v="${h}">${l}</button>`).join('')}</div>`) : '',
-      on ? row('Replies and your posts', 'Unread notifications: replies to you, your posts approved or sent back, edits.', tgl('nt-mine', 'Replies and your posts', prefs.mine !== false)) : '',
-      on ? row('New for your classes', `New study guides, tips and teacher versions for the classes in <a href="${root}my/">My classes</a>.`, tgl('nt-classes', 'New for your classes', prefs.classes !== false)) : '',
-      on ? row('Announcements', 'School and site announcements.', tgl('nt-news', 'Announcements', prefs.news !== false)) : '',
-      on ? row('Try it', 'Sends a summary to your devices now.', '<button type="button" class="btn ghost small" id="nt-test">Send a test</button>') : '',
+      on ? row('Replies and your posts', '', tgl('nt-mine', 'Replies and your posts', prefs.mine !== false)) : '',
+      on ? row('New for your classes', '', tgl('nt-classes', 'New for your classes', prefs.classes !== false)) : '',
+      on ? row('Announcements', '', tgl('nt-news', 'Announcements', prefs.news !== false)) : '',
+      on ? row('Try it', '', '<button type="button" class="btn ghost small" id="nt-test">Send a test</button>') : '',
     ].join('');
 
     $('#nt-on', el)?.addEventListener('change', async (e) => {

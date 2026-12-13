@@ -440,7 +440,7 @@ function paintCookieNotice() {
   n.className = 'cookie-note';
   n.setAttribute('role', 'region');
   n.setAttribute('aria-label', 'Cookies');
-  n.innerHTML = `<p><b>No tracking here.</b> Wilkipedia has no ads, analytics or tracking cookies. Your browser only keeps your settings, like night mode and text size, so they stick.</p>
+  n.innerHTML = `<p><b>No tracking here.</b> Only your settings are kept.</p>
     <div class="acts"><a class="btn ghost small" href="${root}settings/#cookies">Cookie settings</a><button type="button" class="btn small">OK</button></div>`;
   n.querySelector('button').onclick = () => { setCookiePrefs({}); n.remove(); };
   document.body.append(n);

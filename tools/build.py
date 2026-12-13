@@ -412,7 +412,7 @@ def page(path, title, body, *, desc="", script=None, active=None, data=None, pri
   <div class="wrap">
     <p><b>Wilkipedia</b> is written by Wilcox students, for Wilcox students. It is an independent student project, not an official Wilcox High School or SCUSD site.</p>
     <p><a href="{r}rules/">Community rules</a> · <a href="{r}terms/">Terms</a> · <a href="{r}privacy/">Privacy</a> · <a href="{r}settings/#cookies">Cookie settings</a> · <a href="{r}about/">About</a> · <a href="{r}submit/">Contribute</a> · <a href="{r}feedback/">Feedback &amp; bug reports</a> · <a href="{r}credits/">Credits &amp; thanks</a> · <a href="{WILCOX_SITE}" target="_blank" rel="noopener">Official Wilcox High School website ↗</a></p>
-    <p class="meta">Course descriptions: {e(CATALOG_SOURCE)}. Teacher lists: {e(DIRECTORY_SOURCE)}. Everything else is written by students and checked by reviewers. It may be out of date, so always confirm with your teacher.</p>
+    <p class="meta">Course descriptions: {e(CATALOG_SOURCE)}. Teacher lists: {e(DIRECTORY_SOURCE)}.</p>
   </div>
 </footer>
 {data_tag}
@@ -466,7 +466,6 @@ def build_home(depts, courses, teachers):
       <div id="home-results" class="results-pop" role="listbox" hidden></div></div>
       <button class="btn">Search</button>
     </form>
-    <p class="hero-trust">By Wilcox students. Not an official school site.</p>
   </div>
   <ul class="hx-now" id="hx-now" aria-label="At a glance"></ul>
 </section>
@@ -542,11 +541,11 @@ def build_subjects(depts):
 <nav class="cl-index" aria-label="Subjects">{index}</nav>
 <div class="cl-explore">
 <details class="nb-card nb-fold" id="ag"><summary><h2>Where each UC/CSU a–g requirement can be met</h2>
-  <span class="nb-sub">Point at a bubble for its classes.</span></summary>
+  </summary>
   <svg id="arcmatrix" viewBox="0 0 430 360" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Number of classes in each subject that meet each a–g requirement"></svg>
   <p class="nb-src">SCUSD COURSE CATALOG {year} · A FEW CLASSES LIST A–G LOOSELY (“D/G”); THEY COUNT UNDER EACH LETTER · CHECK WITH YOUR COUNSELOR</p></details>
 <details class="nb-card nb-fold pw-fold" id="pw-fold"><summary><h2 id="pw-h">How classes connect</h2>
-  <span class="nb-sub">Classes joined by their prerequisites. <span class="pw-legend"><i class="has"></i> students have written about it</span> <span class="pw-legend"><i class="seq"></i> next grade or level, not a prerequisite</span> <span class="pw-legend"><i class="solo"></i> linked to no other class</span></span></summary>
+  <span class="nb-sub"><span class="pw-legend"><i class="has"></i> students have written about it</span> <span class="pw-legend"><i class="seq"></i> next grade or level, not a prerequisite</span> <span class="pw-legend"><i class="solo"></i> linked to no other class</span></span></summary>
   <div id="pathways" class="pathways"><div class="meta">Loading the map…</div></div></details>
 </div>
 {tools(True)}
@@ -681,7 +680,7 @@ def build_courses(depts, courses):
 <section id="s-requests" class="c-sec">{sec_head("requests", "Requests")}<div id="class-requests" class="dyn rq-class"></div></section>
 <section id="s-tips" class="c-sec">{sec_head("tips", "Tips from past students")}<div id="tips" class="dyn"></div></section>
 <section id="s-summer" class="c-sec">{sec_head("summer", "Summer homework")}<div id="summer" class="dyn"></div></section>
-<section id="s-todo" class="c-sec c-todo" hidden><h2>Help finish this page</h2><p class="sec-sub">Took this class? These parts aren’t written yet. Each one takes a few minutes, and a reviewer checks it before it goes up.</p><div id="todo" class="c-todo-grid"></div></section>
+<section id="s-todo" class="c-sec c-todo" hidden><h2>Help finish this page</h2><div id="todo" class="c-todo-grid"></div></section>
 
 <section id="comments" class="c-sec">{sec_head("comments", "Comments", 'About the class, never the teacher. <a href="../../rules/">Rules</a>')}
   <form id="comment-form" class="comment-form">
@@ -829,7 +828,7 @@ def build_teachers(teachers, courses):
     page("teachers/", "Teachers", f"""
 <div class="classes-page">
 <header class="cl-head"><p class="c-kicker">Staff directory · {e(DIRECTORY_SOURCE.split(", ")[-1])}</p><h1>Teachers</h1>
-  <p class="cl-lede"><b>{len(teachers)}</b> teachers, by subject.</p></header>
+  <p class="cl-lede"><b>{len(teachers)}</b> teachers</p></header>
 <div class="cl-tools"><label class="cl-find">{ICONS["search"]}<span class="sr">Find a teacher</span><input id="tl-q" type="search" placeholder="Find a teacher or a class" autocomplete="off"></label></div>
 <div class="tl-groups" id="tl-groups">{groups}</div>
 <p class="cl-none" id="cl-none" hidden>No teacher matches.</p>
@@ -877,8 +876,7 @@ def build_static(courses):
   <p><a class="btn" href="../submit/">Contribute</a> <button type="button" class="btn ghost js-signin" id="gate-signin">Sign in</button></p>
 </div>
 <div id="members">
-<div id="admin-bar" class="admin-bar" hidden><span class="meta">You’re an admin: you post, edit, complete and withdraw bounties. In the Orrery you can drag a bounty to another ring to re-rank it.</span><button type="button" class="btn" id="post-bounty">+ Post a bounty</button></div>
-<p class="lede">Every bounty is one job that makes Wilkipedia better, with a clear finish line. Pick one that fits the time you have, claim it, do it, and a reviewer publishes it with your name on it.</p>
+<div id="admin-bar" class="admin-bar" hidden><button type="button" class="btn" id="post-bounty">+ Post a bounty</button></div>
 <div class="bb-top">
   <nav class="bb-views" role="tablist" aria-label="Views">
     <button type="button" role="tab" data-view="board" aria-selected="true" title="Every bounty as a card (key 1)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="4.2" width="7" height="15.6" rx="1.6"/><rect x="13.8" y="4.2" width="7" height="9.4" rx="1.6"/></svg><span>Board</span></button>
@@ -952,7 +950,6 @@ def build_static(courses):
 
     page("submit/", "Contribute", """
 <h1>Contribute</h1>
-<p class="lede">A reviewer checks everything before it’s published.</p>
 <div id="bounty-brief" class="note" hidden></div>
 <form id="submit-form" class="contrib" novalidate>
   <fieldset><legend><span class="st-n" aria-hidden="true"></span>What are you adding?</legend><div id="kinds" class="kinds"></div></fieldset>
@@ -967,7 +964,6 @@ def build_static(courses):
     <fieldset><legend><span class="st-n" aria-hidden="true"></span>The details</legend>
       <p class="draft-note" id="draft-note" hidden>✓ We restored your unsaved draft. <button type="button" class="linkish" id="discard-draft">Start over</button></p>
       <div id="fields"></div></fieldset>
-    <p class="meta">Saved as you type.</p>
     <div class="send">
       <p id="todo" class="todo" aria-live="polite"></p>
       <label class="check"><input type="checkbox" id="rules-ok"> I didn’t include real test or quiz questions or answer keys, and nothing here is about a teacher as a person. <a href="../rules/" target="_blank">Rules</a></label>
@@ -979,7 +975,7 @@ def build_static(courses):
 <div id="done" class="done" hidden aria-live="polite"></div>
 <article class="nb-card dark nb-contrib">
   <h2 id="h-cascade">How much of Wilcox is written</h2>
-  <p class="nb-sub">One dot per class. <span class="nb-gold">Gold</span> = written.</p>
+  <p class="nb-sub"><span class="nb-gold">Gold</span> = written.</p>
   <svg id="cascade" viewBox="0 0 400 320" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Classes per subject, with the ones students have written about highlighted"></svg>
 </article>""", script="submit.js")
 
@@ -987,30 +983,26 @@ def build_static(courses):
     # have easy access"): signed out, the page explains and offers sign-in, and fetches nothing. The
     # database agrees: migration 018 stops signed-out visitors reading the leaderboard view at all.
     page("leaderboard/", "Leaderboard", """
-<header class="cl-head"><p class="c-kicker">Members only</p><h1>Leaderboard</h1>
-  <p class="cl-lede">Points come from approved work.</p></header>
+<header class="cl-head"><p class="c-kicker">Members only</p><h1>Leaderboard</h1></header>
 <div id="lb-app"><div class="meta">Loading…</div></div>
 <p class="c-src lb-rules">Points: a small bounty 10, medium 30, large 60, anything outside a bounty 5. Everyone who contributes in the first year is a <b>Founding Contributor</b>. Don’t want to be listed? Turn it off on <a href="../account/">your profile</a>.</p>""",
          active="leaderboard/", data={"page": "leaderboard"}, private=True)
 
     # Your own schedule (mine.js, migration 025; Ethan 2026-12-04). Private to you, so kept out of search engines.
     page("my/", "My classes", """
-<header class="cl-head"><p class="c-kicker">Just for you</p><h1>My classes</h1>
-  <p class="cl-lede">Your schedule. Only you can see it.</p></header>
+<header class="cl-head"><p class="c-kicker">Just for you</p><h1>My classes</h1></header>
 <div id="mc-app"><div class="meta">Loading…</div></div>""", active="my/", data={"page": "my"}, private=True,
          desc="Your Wilcox class schedule, private to you.")
 
     page("requests/", "Requests", """
-<header class="cl-head"><p class="c-kicker">What students need</p><h1>Requests</h1>
-  <p class="cl-lede">Ask for what you need, or tap “Me too”.</p></header>
+<header class="cl-head"><p class="c-kicker">What students need</p><h1>Requests</h1></header>
 <div id="rq-app"><div class="meta">Loading…</div></div>""", active="requests/", data={"page": "requests"},
          desc="What Wilcox students are asking for: study guides, practice problems and notes, sorted by how many people need them.")
 
     page("summer/", "Summer homework", """
 <h1>Summer homework</h1>
-<p class="lede">Summer assignments for every class.</p>
 <div id="summer-list"><div class="meta">Loading…</div></div>
-<div class="note">Summer work is usually posted in <b>May and June</b>. That’s when we run the summer homework bounty drive. Know of one now? <a href="../submit/?kind=summer_hw">Report it</a>.</div>""",
+<div class="note">Summer work is usually posted in <b>May and June</b>. Know of one now? <a href="../submit/?kind=summer_hw">Report it</a>.</div>""",
          active="summer/", data={"page": "summer"})
 
     # School info (redesigned 2026-10-01): a way into the parts of the site that answer everyday school
@@ -1032,8 +1024,7 @@ def build_static(courses):
               ("subjects/", "Classes", "si-classes", f"{n_cls} classes in the catalog")]
     tiles = "".join(f'<a class="si-tile" href="../{h}"><b>{e(t)}</b><span id="{i}">{e(sub)}</span><i aria-hidden="true">→</i></a>' for h, t, i, sub in glance)
     page("school/", "School info", f"""
-<header class="cl-head"><p class="c-kicker">Wilcox High School · Santa Clara</p><h1>School info</h1>
-  <p class="cl-lede">What every Wilcox student should know.</p></header>
+<header class="cl-head"><p class="c-kicker">Wilcox High School · Santa Clara</p><h1>School info</h1></header>
 <section class="si-sec"><h2>At a glance</h2><nav class="si-grid" aria-label="School at a glance">{tiles}</nav></section>
 <section class="si-sec"><div class="si-h"><h2>How things work</h2><a class="cl-dlink" href="../submit/?kind=school_info">Write one →</a></div>
   <div id="school-list"><div class="meta">Loading…</div></div></section>
@@ -1042,7 +1033,6 @@ def build_static(courses):
 
     page("dashboard/", "Dashboard", """
 <h1>Dashboard</h1>
-<p class="lede">Your updates and your work.</p>
 <div id="dash-app" class="inbox-app"><div class="meta">Loading…</div></div>""", script="dashboard.js")
 
     # The Inbox and the review desk became the Dashboard. Old addresses (including links
@@ -1066,7 +1056,6 @@ def build_static(courses):
 
     page("rules/", "Community rules", """
 <h1>Community rules</h1>
-<p class="lede">These keep Wilkipedia useful, and keep it online.</p>
 <ol class="rules">
   <li><b>No real tests, quizzes or answer keys.</b> Describe the test style (“30 multiple choice + 2 free response, curved”). Never post the questions.</li>
   <li><b>No shortcuts around the work.</b> No tips on getting credit without doing the work, like which assignments nobody checks or how to get around a teacher’s rules, even when they’re true. Tips on doing the work well are what we want: what to start early, what counts most, how to study.</li>
@@ -1184,7 +1173,7 @@ def build_static(courses):
     page("map/", "Campus map", f"""
 <header class="mp-top">
   <div><p class="c-kicker">Wilcox High School · campus</p><h1>Campus map</h1></div>
-  <p class="mp-top-r">Tap a room. <a href="../campus/">Walk it in 3D →</a></p>
+  <p class="mp-top-r"><a href="../campus/">Walk it in 3D →</a></p>
 </header>
 <div class="map-app" id="map-app">
   <div class="map-stage" id="map-stage">
@@ -1209,7 +1198,6 @@ def build_static(courses):
 
     page("menu/", "Cafeteria menu", """
 <h1>Cafeteria menu</h1>
-<p class="lede">Breakfast and lunch this week.</p>
 <div id="menu-app">
   <p class="mn-src"><a class="official-link" href="https://www.schoolnutritionandfitness.com/webmenus2/#/view?id=6a7f7a63fe03f3701a08feef&amp;siteCode=2714" target="_blank" rel="noopener">View the original on the district’s menu site ↗</a></p>
   <div class="menu-bar">
@@ -1233,7 +1221,6 @@ def build_static(courses):
 
     page("clubs/", "Clubs", """
 <h1>Clubs</h1>
-<p class="lede">When they meet and how to join.</p>
 <div id="act-viz" class="cf"></div>
 <div class="list-tools"><input id="act-q" type="search" placeholder="Search clubs" aria-label="Search clubs"><div class="chips" id="act-filter"></div></div>
 <div class="chips act-days" id="act-days"></div>
@@ -1244,7 +1231,6 @@ def build_static(courses):
 
     page("sports/", "Sports", """
 <h1>Sports</h1>
-<p class="lede">Chargers teams by season.</p>
 <div class="list-tools"><input id="act-q" type="search" placeholder="Search teams" aria-label="Search teams"><div class="chips" id="act-filter"></div></div>
 <p class="meta sp-key">Levels: <b>V</b> varsity · <b>JV</b> junior varsity · <b>FS</b> frosh-soph · <b>F</b> frosh.</p>
 <div id="act-list"><div class="meta">Loading…</div></div>
@@ -1254,8 +1240,7 @@ def build_static(courses):
 
     page("feedback/", "Feedback", """
 <div class="fb-wrap">
-<header class="cl-head"><p class="c-kicker">Tell the team</p><h1>Feedback</h1>
-  <p class="cl-lede">Bugs, ideas, anything. We read every message.</p></header>
+<header class="cl-head"><p class="c-kicker">Tell the team</p><h1>Feedback</h1></header>
 <form id="fb-form" class="fb-form2">
   <fieldset class="fb-kinds" id="fb-kind" role="radiogroup" aria-label="Kind of feedback"><legend class="flabel">What kind?</legend>
     <button type="button" role="radio" aria-checked="true" data-kind="idea"><b>Idea</b><span>Something that would make it better</span></button>
@@ -1303,7 +1288,6 @@ def build_static(courses):
     # Everything happens in timer.js; this is the page and its no-JavaScript note.
     page("timer/", "Study timer", """
 <h1>Study timer</h1>
-<p class="lede">Focus, then rest. No sign-in needed.</p>
 <div class="tm" id="tm"><p class="meta">Loading the timer…</p><noscript><p>The study timer needs JavaScript turned on.</p></noscript></div>""",
          active="timer/", data={"page": "timer"},
          desc="A study timer for Wilcox students: focus and break blocks, rounds, an SAT practice plan, and a calm full screen with a pixel hourglass or tree.")
@@ -1317,7 +1301,6 @@ def build_static(courses):
 
     page("guides/", "Study guides", f"""
 <h1>Study guides</h1>
-<p class="lede">Every study guide students have shared.</p>
 <div class="gv" id="gv-graph" translate="no">
   <div class="gv-bar">
     <label class="gv-search"><span class="sr-only">Filter the graph</span><input id="gv-q" type="search" placeholder="Search files…" autocomplete="off"></label>
@@ -1329,7 +1312,6 @@ def build_static(courses):
   <div class="gv-panel" id="gv-panel" hidden></div>
   <aside class="gv-info" id="gv-info" hidden></aside>
   <div class="gv-foot">
-    <p class="gv-hint">Scroll to zoom · drag to move · click a dot</p>
     <div class="gv-legend" id="gv-legend" role="group" aria-label="What the dots are. Click a kind of resource to hide or show it."></div>
   </div>
 </div>
@@ -1342,7 +1324,6 @@ def build_static(courses):
 <header class="set-head">
   <p class="set-kicker">Preferences</p>
   <h1>Settings</h1>
-  <p class="lede">Saved in this browser. Name and picture are on <a href="../account/">your profile</a>.</p>
 </header>
 <div class="set-layout">
   <nav class="set-toc" aria-label="Settings sections" id="set-toc"></nav>
@@ -1353,8 +1334,7 @@ def build_static(courses):
     # Credits: the thank-you and the sources are public; the lists of students (reviewers,
     # contributors, people whose ideas shipped) are for signed-in members (pages.credits).
     page("credits/", "Credits", """
-<header class="cl-head"><p class="c-kicker">Credits &amp; thanks</p><h1>Made by Wilcox students</h1>
-  <p class="cl-lede">Thank you to everyone who helped.</p></header>
+<header class="cl-head"><p class="c-kicker">Credits &amp; thanks</p><h1>Made by Wilcox students</h1></header>
 <dl class="t-stats cr-stats" id="cr-stats" hidden></dl>
 <section class="cr-sec"><h2>Founders</h2>
   <div class="people">
@@ -1362,7 +1342,7 @@ def build_static(courses):
     <div class="person"><span class="avatar av-md" style="--av:#111">J</span><div><b>Jonathan Lee</b><span class="meta">Co-founder · reviewer</span></div></div>
   </div></section>
 <div id="cr-members"><div class="meta">Loading…</div></div>
-<section class="cr-sec"><h2>Sources</h2><p class="sec-sub">Where the facts on the site come from.</p><ul class="cr-sources">
+<section class="cr-sec"><h2>Sources</h2><ul class="cr-sources">
   <li><b>Courses</b><span>SCUSD High School Course Catalog 2025–2026</span></li>
   <li><b>Teachers, clubs, sports, bell schedule</b><span><a href="https://wilcox.santaclarausd.org/" target="_blank" rel="noopener">Wilcox High School website ↗</a></span></li>
   <li><b>Campus map</b><span>Redrawn from the Wilcox High School campus map</span></li>
@@ -1477,13 +1457,11 @@ def build_sat():
 
     page("sat/", "SAT", f"""
 <header class="cl-head sat-head"><p class="c-kicker">College Board · The digital SAT</p><h1>The SAT</h1>
-  <p class="cl-lede">Dates, the test, and how students studied.</p>
   <nav class="sat-toc" aria-label="On this page"><a href="#dates">Dates</a><a href="#test">The test</a><a href="#timer">Practice timer</a><a href="#practice">Free practice</a><a href="#posts">From students</a><a href="#comments">Ask &amp; answer</a></nav></header>
 
 <section id="sat-next" class="sat-next" aria-label="The next SAT" hidden></section>
 
 <section class="sat-sec" id="dates"><div class="si-h"><h2>Test dates, 2026–27</h2><a class="cl-dlink" href="{e(src['dates'])}" target="_blank" rel="noopener">Register on College Board ↗</a></div>
-  <p class="sec-sub">Every one is a Saturday.</p>
   <ol class="sat-dates">{dates}</ol>
   {f'<div class="sat-school"><p class="c-kicker">At Wilcox, from the school calendar</p><ul id="sat-school">{at_school}</ul><a class="cl-dlink" href="../calendar/">Calendar →</a></div>' if school else ''}
 </section>
@@ -1503,12 +1481,10 @@ def build_sat():
 </section>
 
 <section class="sat-sec" id="timer"><h2>Practice timer</h2>
-  <p class="sec-sub">Real module timing, question by question.</p>
   <div id="sat-timer" class="st"><p class="meta">The timer needs JavaScript.</p></div>
 </section>
 
 <section class="sat-sec" id="practice"><div class="si-h"><h2>Free official practice</h2><a class="cl-dlink" href="{e(src['practice'])}" target="_blank" rel="noopener">All of it on College Board ↗</a></div>
-  <p class="sec-sub">All free, from College Board.</p>
   <ul class="sat-res">{res}</ul>
 </section>
 
@@ -1726,8 +1702,7 @@ def build_calendar():
                       for m, rows in months)
     ics_name = "wilcox-" + cal["year"].replace("–", "-") + ".ics"
     page("calendar/", "Calendar", f"""
-<header class="cl-head cal-head"><p class="c-kicker">Wilcox High School · {e(cal["year"])}</p><h1>Calendar</h1>
-  <p class="cl-lede">Days off, finals and events.</p></header>
+<header class="cl-head cal-head"><p class="c-kicker">Wilcox High School · {e(cal["year"])}</p><h1>Calendar</h1></header>
 <p class="cal-src meta">From Wilcox’s <a href="{e(cal["source"])}" target="_blank" rel="noopener">official activities calendar</a>. Dates can change.
   <a class="btn ghost small cal-ics" href="{ics_name}" download="{ics_name}">Add to my calendar (.ics)</a></p>
 <div id="cal-app" class="cal-app"></div>

@@ -1285,10 +1285,12 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     (明确的结果页): a big ✓/✕, what happens next, and buttons. It's used after sending a post
     (the submit page's #done), sending feedback (#fb-done), and resubmitting or suggesting a
     change (a full-screen sheet; "Back to the page" closes it).
-- **Few words around the content** (Ethan 2026-12-12: "too many words… 视觉疲劳"). A page gets at most one short line
-  under its title, and a section gets no subtitle when its heading already says it. No "how to use this" lines, no
-  restating where data comes from in every section: one short source line per page is enough. What students wrote is
-  never trimmed. Keep the "not an official site" note, rules reminders and the allergy warning, just short.
+- **Almost no descriptions** (Ethan 2026-12-12: "too many words… 视觉疲劳", then "做减法: good apps don't have those
+  descriptions; they make it look AI"). No intro line under page titles (a count like "163 classes" is fine), no
+  section subtitles, no hints under settings, no "how to use this" lines, no "where this comes from" in every section.
+  Keep only facts people use (times, counts, the points rules), short rule reminders (comments, real SAT questions),
+  the allergy warning, required credits (College Board check date, ESO, OpenStreetMap) and the legal pages.
+  The footer says it isn't an official school site. What students wrote is never trimmed.
 - **No paper notes** (Ethan 2026-12-12: no 便利贴): page-head labels are plain small capitals, tips are plain panels,
   section numbers are plain figures. No tilted, tinted or folded-corner note looks.
 - **No coloured side stripes on cards** (Ethan: "looks very AI"). No `border-left/top: Npx solid
