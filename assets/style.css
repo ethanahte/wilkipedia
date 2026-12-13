@@ -5676,14 +5676,12 @@ body.home .hx-body { display: flex; flex-direction: column; align-items: center;
 .hx-fig { font-weight: 500; font-variant-numeric: tabular-nums; }
 .hx-fig::before { content: "·"; margin-right: 8px; }
 /* the greeting: a book face for a pen drawing */
-/* the title: "Wilcox" lettered by hand as one even pen line, the drawing's own weight (Ethan 2026-12-12: "customized…
-   艺术字体, not just any existing font"). A W of two crossing V's, an l with a curled foot, round c and o, the i's dot in
-   Wilcox gold. Solid ink, letters spaced well apart (the hollow double-line version was disliked). It writes itself in, stroke by stroke. Exact edges, so it sits evenly between the chip and the search. */
-.hx-title { display: block; width: clamp(250px, 40vw, 520px); height: auto; margin: 0 0 var(--sp-7); overflow: visible; color: var(--hx-ink); }
-.hx-title path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: hx-write .7s cubic-bezier(.55, .1, .35, 1) forwards; animation-delay: calc(.15s + var(--i) * .16s); }
-.hx-dot-i { fill: var(--gold, #f5c518); transform-origin: 102px 27px; transform: scale(0); animation: hx-pop .45s cubic-bezier(.3, 1.6, .5, 1) 1.75s forwards; }
-@keyframes hx-write { to { stroke-dashoffset: 0; } }
-@keyframes hx-pop { to { transform: scale(1); } }
+/* the title: "WILCOX" in thin, widely spaced capitals, like the titles of Ethan's kit references ("CALM / KIT",
+   "TERRA / UI"): quiet, architectural, in tune with a pen drawing (the serif, the hand lettering and a greeting were
+   all tried on 2026-12-12 and dropped). The tracking is balanced with an equal indent so it stays centred. */
+.hx-title { margin: 0 0 var(--sp-7); font: 200 clamp(3rem, 8.4vw, 7rem)/1 var(--sans); letter-spacing: .32em; text-indent: .32em; text-transform: uppercase;
+  color: var(--hx-ink); animation: hx-rise 1s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes hx-rise { from { opacity: 0; letter-spacing: .5em; } }
 /* the pill search */
 body.home .hx-search { width: min(600px, 100%); margin: 0; padding: 6px; border-radius: 999px; background: #fff;
   box-shadow: 0 18px 44px -22px rgba(40, 30, 10, .35), 0 0 0 1px rgba(40, 30, 10, .08); }
@@ -5706,14 +5704,12 @@ body.home .hx-sheet { margin-top: 0; }
 :root[data-homebg="plain"] body.home .hx { min-height: calc(100svh - 64px); }
 @media (max-width: 760px) { :root[data-homebg="plain"] body.home .hx { min-height: min(calc(100svh - 56px), 640px); } }
 .pv-sketch { background: #f7f4ee url(img/home-scene-800.webp) 38% 90% / cover no-repeat; filter: grayscale(1) contrast(1.4) brightness(1.2); }
-@media (prefers-reduced-motion: reduce) { .hx-dot, .hx-title path, .hx-dot-i { animation: none; } .hx-title path { stroke-dashoffset: 0; } .hx-dot-i { transform: none; } }
-:root[data-motion="reduce"] :is(.hx-dot, .hx-title path, .hx-dot-i) { animation: none; }
-:root[data-motion="reduce"] .hx-title path { stroke-dashoffset: 0; }
-:root[data-motion="reduce"] .hx-dot-i { transform: none; }
+@media (prefers-reduced-motion: reduce) { .hx-dot, .hx-title { animation: none; } }
+:root[data-motion="reduce"] :is(.hx-dot, .hx-title) { animation: none; }
 @media (max-width: 760px) {
   body.home .hx { padding: 44px 16px 0; min-height: min(calc(100svh - 56px), 640px); }
   body.home .hx::before { background: linear-gradient(180deg, var(--hx-paper) 0%, var(--hx-paper) 40%, color-mix(in srgb, var(--hx-paper) 70%, transparent) 52%, transparent 70%); }
-  .hx-title { width: min(74vw, 300px); margin-bottom: var(--sp-7); }
+  .hx-title { font-size: 2.6rem; letter-spacing: .26em; text-indent: .26em; margin-bottom: var(--sp-6); }
   .sketch-bg { object-position: 72% 55%; }
   body.home .hx-search .btn { padding: 0 18px; }
 }

@@ -461,7 +461,7 @@ def build_home(depts, courses, teachers):
   <h1 id="hero-h" class="sr-only">Wilkipedia: Wilcox High School</h1>
   <div class="hx-body">
     <a class="hx-live" id="hx-live" href="bell/countdown/"><i class="hx-dot"></i><span id="hx-what">Bell schedule</span><b class="hx-fig" id="hx-fig"></b></a>
-    <svg class="hx-title" viewBox="-8 -8 362 116" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"><path d="M0 0 L24 100 L48 0" pathLength="1" style="--i:0"/><path d="M28 0 L52 100 L76 0" pathLength="1" style="--i:1"/><path d="M102 50 L102 100" pathLength="1" style="--i:2"/><path d="M128 0 L128 86 Q128 100 142 100" pathLength="1" style="--i:3"/><path d="M207.7 56.4 A25 25 0 1 0 207.7 93.6" pathLength="1" style="--i:4"/><path d="M257 50 A25 25 0 1 0 257.01 50" pathLength="1" style="--i:5"/><path d="M306 50 L346 100" pathLength="1" style="--i:6"/><path d="M346 50 L306 100" pathLength="1" style="--i:7"/></g><circle class="hx-dot-i" cx="102" cy="27" r="6"/></svg>
+    <p class="hx-title" aria-hidden="true">Wilcox</p>
     <form class="big-search hx-search" action="search/" role="search">
       <div class="big-search-field">{ICONS["search"]}<input name="q" id="home-q" type="search" placeholder="Search anything…" aria-label="Search classes, teachers, clubs and teams" autocomplete="off">
       <div id="home-results" class="results-pop" role="listbox" hidden></div></div>

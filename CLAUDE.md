@@ -1706,11 +1706,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     `.hx`, a cover over the campus background: **an illustrated cover** (Ethan 2026-12-12, from his references: Fantasy Valley, Haven,
     Dorsia, Paris, Not Nahid, a cozy writing app). Paper at the top fades into the background, so the school rises out of
     the page. On the paper: a live chip (what's on, counting down to the second, links to the countdown), the title
-    **"Wilcox" lettered by hand** as an inline SVG in build.py (Ethan: "customized… 艺术字体, not just any existing font";
-    Inter was "boring", Newsreader disliked, a greeting "sounds so AI"): solid black pen strokes, letters spaced well apart
-    (Ethan: a hollow double-line version "looks so bad", and it was too narrow), a W of two crossing V's, an l with a curled foot, round c and
-    o, the i's dot in Wilcox gold; it writes itself in stroke by stroke. Its exact edges keep it evenly spaced between the
-    chip and the pill search. No counts or other lines (Ethan: unnecessary).
+    **"WILCOX" in thin, widely spaced capitals** (Inter 200, tracking .32em with a matching indent so
+    it stays centred), like his kit references' "CALM / KIT" titles. Tried and dropped the same day: Inter bold ("boring"), a
+    greeting ("sounds so AI"), Newsreader, and hand lettering ("不协调"). Then the pill search. No counts or other lines (Ethan: unnecessary).
     `heroLive()` in pages.js; the h1 is `sr-only`. Next (Ethan): the 3D campus as a background you can drag, double-click
     to walk in while the rest flies outward, an "at a
     glance" frosted line (now · lunch · newest guide) filled by `glance()` in pages.js from the bell strip, the
