@@ -1222,7 +1222,7 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   - **'campus' = the 3D campus, the default** (Ethan 2026-12-12: "put the 3D map on there… drag and look around…
     click and everything 爆炸一样往外扩散… then zoom into"). `assets/js/hero3d.js` puts `campus/?hero=…` in a fixed
     iframe under the page, loaded after the page's own load, on computers only (fine pointer, ≥900px, WebGL 2, no
-    Save-Data); the line drawing shows until it's ready and stays on phones, so every 'plain' rule also covers
+    Save-Data); on a computer the paper stays empty until it's ready, then every point flies in from far off and is pulled together like the return after the explosion (Ethan 2026-12-13: the line drawing first was awkward; `&still` skips it with reduced motion); the line drawing stays on phones (and without WebGL 2, `html.no-island`), so every 'plain' rule also covers
     'campus' (`:is([data-homebg="plain"], [data-homebg="campus"])`). `body.has-3d` lets pointers through the cover to the
     island (body, #main, .hx are `pointer-events: none`; the chip, search and sheet aren't), and the wheel still
     scrolls the page. A click: the page is copied into a layer of loose pieces (`snapshot()` in hero3d.js: every letter of

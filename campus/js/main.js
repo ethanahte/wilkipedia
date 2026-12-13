@@ -572,6 +572,12 @@ async function boot() {
     });
     // in the page, "← Wilkipedia" flies back out instead of loading the home page again
     document.querySelector('.bar .back')?.addEventListener('click', (e) => { if (entered) { e.preventDefault(); tell('exit'); } });
+    // it arrives the way it comes back after the explosion: every point from far off, pulled together like a magnet
+    // (Ethan 2026-12-13: the line drawing first, then a fade, was an awkward hand-over)
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !/[?&]still\b/.test(location.search)) {
+      PT.uBoom.value = 2.2;
+      burst = { t: 0, dur: 3.2, from: 2.2, to: 0, ease: 'in', boom: true, done: () => {} };
+    }
     tell('ready');
   }
 

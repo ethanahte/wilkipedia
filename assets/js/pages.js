@@ -354,9 +354,15 @@ const pages = {
     if (getPref('homebg') === 'pano') import('./pano.js').then((m) => m.mountPano(root));   // the turning quad behind the page
     const bg = getPref('homebg');
     // the line drawing ('plain'), which is also what the 3D campus shows while it loads, and on phones
-    if (bg === 'plain' || bg === 'campus') import('./sketch.js').then((m) => m.mountSketch(root));
+    // (on a computer that can run the island, no line drawing first: the paper stays empty until the island's points
+    // fly in, Ethan 2026-12-13)
+    const island = bg === 'campus' && matchMedia('(pointer: fine) and (min-width: 900px)').matches;
+    if (bg === 'plain' || bg === 'campus') {
+      if (!island) import('./sketch.js').then((m) => m.mountSketch(root));
+      else import('./hero3d.js').then((m) => { if (!m.canHero3d()) { document.documentElement.classList.add('no-island'); import('./sketch.js').then((s) => s.mountSketch(root)); } });
+    }
     // the floating island (the default): loaded once the page itself is in, so the page comes first
-    if (bg === 'campus') {
+    if (island) {
       const go = () => import('./hero3d.js').then((m) => m.mountHero3d(root));
       if (document.readyState === 'complete') setTimeout(go, 300); else addEventListener('load', () => setTimeout(go, 300), { once: true });
     }

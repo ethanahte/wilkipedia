@@ -32,7 +32,7 @@ export function mountHero3d(root) {
   f.title = 'Wilcox campus in 3D';
   f.setAttribute('aria-hidden', 'true');
   f.tabIndex = -1;
-  f.src = `${root}campus/?hero=${isDark() ? 'night' : 'day'}`;
+  f.src = `${root}campus/?hero=${isDark() ? 'night' : 'day'}${still() ? '&still' : ''}`;
   document.body.prepend(f);
   const send = (cmd, extra = {}) => f.contentWindow?.postMessage({ cmd, ...extra }, location.origin);
 
