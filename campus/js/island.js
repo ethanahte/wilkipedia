@@ -130,31 +130,37 @@ void main() {
   vec2 d = mix(mix(texelFetch(uFlow, gi, 0).xy, texelFetch(uFlow, gi + ivec2(1, 0), 0).xy, gf.x),
                mix(texelFetch(uFlow, gi + ivec2(0, 1), 0).xy, texelFetch(uFlow, gi + ivec2(1, 1), 0).xy, gf.x), gf.y);
   ndc += d * (0.4 + 1.3 * fract(seed * 13.7));   // (some grains fly much further than others)
-  // round the cursor they part, and along the path it just took they stay parted a moment, then close back up
-  // like water behind a hand: each nudged sideways by its own amount (many hardly move), with an uneven edge,
-  // so it's sparser there, never empty
+  // the cursor itself pushes them away: a push from the point (and from the path it just took, which closes up
+  // behind it like water), strongest right there and dying away smoothly with distance, so there's no zone or edge.
+  // A point at distance r moves out to sqrt(r² + R²·k), k its own share (0–1), so near the cursor it's thinner,
+  // never emptied.
   vec2 q = ndc * vec2(uAspect, 1.0);
-  float rn = fract(seed * 7.31), wig = sin(seed * 17.0);
+  float rn = fract(seed * 7.31), k = rn * (0.6 + 0.4 * fract(seed * 3.3));
+  float R = 0.075;
   vec2 dm = q - uCur * vec2(uAspect, 1.0);
-  float L = length(dm), ang = atan(dm.y, dm.x);
-  float rad = 0.12 * (0.85 + 0.12 * sin(ang * 3.0 + uTime * 0.6) + 0.08 * sin(ang * 7.0 - uTime * 0.4)) * (1.0 + 0.1 * wig);
-  float near = uCurK * exp(-L * L / (rad * rad));
-  vec2 away = dm / max(L, 1e-4);
+  float L = length(dm);
+  float near = 0.0;
+  vec2 push = vec2(0.0);
+  {
+    float s = uCurK * k, moved = sqrt(L * L + R * R * s) - L;
+    moved *= exp(-L * L / (0.36 * 0.36));          // (far across the screen, nothing moves)
+    push = dm / max(L, 1e-4) * moved; near = uCurK * R * R / (L * L + R * R);
+  }
   for (int i = 0; i < ${WAKE} - 1; i++) {
     float A = uWake[i].z;
     if (A < 0.01) continue;
+    A = A * A * (3.0 - 2.0 * A);
     vec2 a = uWake[i].xy * vec2(uAspect, 1.0), b = uWake[i + 1].xy * vec2(uAspect, 1.0);
     vec2 ab = b - a; float l2 = max(dot(ab, ab), 1e-6);
     vec2 off = q - (a + ab * clamp(dot(q - a, ab) / l2, 0.0, 1.0));
-    float o = length(off);
-    float w = 0.12 * (0.45 + 0.55 * A) * (1.0 + 0.12 * wig);   // the channel narrows as it closes
-    float f = A * A * (3.0 - 2.0 * A) * exp(-o * o / (w * w));
-    if (f > near) { near = f; away = off / max(o, 1e-4); }
+    float o = length(off), Rw = R * 0.85;
+    float moved = (sqrt(o * o + Rw * Rw * A * k) - o) * exp(-o * o / (0.3 * 0.3));
+    if (moved > length(push)) { push = off / max(o, 1e-4) * moved; near = max(near, A * Rw * Rw / (o * o + Rw * Rw)); }
   }
-  ndc += away / vec2(uAspect, 1.0) * near * 0.12 * 1.25 * pow(rn, 1.3);
+  ndc += push / vec2(uAspect, 1.0);
   gl_Position.xy = ndc * gl_Position.w;
   float px = uSize * uScale / max(-mv.z, 1.0) * (1.0 + sp * 2.0);
-  gl_PointSize = clamp(px * (1.0 - near * 0.5), 1.2, 10.0);   // (grains a little finer where it's thinned)
+  gl_PointSize = clamp(px * (1.0 - near * 0.35), 1.2, 10.0);   // (grains a little finer where it's thinned)
   vPx = gl_PointSize;
   // a few twinkle
   float tw = pow(0.5 + 0.5 * sin(uTime * 1.7 + seed * 41.0), 24.0);
