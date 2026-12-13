@@ -26,7 +26,10 @@ import { Controls } from './controls.js';
 import { loadRooms, rooms, byId, makeHighlight, placeHighlight, standFor } from './rooms.js';
 import { Post } from './post.js';
 import { Hud } from './hud.js';
-import { clipToIsland, buildIsland, buildFlat, heroPoints, PT, WAKE } from './island.js';
+import { clipToIsland, buildIsland, buildSolidIsland, buildFlat, heroPoints, PT, WAKE } from './island.js';
+// on the home page the island is two: its particles for the hero's camera (layer 1) and a solid island for flying
+// and walking (layer 0), so once you're in there are no particles at all (Ethan)
+const both = (a, b) => ({ mats: a.mats, update(dt) { a.update(dt); b.update(dt); } });
 import { makeFlow } from './flow.js';
 import { FRONT, BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS } from './layout.js';
 
@@ -114,7 +117,7 @@ async function boot() {
   steps.push(['Hanging the signs', () => buildLandmarks(W, decals, fontFamily)]);
   steps.push(['Setting down the portables', () => buildPortables(W, decals)]);
   steps.push(['Planting the cedar', () => buildQuad(W, decals)]);
-  steps.push(['Raising the island', () => { buildProps(W, scene, quality, M); island = HERO ? buildIsland(scene) : buildFlat(scene); }]);
+  steps.push(['Raising the island', () => { buildProps(W, scene, quality, M); island = HERO ? both(buildIsland(scene), buildSolidIsland(scene)) : buildFlat(scene); }]);
   let island = null;
   let sky, clouds, birds, flags, leaves, rain, ripples, pools, cones;
   steps.push(['Letting the clouds in', () => {
