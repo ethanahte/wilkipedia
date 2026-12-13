@@ -749,6 +749,55 @@ function mountReadBar() {
   measure();
 }
 
+// Calm kit (2026-12-12): every segmented control (.nm-days, .seg, .ck-seg) gets one filled pill that slides to
+// the chosen button. The pill is a span in the track, placed from the chosen button's box; a redraw of the track
+// (innerHTML), a new choice, or a resize puts it right again. Without JS, CSS fills the chosen button itself.
+const SEG = '.nm-days, .seg, .ck-seg';
+const SEG_ON = '[aria-selected="true"], [aria-pressed="true"], [aria-checked="true"], .on';
+function placePill(track, jump) {
+  const on = [...track.children].find((b) => b.tagName === 'BUTTON' && b.matches(SEG_ON));
+  let pill = [...track.children].find((c) => c.classList.contains('ck-pill'));
+  if (!on || !on.offsetWidth) { if (pill) pill.style.opacity = '0'; return; }
+  if (!pill) {
+    pill = document.createElement('span');
+    pill.className = 'ck-pill';
+    pill.setAttribute('aria-hidden', 'true');
+    track.prepend(pill);
+    jump = true;
+  }
+  if (jump || lessMotion()) pill.classList.add('ck-jump');
+  pill.style.opacity = '';
+  pill.style.setProperty('--x', `${on.offsetLeft}px`);
+  pill.style.setProperty('--w', `${on.offsetWidth}px`);
+  if (!track.classList.contains('ck-slid')) track.classList.add('ck-slid');
+  if (pill.classList.contains('ck-jump')) requestAnimationFrame(() => requestAnimationFrame(() => pill.classList.remove('ck-jump')));
+}
+function mountSlidingTabs() {
+  const due = new Map();
+  let raf = 0;
+  const queue = (track, jump) => {
+    due.set(track, (due.get(track) || false) || jump);
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; due.forEach((j, t) => t.isConnected && placePill(t, j)); due.clear(); });
+  };
+  document.querySelectorAll(SEG).forEach((t) => queue(t, true));
+  new MutationObserver((list) => {
+    for (const m of list) {
+      if (m.type === 'attributes') {
+        if (m.target.tagName === 'BUTTON' && m.target.parentElement?.matches(SEG)) queue(m.target.parentElement, false);
+        continue;
+      }
+      if (m.target.matches?.(SEG)) { if ([...m.addedNodes].some((n) => n.tagName === 'BUTTON')) queue(m.target, true); continue; }
+      m.addedNodes.forEach((n) => {
+        if (n.nodeType !== 1) return;
+        if (n.matches(SEG)) queue(n, true);
+        n.querySelectorAll?.(SEG).forEach((t) => queue(t, true));
+      });
+    }
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected', 'aria-pressed', 'aria-checked', 'class'] });
+  addEventListener('resize', () => document.querySelectorAll(SEG).forEach((t) => queue(t, true)));
+  document.fonts?.ready.then(() => document.querySelectorAll(SEG).forEach((t) => queue(t, true)));
+}
+
 // Outlines only for the keyboard (Ethan 2026-12-06): a mouse click or tap never leaves a ring behind (style.css "No
 // highlighting on hover or click"); pressing Tab brings them back.
 addEventListener('pointerdown', () => document.documentElement.classList.add('by-pointer'), true);
@@ -764,6 +813,7 @@ export async function initHeader() {
   }
   paintCookieNotice();
   mountReadBar();
+  mountSlidingTabs();
   // Language picker (Google Translate loads only once a language is chosen)
   import('./translate.js').then((m) => m.initTranslate());
 
