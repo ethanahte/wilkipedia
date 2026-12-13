@@ -113,7 +113,8 @@ async function boot() {
   steps.push(['Hanging the signs', () => buildLandmarks(W, decals, fontFamily)]);
   steps.push(['Setting down the portables', () => buildPortables(W, decals)]);
   steps.push(['Planting the cedar', () => buildQuad(W, decals)]);
-  steps.push(['Raising the island', () => { buildProps(W, scene, quality, M); buildIsland(scene); }]);
+  steps.push(['Raising the island', () => { buildProps(W, scene, quality, M); island = buildIsland(scene); }]);
+  let island = null;
   let sky, clouds, birds, flags, leaves, rain, ripples, pools, cones;
   steps.push(['Letting the clouds in', () => {
     sky = makeSky(); scene.add(sky);
@@ -215,7 +216,7 @@ async function boot() {
   controls.setWalk(fx + 1.5, fz - 2.2, 0.35 + Math.PI, 0);
   controls.yaw = Math.PI - 0.25;
   controls.mode = 'fly';
-  const HERO_ORBIT = { tx: 70, tz: 95, dist: 560, el: 0.3, az: 0.75 };
+  const HERO_ORBIT = { tx: 70, tz: 105, dist: 780, el: 0.3, az: 0.75 };
   Object.assign(controls.orbit, HERO ? HERO_ORBIT : { tx: 75, tz: 78, dist: 440, el: 0.6, az: 0.75 });
   controls.hero = HERO;
   controls.autoRotate = true;
@@ -365,6 +366,7 @@ async function boot() {
   function frame(dt) {
     t += dt;
     controls.update(dt);
+    island?.update(dt);
     sky.position.copy(camera.position);                   // the sky dome travels with you
     sky.userData.update(dt); clouds.userData.update(dt); birds.userData.update(dt, t); flags.userData.update(dt, t);
     const walking = controls.mode === 'walk';

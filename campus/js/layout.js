@@ -356,8 +356,51 @@ export const FIELDS = {
 // OpenStreetMap's school grounds, plus the theatre corner west of the creek.
 export const CAMPUS = [[-219, -96], [39.4, -95.8], [60.3, -94.5], [100.8, -88.6], [114.2, -85.5], [185.6, -61.2],
   [192.7, -57.4], [213.1, -46.3], [237.3, -31], [305.9, 27.9], [340.6, 76.2], [367.6, 131.3], [-54.2, 305.2], [-173.1, 17.6]];
-// The model's base: the campus plus a ring of the neighbourhood, like a diorama.
-export const WORLD = { x0: -215, z0: -150, x1: 365, z1: 305 };
+// The island (Ethan 2026-12-12: "more like a round, not a perfect circle… fill the non-campus space with trees"):
+// a rounded blob that holds the whole campus. Each angle's radius reaches every campus point in that direction,
+// pulled toward a circle, eased, and given a gentle wobble, so it reads round and hand-made, not geometric.
+function roundAround(P, n = 72) {
+  const dense = [];
+  for (let i = 0; i < P.length; i++) {
+    const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % P.length], k = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 4);
+    for (let j = 0; j < k; j++) dense.push([x0 + (x1 - x0) * j / k, z0 + (z1 - z0) * j / k]);
+  }
+  // the centre that needs the smallest circle
+  let best = null;
+  for (let x = -100; x <= 200; x += 5) for (let z = 0; z <= 200; z += 5) {
+    const r = Math.max(...dense.map(([a, b]) => Math.hypot(a - x, b - z)));
+    if (!best || r < best[2]) best = [x, z, r];
+  }
+  const [cx, cz, R] = best;
+  const ang = (i) => (i / n) * Math.PI * 2;
+  const need = Array.from({ length: n }, (_, i) => {
+    const t = ang(i), ux = Math.cos(t), uz = Math.sin(t);
+    // every campus point within ±20° of this direction must fit
+    let r = 0;
+    for (const [x, z] of dense) {
+      const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz), c = (dx * ux + dz * uz) / (d || 1);
+      if (c > Math.cos(0.35)) r = Math.max(r, d / Math.max(c, 0.85));
+    }
+    return r + 14;
+  });
+  let r = need.map((v) => Math.max(v, 0.6 * v + 0.4 * R * 0.92));
+  for (let pass = 0; pass < 6; pass++) {
+    r = r.map((v, i) => (r[(i + n - 1) % n] + 2 * v + r[(i + 1) % n]) / 4);
+    r = r.map((v, i) => Math.max(v, need[i]));
+  }
+  ISLAND_C.x = cx; ISLAND_C.z = cz;
+  return r.map((v, i) => {
+    const t = ang(i), w = Math.sin(t * 3 + 0.7) * 5 + Math.sin(t * 5 + 2.1) * 3;
+    return [+(cx + Math.cos(t) * (v + w + 8)).toFixed(1), +(cz + Math.sin(t) * (v + w + 8)).toFixed(1)];
+  });
+}
+export const ISLAND_C = { x: 0, z: 0 };   // its middle (the points go round it, evenly by angle)
+export const ISLAND = roundAround(CAMPUS);
+// The painted ground's extent: the island's bounds, with a little to spare.
+export const WORLD = {
+  x0: Math.floor(Math.min(...ISLAND.map((p) => p[0])) - 6), z0: Math.floor(Math.min(...ISLAND.map((p) => p[1])) - 6),
+  x1: Math.ceil(Math.max(...ISLAND.map((p) => p[0])) + 6), z1: Math.ceil(Math.max(...ISLAND.map((p) => p[1])) + 6),
+};
 
 // Official-map room boxes → world, one transform per building (floor). The
 // campus map is not to scale (floors are drawn side by side as insets), so each

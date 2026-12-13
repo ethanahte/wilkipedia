@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { color, rng, inPoly, ensureCCW, distToLine, offsetLine, clipLineZ, bankLine } from './geo.js';
 import { gbuffer, TOON } from './toon.js';
-import { CREEK, creekAt, BRIDGES, FIELDS, TRACK, CAMPUS, WORLD, MONROE_PTS, CALABAZAS_PTS, BUILDINGS } from './layout.js';
+import { CREEK, creekAt, BRIDGES, FIELDS, TRACK, CAMPUS, ISLAND, WORLD, MONROE_PTS, CALABAZAS_PTS, BUILDINGS } from './layout.js';
 import { STREETS } from './ground.js';
 import { shadeTree, conifer, youngTree, cards, SOLID_UV, G } from './nature.js';
 import { World } from './geo.js';
@@ -33,16 +33,6 @@ export function fence(W, pts, h = 1.8, { collide = true } = {}) {
 
 export function buildProps(W, scene, q, M) {
   const R = rng(77);
-  // ── street lights along Monroe, on the campus side: pole, arm, cobra head ──
-  for (const { x, z, nx, nz } of alongLine(MONROE_PTS, -9.9, 42, (x, z) => x > -190 && x < 250)) {
-    const hx = x + nx * 2.7, hz = z + nz * 2.7, rot = Math.atan2(nx, nz);
-    W.cyl('flat', x, 0, z, 0.12, 0.09, 8.2, 8, color('#8d9399'));
-    W.rod('flat', [x, 8.0, z], [x + nx * 2.4, 8.3, z + nz * 2.4], 0.1, color('#8d9399'));
-    W.box('flat', hx, 8.25, hz, 0.45, 0.18, 0.9, color('#7d8389'), rot);
-    W.box('glow', hx, 8.15, hz, 0.34, 0.02, 0.7, color('#ffe2b0'), rot);
-    addCircle(x, z, 0.2);
-    LIGHTS.push([hx, hz, 8.2, 9]);
-  }
   // ── creek: fences on both banks with gaps at the bridges and Monroe ──
   const gaps = [...BRIDGES.map((b) => [b.z - b.w / 2 - 0.2, b.z + b.w / 2 + 0.2]), [-120, -97], CREEK.culvert].sort((a, b) => a[0] - b[0]);
   for (const side of [-1, 1]) {
@@ -66,8 +56,6 @@ export function buildProps(W, scene, q, M) {
       addSegment(x0, z, x1, z, 0.1);
     }
   }
-  // road decks where streets cross the channel
-  W.slab('flat', CREEK.x - CREEK.top - 0.2, -108.5 - 12, CREEK.x + CREEK.top + 0.2, -108.5 + 12, -0.5, 0.01, color('#6a6e73'));   // Monroe
 
   // ── trees round campus ──
   for (const side of [-1, 1]) {
@@ -101,6 +89,7 @@ export function buildProps(W, scene, q, M) {
   stadium(W, R);
   diamonds(W);
   tennis(W);
+  meadow(scene, R, M);
 }
 
 function pool(W) {
@@ -229,3 +218,63 @@ function alongLine(pts, off, step, keep = () => true) {
   return out;
 }
 
+
+// ── the island's meadow: where the neighbourhood was, groves of trees in the grass ──
+function meadow(scene, R, M) {
+  const trees = [];
+  const ok = (x, z) => inPoly(x, z, ISLAND) && !inPoly(x, z, CAMPUS)
+    && Math.min(...ISLAND.map(([a, b]) => Math.hypot(a - x, b - z))) > 9            // not right at the edge
+    && distToLine(x, z, CREEK.pts) > creekAt(z).top + 3
+    && !trees.some((t) => Math.hypot(t.x - x, t.z - z) < 5.5);
+  const xs = ISLAND.map((p) => p[0]), zs = ISLAND.map((p) => p[1]);
+  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  // groves: a centre, and trees thinning out around it
+  for (let g = 0, tries = 0; g < 42 && tries < 3000; tries++) {
+    const gx = x0 + R() * (x1 - x0), gz = z0 + R() * (z1 - z0);
+    if (!ok(gx, gz)) continue;
+    g++;
+    const n = 6 + Math.floor(R() * 16), spread = 10 + R() * 18;
+    for (let k = 0; k < n * 3 && k < 80; k++) {
+      const a = R() * 6.283, d = Math.sqrt(R()) * spread, x = gx + Math.cos(a) * d, z = gz + Math.sin(a) * d;
+      if (ok(x, z)) trees.push({ x, z, s: 0.75 + R() * 0.7 });
+    }
+  }
+  // and a few on their own
+  for (let k = 0; k < 400; k++) {
+    const x = x0 + R() * (x1 - x0), z = z0 + R() * (z1 - z0);
+    if (R() < 0.15 && ok(x, z)) trees.push({ x, z, s: 0.7 + R() * 0.6 });
+  }
+  const mat = () => gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON }));
+  const m = new THREE.Matrix4(), qn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.25, 1, 5).translate(0, 0.5, 0), mat(), trees.length);
+  const crown = new THREE.InstancedMesh(crownGeometry(R), M.foliage, trees.length);
+  crown.customDepthMaterial = M.foliage.userData.depthMat;
+  trees.forEach((t, i) => {
+    const h = 7 * t.s;
+    m.compose(new THREE.Vector3(t.x, 0, t.z), qn.identity(), new THREE.Vector3(1, h * 0.45, 1));
+    trunk.setMatrixAt(i, m); trunk.setColorAt(i, G.barkDark);
+    m.compose(new THREE.Vector3(t.x, h * 0.62, t.z), qn.setFromAxisAngle(up, R() * 6), new THREE.Vector3(h * 0.4, h * 0.36, h * 0.4));
+    crown.setMatrixAt(i, m); crown.setColorAt(i, G.dark[i % 3]);
+    addCircle(t.x, t.z, 0.3);
+  });
+  for (const im of [trunk, crown]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); }
+}
+
+// One reusable crown for the meadow's trees: a solid core wrapped in leaf cards.
+function crownGeometry(R) {
+  const W = new World();
+  cards(W, 0, 0, 0, 1, 0.85, 1, new THREE.Color(1, 1, 1), R, 70, 0.9);
+  const b = [...W.buckets.values()][0];
+  const core = new THREE.IcosahedronGeometry(0.66, 1);
+  const cp = core.attributes.position.array, cn = core.attributes.normal.array;
+  const P = [...b.p], N = [...b.n], U = [...b.u], C = [...b.c];
+  for (let i = 0; i < cp.length; i += 3) {
+    P.push(cp[i], cp[i + 1] * 0.85, cp[i + 2]); N.push(cn[i], cn[i + 1], cn[i + 2]); U.push(...SOLID_UV); C.push(0.6, 0.6, 0.6);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  return g;
+}

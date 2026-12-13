@@ -9,7 +9,7 @@ const CELL = 10;
 const grid = new Map();
 const heights = [];          // functions (x, z) => height | null
 export const STEP = 0.42;
-export const bounds = { x0: -213, z0: -148, x1: 363, z1: 303 };
+export const bounds = { x0: -400, z0: -400, x1: 600, z1: 600 };   // (the island's rim walls are the real edge)
 
 function cells(x0, z0, x1, z1, fn) {
   for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)

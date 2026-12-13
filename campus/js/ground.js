@@ -152,13 +152,8 @@ export function buildGround(scene, q = 1) {
   const wc = makeCanvas(WW, WH), g = wc.getContext('2d');
   const p = painter(g, WORLD.x0, WORLD.z0, WORLD.x1, WORLD.z1, WW, WH);
   g.fillStyle = '#b3c38f'; g.fillRect(0, 0, WW, WH);
-  blotches(g, WW, WH, 900, ['#a4b67f', '#c0cd9b', '#9fb27a', '#c9d2a6'], 3, 14);
+  blotches(g, WW, WH, 1400, ['#a4b67f', '#c0cd9b', '#9fb27a', '#c9d2a6'], 3, 18);
 
-  // streets (sidewalk first, asphalt over it)
-  const road = (pts, w, side = 2.5, center = false) => {
-    p.line(pts, w + side * 2, '#d8d4ca'); p.line(pts, w, '#676b70');
-    if (center) p.line(pts, 0.35, '#e8c341');
-  };
 
   // campus paving and planting
   p.poly(CAMPUS, '#d6d2c9');
@@ -168,8 +163,6 @@ export function buildGround(scene, q = 1) {
   p.line(clipLineZ(CREEK.pts, WORLD.z0 - 20, c0), 30, '#b7ae80', { cap: 'butt' });
   p.line(clipLineZ(CREEK.pts, WORLD.z0 - 20, c0), 24, '#a9a574', { cap: 'butt' });
   p.line(clipLineZ(CREEK.pts, c1, WORLD.z1 + 20), CREEK.south.top * 2 + 3, '#a9a574', { cap: 'butt' });
-  // residential streets (after the creek's banks: south of the culvert they run right beside it)
-  for (const s of STREETS) if (!s.center) road(s.pts, s.w, 1.6);
   // lawns and beds between buildings (from the satellite)
   p.rect(-176, -50, -160, 110, '#98b865');           // west edge by Calabazas
   p.rect(-93, -78, -88, 68, '#8fb35c');              // strip along B's west side
@@ -192,11 +185,7 @@ export function buildGround(scene, q = 1) {
   p.line([[108, -49.2], [205, -49.2]], 0.35, '#e3c43a', { cap: 'butt' });
   for (const x of [125, 150, 175]) arrow(p, x, -55, Math.PI, '#f4f4f0');
 
-  // Monroe, Calabazas, San Juan
-  for (const s of STREETS) if (s.center) road(s.pts, s.w, s.w > 16 ? 3 : 2.5, true);
-  // school crosswalk in front of the office (yellow ladder)
-  for (let i = 0; i < 9; i++) p.rect(-26 + (i % 2) * 0.1, -117.5 + i * 2, -18, -116.5 + i * 2, '#e8c341');
-  p.rect(-26, -117.5, -25.5, -99.5, '#e8c341'); p.rect(-18.5, -117.5, -18, -99.5, '#e8c341');
+  // (no streets: the campus is an island now, and the meadow round it is all grass)
 
   fields(p);
 

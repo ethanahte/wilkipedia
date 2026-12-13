@@ -1144,12 +1144,16 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     stale). `window.__campus.frame(dt)` renders one frame on demand; a boot
     that sees a 0×0 window must still size the camera (onResize guards it).
   - **A floating island** (`campus/js/island.js`, Ethan 2026-12-12: "get rid of those neighborhood things… don't be a
-    rectangle… put it onto a floating island"). The houses and the slab are gone. `clipToIsland()` patches three.js's
-    clipping shader chunks before anything compiles, so every built-in material (shadow passes too) discards what lies
-    outside `ISLAND` (CAMPUS grown 4 m) above y −6; a material sets the define `NO_ISLAND_CLIP` to be exempt.
-    `buildIsland()` hangs layered rock under that outline (grass lip, soil, alternating strata, spires, a tip at
-    y −172), adds seven loose rocks floating beside it, and walls the rim for walking. post.js's mist now only takes the
-    rock toward its tip. WORLD in layout.js is still the painted ground's extent.
+    rectangle… put it onto a floating island"; then "more 卡通… round, not a perfect circle… fill the non-campus space with
+    trees… a waterfall… don't push it too much"). The houses, streets and slab are gone. `ISLAND` (layout.js
+    `roundAround`) is a rounded blob round CAMPUS (each angle reaches every campus point, pulled toward a circle,
+    eased, a gentle wobble); WORLD (the painted ground) is its bounds. Outside CAMPUS it's meadow: grass paint and
+    groves of instanced trees (props.js `meadow`). `clipToIsland()` patches three.js's clipping shader chunks before
+    anything compiles, so every built-in material (shadow passes too) discards what lies outside ISLAND above y −6;
+    `NO_ISLAND_CLIP` exempts a material. `buildIsland()` (island.js): a thick grass lip and a soil band, then cartoon
+    low-poly sandstone in diamond facets (rings turned half a step each) to a tip at y −205; the creek's two exits
+    get a notch in the lip and a painted waterfall (scrolling streak texture, `update(dt)`); eight faceted rocks float
+    beside it; the rim is walled for walking. post.js's mist only takes the rock below y −70.
   - **?hero=day|night** is the home page's background (`hero()` in main.js): body.hero hides every control, no keys,
     no wheel or pan, a drag only turns it (resuming the slow turn 2.5 s after), medium quality, the island drawn low
     (a view offset that eases away), and its night follows the page's theme. A click (not a drag) posts `enter` to

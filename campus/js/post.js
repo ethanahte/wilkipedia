@@ -123,7 +123,7 @@ void main(){
       // (the stored depth is half-float: ~1 part in 1000, so leave that much slack
       // below the ground or distant ground would flicker into the mist)
       float slack = dz * 0.0025;
-      col = mix(col, fogCol, smoothstep(-25.0 - slack, -175.0 - slack, wy) * 0.85);
+      col = mix(col, fogCol, smoothstep(-70.0 - slack, -230.0 - slack, wy) * 0.6);
     }
   }
   if (useBloom > 0.5) col += texture2D(tBloom, vUv).rgb * bloomK;
