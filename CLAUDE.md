@@ -1466,6 +1466,12 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
 - **Colours:** Wilcox black/gold/white. `--gold` is the brand fill and always
   carries black text; `--accent` is gold that reads as text. Never put
   `--gold` text on white.
+- **Buttons are forest green** (2026-12-13, Ethan: "take button UI inspiration from there… one themed… don't overuse
+  it", from a calm green dashboard reference). Only real action buttons: `.btn`, the header's Sign in, the + button, the
+  countdown link and the home search button. Filled = `--bt` (#2f4a37) with cream text, 8px corners, a faint lit top
+  edge; `.btn.ghost` = a hairline outline in the same green; danger stays red; night = sage (#a9c09c) with dark ink.
+  Chips, tabs and segmented choices stay ink, so green means "do this". Block "Buttons, one theme" at the end of
+  style.css (`:root:root` to beat the older night-mode lists).
 - **Cache-busting:** build.py stamps every CSS/JS/data URL with a content hash
   and writes an import map for the JS modules. Always rebuild before pushing.
 - **Cafeteria menu** (`assets/js/menu.js`) is read live in the browser from the

@@ -5741,3 +5741,31 @@ a.cf-label:hover { color: var(--f-ink); }
   .cf-label { min-width: 0; }
   .cf-full span { display: none; }
 }
+
+/* ══ Buttons, one theme (2026-12-13, Ethan: "take button UI inspiration from there… one themed… don't overuse it",
+   a reference of calm forest-green dashboards). Only real action buttons take the green: .btn, the header's Sign in,
+   the + button, the countdown link and the home search's Find. Chips, tabs and segmented choices stay ink, so the
+   green keeps meaning "do this". A filled button is deep forest with cream text, 8px corners and a faint lit top
+   edge; .btn.ghost is a hairline outline in the same green; danger stays red. Night: sage with dark ink. ══ */
+body:has(.look-fresh) {
+  --bt: #2f4a37; --bt-hi: #243b2b; --bt-ink: #f5f2e9; --bt-line: rgba(47, 74, 55, .32); --bt-wash: rgba(47, 74, 55, .07);
+  --bt-sh: inset 0 1px 0 rgba(255, 255, 255, .09), 0 1px 2px rgba(22, 40, 28, .16), 0 6px 14px -8px rgba(22, 40, 28, .35);
+}
+:root[data-theme="dark"] body:has(.look-fresh) {
+  --bt: #a9c09c; --bt-hi: #bccfb0; --bt-ink: #142019; --bt-line: rgba(169, 192, 156, .4); --bt-wash: rgba(169, 192, 156, .1);
+  --bt-sh: inset 0 1px 0 rgba(255, 255, 255, .25), 0 1px 2px rgba(0, 0, 0, .4);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body:has(.look-fresh) {
+  --bt: #a9c09c; --bt-hi: #bccfb0; --bt-ink: #142019; --bt-line: rgba(169, 192, 156, .4); --bt-wash: rgba(169, 192, 156, .1);
+  --bt-sh: inset 0 1px 0 rgba(255, 255, 255, .25), 0 1px 2px rgba(0, 0, 0, .4); } }
+
+:root:root body:has(.look-fresh) :is(.btn:not(.ghost):not(.danger):not(.go-danger), .contribute-fab, .bp-cdlink) {
+  background: var(--bt) !important; color: var(--bt-ink) !important; border-color: var(--bt) !important;
+  box-shadow: var(--bt-sh) !important; border-radius: 8px; letter-spacing: .01em;
+  transition: background .18s, box-shadow .18s, transform .12s; }
+:root:root body:has(.look-fresh) :is(.btn:not(.ghost):not(.danger):not(.go-danger), .contribute-fab, .bp-cdlink):hover {
+  background: var(--bt-hi) !important; opacity: 1; }
+:root:root body:has(.look-fresh) .btn.ghost:not(.danger) {
+  background: transparent !important; color: var(--bt) !important; box-shadow: inset 0 0 0 1px var(--bt-line) !important; border-radius: 8px; }
+:root:root body:has(.look-fresh) .btn.ghost:not(.danger):hover { background: var(--bt-wash) !important; box-shadow: inset 0 0 0 1px var(--bt) !important; }
+:root:root body:has(.look-fresh) .btn:focus-visible { outline: 2px solid var(--bt); outline-offset: 2px; }
