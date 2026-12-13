@@ -124,7 +124,7 @@ void main() {
   ivec2 gi = ivec2(floor(g)); vec2 gf = fract(g);
   vec2 d = mix(mix(texelFetch(uFlow, gi, 0).xy, texelFetch(uFlow, gi + ivec2(1, 0), 0).xy, gf.x),
                mix(texelFetch(uFlow, gi + ivec2(0, 1), 0).xy, texelFetch(uFlow, gi + ivec2(1, 1), 0).xy, gf.x), gf.y);
-  ndc += d * (0.55 + 0.9 * fract(seed * 13.7));
+  ndc += d * (0.4 + 1.3 * fract(seed * 13.7));   // (some grains fly much further than others)
   gl_Position.xy = ndc * gl_Position.w;
   float px = uSize * uScale / max(-mv.z, 1.0) * (1.0 + sp * 2.0);
   gl_PointSize = clamp(px, 1.5, 10.0);

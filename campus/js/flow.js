@@ -32,9 +32,9 @@ export function makeFlow() {
       const mx = (b.x - a.x) / Math.max(dt, 1e-3), my = (b.y - a.y) / Math.max(dt, 1e-3);
       const sp = Math.hypot(mx, my);
       if (sp < 0.02) return;
-      const k = Math.min(1, 3 / sp) * 0.2;   // (a very fast flick doesn't throw everything off the screen)
+      const k = Math.min(1, 3 / sp) * 0.45;   // (a very fast flick doesn't throw everything off the screen)
       const steps = Math.max(1, Math.ceil(Math.hypot((b.x - a.x) * NX, (b.y - a.y) * NY) / 2));
-      const R = 0.06, R2 = R * R;
+      const R = 0.08, R2 = R * R;
       for (let s = 1; s <= steps; s++) {
         const cx = a.x + (b.x - a.x) * (s / steps), cy = a.y + (b.y - a.y) * (s / steps);
         const gx = (cx * 0.5 + 0.5) * NX - 0.5, gy = (cy * 0.5 + 0.5) * NY - 0.5;
@@ -69,7 +69,7 @@ export function makeFlow() {
       for (let k = 0; k < 18; k++) for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
         p[at(x, y)] = (p[at(Math.max(0, x - 1), y)] + p[at(Math.min(NX - 1, x + 1), y)] + p[at(x, Math.max(0, y - 1))] + p[at(x, Math.min(NY - 1, y + 1))] - div[at(x, y)]) / 4;
       }
-      const calm = Math.exp(-dt * 2.2), back = Math.exp(-dt * 0.9);
+      const calm = Math.exp(-dt * 1.8), back = Math.exp(-dt * 0.7);
       let energy = 0;
       for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
         const i = at(x, y);
@@ -78,7 +78,7 @@ export function makeFlow() {
         // how far the air has carried this spot, drifting slowly home
         dx[i] = (dx[i] + u[i] * dt) * back; dy[i] = (dy[i] + v[i] * dt) * back;
         const m = Math.hypot(dx[i], dy[i]);
-        if (m > 0.035) { dx[i] *= 0.035 / m; dy[i] *= 0.035 / m; }
+        if (m > 0.09) { dx[i] *= 0.09 / m; dy[i] *= 0.09 / m; }
         energy += Math.abs(u[i]) + Math.abs(v[i]) + m * 20;
       }
       // a soft blur on what the particles read, so neighbouring grains move together (no seams or stripes)
