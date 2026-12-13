@@ -26,7 +26,7 @@ import { Controls } from './controls.js';
 import { loadRooms, rooms, byId, makeHighlight, placeHighlight, standFor } from './rooms.js';
 import { Post } from './post.js';
 import { Hud } from './hud.js';
-import { clipToIsland, buildIsland, heroPoints, PT, WAKE } from './island.js';
+import { clipToIsland, buildIsland, buildSolidIsland, heroPoints, PT, WAKE } from './island.js';
 import { makeFlow } from './flow.js';
 import { FRONT, BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS } from './layout.js';
 
@@ -114,7 +114,7 @@ async function boot() {
   steps.push(['Hanging the signs', () => buildLandmarks(W, decals, fontFamily)]);
   steps.push(['Setting down the portables', () => buildPortables(W, decals)]);
   steps.push(['Planting the cedar', () => buildQuad(W, decals)]);
-  steps.push(['Raising the island', () => { buildProps(W, scene, quality, M); island = buildIsland(scene); }]);
+  steps.push(['Raising the island', () => { buildProps(W, scene, quality, M); island = HERO ? buildIsland(scene) : buildSolidIsland(scene); }]);
   let island = null;
   let sky, clouds, birds, flags, leaves, rain, ripples, pools, cones;
   steps.push(['Letting the clouds in', () => {
@@ -382,9 +382,10 @@ async function boot() {
     PT.uScale.value = post.h * post.dpr / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
     // the air the particles sit in: the cursor stirs it, then it settles
     if (cur.on && controls.mode !== 'walk' && cur.at.distanceToSquared(cur.last) > 1e-7) cur.moved = true;
-    if (cur.moved) { flow.stir(cur.last, cur.at, dt, camera.aspect); cur.moved = false; }
+    if (cur.moved && HERO) flow.stir(cur.last, cur.at, dt, camera.aspect);
+    cur.moved = false;
     cur.last.copy(cur.at);
-    flow.step(dt);
+    if (HERO) flow.step(dt);   // (only the home page's island is particles)
     // and right round the cursor, the points thin out a little
     PT.uAspect.value = camera.aspect;
     const near = cur.on && controls.mode !== 'walk' && !controls.pointers.size;
