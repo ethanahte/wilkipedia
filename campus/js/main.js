@@ -545,7 +545,7 @@ async function boot() {
           camera.layers.set(1);                            // the solid campus is gone; its particles stand in its place
           burst = { t: 0, dur: 0.55, from: 0, to: 2.2, ease: 'out', boom: true, done: settle };
         };
-        burst = { t: 0, dur: 2.25, from: 0, to: 0, boom: true, done: shatter };
+        burst = { t: 0, dur: 2.5, from: 0, to: 0, boom: true, done: shatter };   // (the zoom out takes 2.2 s; it rests a moment, then explodes)
         idle = 0;
       }
     });
