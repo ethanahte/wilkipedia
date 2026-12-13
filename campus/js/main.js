@@ -26,7 +26,7 @@ import { Controls } from './controls.js';
 import { loadRooms, rooms, byId, makeHighlight, placeHighlight, standFor } from './rooms.js';
 import { Post } from './post.js';
 import { Hud } from './hud.js';
-import { clipToIsland, buildIsland, heroPoints, PT } from './island.js';
+import { clipToIsland, buildIsland, heroPoints, PT, TRAIL } from './island.js';
 import { FRONT, BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS } from './layout.js';
 
 const ROOT = document.body.dataset.root || '../';
@@ -362,12 +362,12 @@ async function boot() {
   const clock = new THREE.Clock();
   let burst = null, hp = null;
   // the cursor, for the particles (a particle portrait: they part round it)
-  const cur = { at: new THREE.Vector2(9, 9), on: false, idle: 9 };
+  const cur = { at: new THREE.Vector2(9, 9), ease: new THREE.Vector2(9, 9), last: new THREE.Vector2(9, 9), on: false, acc: 0 };
   canvas.addEventListener('pointermove', (e) => {
     const b = canvas.getBoundingClientRect();
     cur.at.set(((e.clientX - b.left) / b.width) * 2 - 1, -(((e.clientY - b.top) / b.height) * 2 - 1));
-    if (!cur.on) PT.uMouse.value.copy(cur.at);
-    cur.on = true; cur.idle = 0;
+    if (!cur.on) { cur.ease.copy(cur.at); cur.last.copy(cur.at); }
+    cur.on = true;
   });
   canvas.addEventListener('pointerleave', () => { cur.on = false; });
   let t = 0, pickT = 0, mapT = 0, slow = 0, running = 0, tilt = 1, paused = false, heroShift = HERO ? 1 : 0, idle = 0;
@@ -379,10 +379,21 @@ async function boot() {
     island?.update(dt);
     PT.uScale.value = post.h * post.dpr / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
     PT.uAspect.value = camera.aspect;
-    PT.uMouse.value.lerp(cur.at, Math.min(1, dt * 9));
-    cur.idle += dt;
-    const kWant = cur.on && controls.mode !== 'walk' ? (cur.idle < 0.25 ? 1 : 0.55) : 0;
-    PT.uMouseK.value += (kWant - PT.uMouseK.value) * Math.min(1, dt * (kWant > PT.uMouseK.value ? 6 : 2));
+    // the cursor's trail for the particles: a new point every ~1/30 s while it moves, each fading over ~1.6 s
+    cur.ease.lerp(cur.at, Math.min(1, dt * 14));
+    cur.acc += dt;
+    const T = PT.uTrail.value, TA = PT.uTrailA.value;
+    for (let i = 0; i < TRAIL; i++) TA[i] = Math.max(0, TA[i] - dt / 1.6);
+    if (cur.acc > 0.033 && cur.on && controls.mode !== 'walk') {
+      const v = cur.ease.clone().sub(cur.last).divideScalar(Math.max(cur.acc, 1e-3)).multiplyScalar(0.05);
+      if (v.length() > 0.12) v.setLength(0.12);
+      const moving = cur.ease.distanceTo(cur.last) > 0.002;
+      cur.acc = 0; cur.last.copy(cur.ease);
+      if (moving) {
+        for (let i = TRAIL - 1; i > 0; i--) { T[i].copy(T[i - 1]); TA[i] = TA[i - 1]; }
+        T[0].set(cur.ease.x, cur.ease.y, v.x, v.y); TA[0] = 1;
+      }
+    }
     if (burst) {   // the home page's particles flying apart (in) or coming back together (out)
       burst.t += dt;
       const k = Math.min(1, Math.max(0, burst.t / burst.dur)), e = k * k * (3 - 2 * k);
