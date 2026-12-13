@@ -303,18 +303,9 @@ async function homeGuides(data, name, mineMod) {
 
 // The cover's date and its "at a glance" line (2026-10-24): what's on now, the next meal and the newest guide,
 // read from the bell strip, the cafeteria and the guide list as they draw (nothing fetched twice).
-// The cover (Ethan 2026-12-12, after his illustrated-hero references): a greeting that follows the time of day (and your
-// first name when signed in), and a chip that says what's on and counts it down to the second.
+// The cover's chip (Ethan 2026-12-12): what's on, counted down to the second. (A time-of-day greeting was tried and
+// dropped: "sounds so AI".)
 async function heroLive() {
-  const hello = $('#hx-hello');
-  if (hello) {
-    const part = () => { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : h < 22 ? 'Good evening' : 'Up late'; };
-    const say = (u) => {
-      const first = u && u.name && u.name !== 'New member' ? u.name.trim().split(/\s+/)[0] : '';
-      hello.innerHTML = `${part()}, <em>${esc(first || 'Charger')}</em>.`;
-    };
-    say(s.user?.()); s.onAuth?.(() => say(s.user?.()));
-  }
   const el = $('#hx-live'); if (!el) return;
   const bell = await loadBell().catch(() => null); if (!bell) return;
   const what = $('#hx-what', el), fig = $('#hx-fig', el);

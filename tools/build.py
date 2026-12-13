@@ -461,7 +461,7 @@ def build_home(depts, courses, teachers):
   <h1 id="hero-h" class="sr-only">Wilkipedia: Wilcox High School</h1>
   <div class="hx-body">
     <a class="hx-live" id="hx-live" href="bell/countdown/"><i class="hx-dot"></i><span id="hx-what">Bell schedule</span><b class="hx-fig" id="hx-fig"></b></a>
-    <p class="hx-title" id="hx-hello" aria-hidden="true">Hello, <em>Charger</em>.</p>
+    <p class="hx-title" aria-hidden="true">Wilcox</p>
     <form class="big-search hx-search" action="search/" role="search">
       <div class="big-search-field">{ICONS["search"]}<input name="q" id="home-q" type="search" placeholder="Search anything…" aria-label="Search classes, teachers, clubs and teams" autocomplete="off">
       <div id="home-results" class="results-pop" role="listbox" hidden></div></div>

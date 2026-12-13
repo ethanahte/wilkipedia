@@ -23,7 +23,8 @@ function pixels(img, w, h, filter) {
   return x.getImageData(0, 0, w, h).data;
 }
 
-export const P = { s: 0.8, tau: 0.982, eps: -0.012, phi: 45, tone: 0.16, wash: 0.6, washN: 0.4, sat: 0.18, inkN: 0.7 };
+export const P = { s: 0.8, tau: 0.982, eps: -0.012, phi: 45, tone: 0.16, wash: 0, washN: 0,   // Ethan 2026-12-12: complete black and white (washes off)
+  sat: 0.18, inkN: 0.7 };
 
 function draw(img, out, dark) {
   // 2× (1.5× on phones, for memory): thin lines, and blur radii under ~1px round to nothing in canvas filters (no lines at all)
@@ -45,7 +46,7 @@ function draw(img, out, dark) {
 
   const ctx = out.getContext('2d');
   const o = ctx.createImageData(w, h), d = o.data;
-  const ink = dark ? [233, 226, 212] : [38, 33, 27];
+  const ink = dark ? [232, 232, 230] : [28, 28, 28];   // neutral: black and white, no tint
   const { tau, eps, phi } = P;
   for (let i = 0; i < w * h; i++) {
     const p = i * 4, a = g1[p] / 255, c = g2[p] / 255, D = a - tau * c;

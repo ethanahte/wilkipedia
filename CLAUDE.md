@@ -1172,7 +1172,7 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   - **'plain' = the line drawing, the default since 2026-12-12** (Ethan: "only the line drawing… keep that"; THEME_BOOT
     sets `data-homebg="plain"` when nothing is stored). `assets/js/sketch.js` draws it in the browser from
     home-scene.webp: XDoG ink lines at 2× (1.5× on phones; canvas blurs under ~1px give no lines at all), a light pencil
-    tone, and watercolour washes only where the painting is colourful, in blotches. Night redraws it as light lines on
+    tone, in neutral ink: **complete black and white** (Ethan; the watercolour washes are off, `wash: 0`). Night redraws it as light lines on
     charcoal. Settings for the look are `P` in sketch.js (`__sketch.P` + `__sketch.redraw()` to tune live). The old
     no-image "plain" is gone.
   - 'pano' (the default until 2026-12-12): the quad turning slowly all the way round, like a
@@ -1705,9 +1705,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     "not good, be creative, more 高级, fit the theme". Replaced the first simplified version. Two places:
     `.hx`, a cover over the campus background: **an illustrated cover** (Ethan 2026-12-12, from his references: Fantasy Valley, Haven,
     Dorsia, Paris, Not Nahid, a cozy writing app). Paper at the top fades into the background, so the school rises out of
-    the page. On the paper: a live chip (what's on, counting down to the second, links to the countdown), the greeting in
-    **Newsreader** ("Good evening, Charger." or your first name; the name in ochre gold, the words in warm ink, to match
-    the drawing; Ethan: the sans title was "boring"), and the pill search. No counts or other lines (Ethan: unnecessary).
+    the page. On the paper: a live chip (what's on, counting down to the second, links to the countdown), the title
+    **"Wilcox"** in Newsreader, large, in ink (the place's name over a drawing of the place, like his Paris reference;
+    Ethan: the sans title was "boring", and a time-of-day greeting "sounds so AI"), and the pill search. No counts or other lines (Ethan: unnecessary).
     `heroLive()` in pages.js; the h1 is `sr-only`. Next (Ethan): the 3D campus as a background you can drag, double-click
     to walk in while the rest flies outward, an "at a
     glance" frosted line (now · lunch · newest guide) filled by `glance()` in pages.js from the bell strip, the
