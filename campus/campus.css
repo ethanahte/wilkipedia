@@ -145,3 +145,10 @@ body.hide-ui .bar, body.hide-ui #minimap, body.hide-ui #keys, body.hide-ui #plac
 @media (pointer: coarse) {
   #keys { display: none; }
 }
+
+/* ── ?hero: the home page's background. Only the island; the controls fade in once you've flown down. ── */
+body.hero > :not(#view) { opacity: 0 !important; pointer-events: none !important; }
+body:not(.hero) > :not(#view):not(#loader) { transition: opacity .6s; }
+body.hero #loader { display: none; }
+body.hero #view { cursor: grab; }
+body.hero #view:active { cursor: grabbing; }

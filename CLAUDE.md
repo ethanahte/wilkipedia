@@ -1046,7 +1046,7 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   - **Everything off campus comes from OpenStreetMap**: `tools/osm_campus.py`
     (stdlib; `--cache FILE` to avoid re-hitting Overpass) writes
     `campus/js/osm.js` (generated, don't hand-edit): every house footprint
-    (drawn as hipped-roof houses), the streets (Monroe, Calabazas, San Juan and
+    (no longer drawn: see the island below), the streets (Monroe, Calabazas, San Juan and
     the residential ones → `ROADS`/`MONROE_PTS`… in layout.js) and the creek's
     course. Its `FIT` ties lat/lon to campus metres (fitted on the school
     buildings, ~1.5 m mean gap); re-fit if layout.js is re-measured. OSM also
@@ -1143,8 +1143,19 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   - Testing: the Browser pane is often hidden (rAF stalls, screenshots go
     stale). `window.__campus.frame(dt)` renders one frame on demand; a boot
     that sees a 0×0 window must still size the camera (onResize guards it).
-  - Default presentation: the world is a slab (`plinth()` in ground.js, WORLD
-    in layout.js is its size) shown from the air, turning slowly, on a golden
+  - **A floating island** (`campus/js/island.js`, Ethan 2026-12-12: "get rid of those neighborhood things… don't be a
+    rectangle… put it onto a floating island"). The houses and the slab are gone. `clipToIsland()` patches three.js's
+    clipping shader chunks before anything compiles, so every built-in material (shadow passes too) discards what lies
+    outside `ISLAND` (CAMPUS grown 4 m) above y −6; a material sets the define `NO_ISLAND_CLIP` to be exempt.
+    `buildIsland()` hangs layered rock under that outline (grass lip, soil, alternating strata, spires, a tip at
+    y −172), adds seven loose rocks floating beside it, and walls the rim for walking. post.js's mist now only takes the
+    rock toward its tip. WORLD in layout.js is still the painted ground's extent.
+  - **?hero=day|night** is the home page's background (`hero()` in main.js): body.hero hides every control, no keys,
+    no wheel or pan, a drag only turns it (resuming the slow turn 2.5 s after), medium quality, the island drawn low
+    (a view offset that eases away), and its night follows the page's theme. A click (not a drag) posts `enter` to
+    the page; the page answers `enter` (land in the quad, controls fade in) or `exit` (fly back up), and pauses it
+    with `run`. "← Wilkipedia" posts `exit` instead of leaving.
+  - Default presentation: the island shown from the air, turning slowly, on a golden
     afternoon. Night and rain (the owner's earlier night-rain diorama) are one
     key away: Day/Night (N) and Rain (R), saved in localStorage
     `wilcox-campus-sky2` only when the viewer picks them. Night = lit windows
@@ -1168,8 +1179,19 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   Never post school news you can't source.
 - The home page (`body.home`) hides the header search: its big hero search replaces it.
 - **Home page background** is a reader setting (Settings → Pages; `homebg` in
-  PREF_DEFAULTS, `html[data-homebg]`). There are three choices:
-  - **'plain' = the line drawing, the default since 2026-12-12** (Ethan: "only the line drawing… keep that"; THEME_BOOT
+  PREF_DEFAULTS, `html[data-homebg]`). There are four choices:
+  - **'campus' = the 3D campus, the default** (Ethan 2026-12-12: "put the 3D map on there… drag and look around…
+    click and everything 爆炸一样往外扩散… then zoom into"). `assets/js/hero3d.js` puts `campus/?hero=…` in a fixed
+    iframe under the page, loaded after the page's own load, on computers only (fine pointer, ≥900px, WebGL 2, no
+    Save-Data); the line drawing shows until it's ready and stays on phones, so every 'plain' rule also covers
+    'campus' (`:is([data-homebg="plain"], [data-homebg="campus"])`). `body.has-3d` lets pointers through the cover to the
+    island (body, #main, .hx are `pointer-events: none`; the chip, search and sheet aren't), and the wheel still
+    scrolls the page. A click: every piece of the page (header items, the chip, each letter of WILCOX, the search,
+    the hint, the sheet, the + button) flies outward from the middle, growing and blurring past the screen's edges
+    (WAAPI, ~1 s), the header's band fades, the camera dives into the quad, then the frame comes forward (`.live`) with
+    the campus controls. Back (a pushed history entry) or "← Wilkipedia" reverses it all. "Drag to look around ·
+    Click to fly in" is the one hint. It pauses when the cover is scrolled away or the tab is hidden.
+  - **'plain' = the line drawing** (the default for a few hours on 2026-12-12) (Ethan: "only the line drawing… keep that"; THEME_BOOT
     sets `data-homebg="plain"` when nothing is stored). `assets/js/sketch.js` draws it in the browser from
     home-scene.webp: XDoG ink lines at 2× (1.5× on phones; canvas blurs under ~1px give no lines at all), a light pencil
     tone, in neutral ink: **complete black and white** (Ethan; the watercolour washes are off, `wash: 0`). Night redraws it as light lines on

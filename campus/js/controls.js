@@ -59,7 +59,7 @@ export class Controls {
     addEventListener('pointercancel', (e) => this._up(e));
     d.addEventListener('contextmenu', (e) => e.preventDefault());
     d.addEventListener('wheel', (e) => {
-      if (this.mode !== 'fly') return;
+      if (this.mode !== 'fly' || this.hero) return;   // (in the home page's hero the wheel scrolls the page)
       e.preventDefault();
       this.autoRotate = false;
       this.orbit.dist = THREE.MathUtils.clamp(this.orbit.dist * Math.exp(e.deltaY * 0.0012), 25, 1100);
@@ -113,6 +113,12 @@ export class Controls {
         this.look.x = e.clientX; this.look.y = e.clientY;
       }
     } else if (this.mode === 'fly' && this.drag && p) {
+      if (this.hero) {   // the home page: a drag only turns it
+        this.orbit.az -= (e.clientX - this.drag.x) * 0.005;
+        this.orbit.el = THREE.MathUtils.clamp(this.orbit.el + (e.clientY - this.drag.y) * 0.003, 0.12, 0.75);
+        this.drag.x = e.clientX; this.drag.y = e.clientY;
+        return;
+      }
       if (this.pointers.size >= 2 && this.pinch) {
         const s = this._pinchState();
         this.orbit.dist = THREE.MathUtils.clamp(this.pinch.dist * (this.pinch.d / Math.max(20, s.d)), 25, 1100);
@@ -153,6 +159,7 @@ export class Controls {
   }
 
   _pickLand(cx, cy) {
+    if (this.hero) return;
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1), this.cam);
     const hit = ray.intersectObjects(this.ground, false)[0];

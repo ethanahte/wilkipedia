@@ -26,12 +26,18 @@ import { Controls } from './controls.js';
 import { loadRooms, rooms, byId, makeHighlight, placeHighlight, standFor } from './rooms.js';
 import { Post } from './post.js';
 import { Hud } from './hud.js';
+import { clipToIsland, buildIsland } from './island.js';
 import { FRONT, BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS } from './layout.js';
 
 const ROOT = document.body.dataset.root || '../';
 const QKEY = 'wilcox-campus-quality';
 const params = new URLSearchParams(location.search);
 const hud = new Hud(document.body);
+// ?hero: the home page's background (Ethan 2026-12-12). No buttons, no keys, no zoom; a drag turns
+// the island, a click asks the page to fly in (the page answers with postMessage 'enter' / 'exit').
+const HERO = params.has('hero');
+if (HERO) document.body.classList.add('hero');
+clipToIsland();
 
 function autoQuality() {
   try { const q = localStorage.getItem(QKEY); if (q) return q; } catch { /* storage off */ }
@@ -55,6 +61,7 @@ async function boot() {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   setAniso(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
   let quality = autoQuality();
+  if (HERO && quality === 'high') quality = 'medium';   // behind a page: lighter until you go in
 
   const scene = new THREE.Scene();
   // haze: distance melts into the pale horizon, as in a painted background
@@ -106,7 +113,7 @@ async function boot() {
   steps.push(['Hanging the signs', () => buildLandmarks(W, decals, fontFamily)]);
   steps.push(['Setting down the portables', () => buildPortables(W, decals)]);
   steps.push(['Planting the cedar', () => buildQuad(W, decals)]);
-  steps.push(['Filling in the neighbourhood', () => buildProps(W, scene, quality, M)]);
+  steps.push(['Raising the island', () => { buildProps(W, scene, quality, M); buildIsland(scene); }]);
   let sky, clouds, birds, flags, leaves, rain, ripples, pools, cones;
   steps.push(['Letting the clouds in', () => {
     sky = makeSky(); scene.add(sky);
@@ -142,7 +149,8 @@ async function boot() {
   // viewer makes is saved (key v2: the old key saved every boot's default).
   const TKEY = 'wilcox-campus-sky2';
   let env = { night: false, rain: false };
-  try { Object.assign(env, JSON.parse(localStorage.getItem(TKEY)) || {}); } catch { /* defaults */ }
+  if (HERO) env.night = params.get('hero') === 'night';
+  else try { Object.assign(env, JSON.parse(localStorage.getItem(TKEY)) || {}); } catch { /* defaults */ }
   // soft pastel daylight: a peachy-pink sky fill (every shadow goes warm mauve) and a gentle sun
   const DAY = { hemi: ['#f0cfc4', '#e3cdb0', 2.35], sun: ['#fff0dc', 2.05], fog: '#f6dccb', density: 0.0022 };
   const NIGHT = { hemi: ['#34457a', '#0f121b', 0.95], sun: ['#aebfff', 0.6], fog: '#0a0f1c', density: 0.0034 };
@@ -189,7 +197,8 @@ async function boot() {
     document.body.dataset.rain = env.rain ? '1' : '0';
     hud.setEnv(env);
   };
-  const saveEnv = () => { try { localStorage.setItem(TKEY, JSON.stringify(env)); } catch { /* ok */ } };
+  const saveEnv = () => { if (HERO && !entered) return; try { localStorage.setItem(TKEY, JSON.stringify(env)); } catch { /* ok */ } };
+  let entered = false;
   const toggleNight = () => { env.night = !env.night; applyEnv(); saveEnv(); };
   const toggleRain = () => { env.rain = !env.rain; applyEnv(); saveEnv(); };
   // rain sound and music (sound.js): made in code, off until the viewer turns them on
@@ -206,9 +215,14 @@ async function boot() {
   controls.setWalk(fx + 1.5, fz - 2.2, 0.35 + Math.PI, 0);
   controls.yaw = Math.PI - 0.25;
   controls.mode = 'fly';
-  Object.assign(controls.orbit, { tx: 75, tz: 78, dist: 440, el: 0.6, az: 0.75 });
+  const HERO_ORBIT = { tx: 70, tz: 95, dist: 560, el: 0.3, az: 0.75 };
+  Object.assign(controls.orbit, HERO ? HERO_ORBIT : { tx: 75, tz: 78, dist: 440, el: 0.6, az: 0.75 });
+  controls.hero = HERO;
   controls.autoRotate = true;
-  controls.onModeChange = (m) => { hud.setMode(m); if (m !== 'walk') hud.tip(null); };
+  controls.onModeChange = (m) => {
+    hud.setMode(m); if (m !== 'walk') hud.tip(null);
+    if (entered && m === 'walk') document.body.classList.remove('hero', 'entering');   // landed: the controls come back
+  };
   hud.setMode('fly');
 
   // ── rooms: hover, click, ?room= ──
@@ -256,6 +270,7 @@ async function boot() {
     if (!controls.locked && !controls.touch && !hud.big) controls.requestLock();
   });
   addEventListener('keydown', (e) => {
+    if (controls.hero) return;
     if (e.target.closest?.('input, textarea')) { if (e.key === 'Escape') hud.closeBig(); return; }
     if (e.code === 'KeyF') toggleFly();
     else if (e.code === 'KeyH') document.body.classList.toggle('hide-ui');
@@ -344,7 +359,7 @@ async function boot() {
 
   // ── the loop ──
   const clock = new THREE.Clock();
-  let t = 0, pickT = 0, mapT = 0, slow = 0, running = 0, tilt = 1;
+  let t = 0, pickT = 0, mapT = 0, slow = 0, running = 0, tilt = 1, paused = false, heroShift = HERO ? 1 : 0, idle = 0;
   const _focus = new THREE.Vector3();
   const lightRight = new THREE.Vector3(), lightUp = new THREE.Vector3();
   function frame(dt) {
@@ -406,6 +421,14 @@ async function boot() {
     // (and it fades out as you zoom out, so the whole campus stays sharp: Ethan)
     const tiltWant = controls.mode === 'fly' ? 1 - THREE.MathUtils.smoothstep(controls.orbit.dist, 200, 480) : 0;
     tilt += (tiltWant - tilt) * Math.min(1, dt * 3);
+    // on the home page the island sits low, under the title; the shift eases away as you fly in
+    heroShift += ((controls.hero ? 1 : 0) - heroShift) * Math.min(1, dt * 2.5);
+    if (heroShift > 0.002) camera.setViewOffset(innerWidth, innerHeight, 0, -innerHeight * 0.2 * heroShift, innerWidth, innerHeight);
+    else if (camera.view?.enabled) camera.clearViewOffset();
+    if (controls.hero) {   // turning again a moment after a drag
+      idle = controls.pointers.size ? 0 : idle + dt;
+      if (idle > 2.5) controls.autoRotate = true;
+    }
     camera.updateMatrixWorld();                            // (this frame's view, not last frame's)
     SUN_VIEW.value.copy(SUN).transformDirection(camera.matrixWorldInverse);
     const focusZ = camera.position.distanceTo(_focus.set(controls.orbit.tx, 0, controls.orbit.tz));   // where the lens is sharp
@@ -414,16 +437,55 @@ async function boot() {
   }
   function loop() {
     const dt = Math.min(0.05, clock.getDelta());
+    if (paused) { requestAnimationFrame(loop); return; }   // the home page scrolled past it, or the tab is hidden
     if (post.w !== Math.max(1, innerWidth) || post.h !== Math.max(1, innerHeight)) onResize();
     frame(dt);
     // if frames are slow for a few seconds, step the quality down once
     // (only after the first few seconds, while shaders finish compiling, and never saved as your choice)
     running += dt;
-    if (running > 6 && document.visibilityState === 'visible' && dt > 0.034 && quality !== 'low') {
+    if (running > 6 && !controls.hero && document.visibilityState === 'visible' && dt > 0.034 && quality !== 'low') {
       slow += dt;
       if (slow > 4) { slow = 0; const next = quality === 'high' ? 'medium' : 'low'; applyQuality(next, { save: false }); hud.toast(`Switched to ${next} quality to keep things smooth. You can change it with the quality button.`); }
     } else slow = Math.max(0, slow - dt * 0.5);
     requestAnimationFrame(loop);
+  }
+
+  // ── the home page's hero ──
+  function hero() {
+    const tell = (wk) => { if (parent !== window) parent.postMessage({ wk }, location.origin); };
+    let down = null;
+    canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    canvas.addEventListener('pointerup', (e) => {
+      if (controls.hero && down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6 && performance.now() - down.t < 500) tell('enter');
+      down = null;
+    });
+    addEventListener('message', (e) => {
+      if (e.origin !== location.origin || !e.data) return;
+      const m = e.data;
+      if (m.cmd === 'run') paused = !m.on;
+      else if (m.cmd === 'night') { env.night = !!m.on; applyEnv(); }
+      else if (m.cmd === 'enter' && controls.hero) {
+        entered = true; controls.hero = false; controls.autoRotate = false;
+        applyQuality(autoQuality(), { save: false });
+        document.body.classList.add('entering');
+        controls.landAt(-24, -12, Math.atan2(24, 14));     // down into the quad, by the cedar
+        controls.trans.dur = 2.6;
+        canvas.focus();
+      } else if (m.cmd === 'exit' && !controls.hero) {
+        entered = false; controls.hero = true;
+        document.exitPointerLock?.(); hud.closeBig(); hud.roomCard(null);
+        document.body.classList.add('hero');
+        if (quality === 'high') applyQuality('medium', { save: false });
+        if (controls.mode === 'walk') { controls.mode = 'fly'; }
+        const from = camera.clone();
+        Object.assign(controls.orbit, HERO_ORBIT, { az: controls.yaw });
+        controls.trans = { t: 0, dur: 2.2, from, to: 'fly' }; controls.mode = 'transition';
+        idle = 0;
+      }
+    });
+    // in the page, "← Wilkipedia" flies back out instead of loading the home page again
+    document.querySelector('.bar .back')?.addEventListener('click', (e) => { if (entered) { e.preventDefault(); tell('exit'); } });
+    tell('ready');
   }
 
   // for testing in a hidden browser tab, where requestAnimationFrame may not run
@@ -438,6 +500,7 @@ async function boot() {
   booted = true;
   hud.progress(1, 'Ready');
   hud.loaded();
+  if (HERO) hero();
   document.addEventListener('pointerlockchange', () => { document.body.dataset.locked = document.pointerLockElement === canvas ? '1' : '0'; });
   if (controls.touch && !params.get('room')) hud.toast('Left thumb to walk, right thumb to look. Tap “Fly up” for the aerial view.', 6000);
   requestAnimationFrame(loop);

@@ -10,7 +10,7 @@
 //            sun on the screen, so beams fall between clouds, through the
 //            gaps in tree crowns and past the rooflines (a quarter-size pass).
 //   haze:    the air on the sun's side glows warm with distance, and from
-//            the air the diorama's base dissolves into the peach mist below it.
+//            the air the island's rock fades into the peach mist toward its tip.
 //   tilt:    from the air, whatever is much nearer or further than the spot
 //            you're looking at goes soft (a tilt-shift lens: by depth, not by
 //            screen position, so a straight-down view stays sharp), and the
@@ -114,7 +114,8 @@ void main(){
     float tb = smoothstep(0.06, 0.26, abs(dz - focusZ) / max(focusZ, 1.0)) * tiltK;
     col = mix(col, texture2D(tSoft, vUv).rgb, tb);
   }
-  // the ground falls away into mist below the diorama's top (by day)
+  // the island's rock fades into the mist only toward its tip (by day; it used to be a slab whose
+  // sides dissolved right under the ground)
   if (ink > 0.0 && night < 0.5) {
     float dz = abs(texture2D(tND, vUv).a);
     if (dz < 3000.0) {
@@ -122,7 +123,7 @@ void main(){
       // (the stored depth is half-float: ~1 part in 1000, so leave that much slack
       // below the ground or distant ground would flicker into the mist)
       float slack = dz * 0.0025;
-      col = mix(col, fogCol, smoothstep(-0.5 - slack, -13.0 - slack, wy) * 0.92);
+      col = mix(col, fogCol, smoothstep(-25.0 - slack, -175.0 - slack, wy) * 0.85);
     }
   }
   if (useBloom > 0.5) col += texture2D(tBloom, vUv).rgb * bloomK;

@@ -352,7 +352,14 @@ const pages = {
   async home() {
     heroExamples($('#home-q'));
     if (getPref('homebg') === 'pano') import('./pano.js').then((m) => m.mountPano(root));   // the turning quad behind the page
-    if (getPref('homebg') === 'plain') import('./sketch.js').then((m) => m.mountSketch(root));   // the line drawing (the default)
+    const bg = getPref('homebg');
+    // the line drawing ('plain'), which is also what the 3D campus shows while it loads, and on phones
+    if (bg === 'plain' || bg === 'campus') import('./sketch.js').then((m) => m.mountSketch(root));
+    // the floating island (the default): loaded once the page itself is in, so the page comes first
+    if (bg === 'campus') {
+      const go = () => import('./hero3d.js').then((m) => m.mountHero3d(root));
+      if (document.readyState === 'complete') setTimeout(go, 300); else addEventListener('load', () => setTimeout(go, 300), { once: true });
+    }
     // homemotion.js (the custom rubber-band pull and the bottom reveal) is no longer mounted (Ethan 2026-10-24:
     // "not bouncy… like all the other websites"): the browser's own overscroll resistance handles the edges.
     const strip = mountBellStrip($('#bell'));
@@ -715,7 +722,7 @@ const pages = {
       ['system', 'Match my device', `${page_('day')}${page_('night pv-half')}`], ['light', 'Day', page_('day')], ['dark', 'Night', page_('night')]], 'data-theme-pref');
     const sizeTiles = () => tiles('set-text', 'Text size', getPref('text'), [['normal', 'Default', '<b class="pv-aa">Aa</b>'], ['large', 'Large', '<b class="pv-aa l">Aa</b>'], ['larger', 'Larger', '<b class="pv-aa xl">Aa</b>']], 'data-v', 'small');
     const bgTiles = () => tiles('set-homebg', 'Home page background', getPref('homebg'), [
-      ['pano', 'The quad, turning', '<span class="pv-img pv-pano"></span>'], ['paint', 'Painting', '<span class="pv-img pv-paint"></span>'], ['plain', 'Line drawing', '<span class="pv-img pv-sketch"></span>']]);
+      ['campus', '3D campus', '<span class="pv-img pv-island"></span>'], ['pano', 'The quad, turning', '<span class="pv-img pv-pano"></span>'], ['paint', 'Painting', '<span class="pv-img pv-paint"></span>'], ['plain', 'Line drawing', '<span class="pv-img pv-sketch"></span>']]);
     const avTiles = (me) => {
       const who = me?.avatar && AVATARS[me.avatar] ? [{ name: me.name, avatar: me.avatar, color: me.avatar_color }] : [];
       const trio = [...who, { name: 'a', avatar: 'owl', color: 'blue' }, { name: 'b', avatar: 'fox', color: 'orange' }, { name: 'c', avatar: 'panda', color: 'green' }].slice(0, 3);

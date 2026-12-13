@@ -1528,35 +1528,35 @@ body.home::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer
    pano.js draws it. So the quad fades in over the same view instead of swapping pictures on every
    load (Ethan). The face is a 90° view and the quad shows its middle half (th = 0.5), hence 200%;
    the slight upward pitch moves it ~5vh down. Narrow screens: th = 0.466 / aspect across. */
-:root:not([data-homebg="paint"]):not([data-homebg="plain"]) body.home::before {
+:root:not([data-homebg="paint"]):not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home::before {
   background: url(img/pano/day-e-sm.webp) center calc(50% + 5vh) / auto 200% no-repeat;
   filter: brightness(.84) contrast(1.08); }
 @media (max-aspect-ratio: 932/1000) {
-  :root:not([data-homebg="paint"]):not([data-homebg="plain"]) body.home::before { background-size: 214.6% auto; } }
+  :root:not([data-homebg="paint"]):not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home::before { background-size: 214.6% auto; } }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-homebg="paint"]):not([data-homebg="plain"]) body.home::before {
+  :root:not([data-theme="light"]):not([data-homebg="paint"]):not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home::before {
     background-image: url(img/pano/night-e-sm.webp); filter: none; } }
-:root[data-theme="dark"]:not([data-homebg="paint"]):not([data-homebg="plain"]) body.home::before {
+:root[data-theme="dark"]:not([data-homebg="paint"]):not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home::before {
   background-image: url(img/pano/night-e-sm.webp); filter: none; }
 /* ...and over it, once it loads, the quad turning slowly all the way round (assets/js/pano.js) */
 .pano-bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none;
   opacity: 0; transition: opacity .8s ease; }
 .pano-bg.on { opacity: 1; }
-:root[data-homebg="plain"] body.home::before { display: none; }
-:root:not([data-homebg="plain"]) body.home .hero-main, :root:not([data-homebg="plain"]) body.home .home-sec, :root:not([data-homebg="plain"]) body.home footer.site,
-:root:not([data-homebg="plain"]) body.home .bell {
+:root:is([data-homebg="plain"], [data-homebg="campus"]) body.home::before { display: none; }
+:root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home .hero-main, :root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home .home-sec, :root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home footer.site,
+:root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home .bell {
   /* Mostly solid frosted panels: at 15% the painting showed straight through and grey text got lost
      in it (Ethan: "hard to read"). The background itself is unchanged. */
   background: var(--paper); background: color-mix(in srgb, var(--paper) 76%, transparent);
   border: 1px solid color-mix(in srgb, var(--paper) 55%, transparent);
   -webkit-backdrop-filter: blur(24px) saturate(1.3); backdrop-filter: blur(24px) saturate(1.3);
   --muted: color-mix(in srgb, var(--ink) 74%, var(--paper)); }
-:root:not([data-homebg="plain"]) body.home .nm-tile { background: color-mix(in srgb, var(--paper) 70%, transparent); }
-:root:not([data-homebg="plain"]) body.home .hero-main, :root:not([data-homebg="plain"]) body.home .home-sec { border-radius: 6px; padding: 26px 26px 24px; }
-:root:not([data-homebg="plain"]) body.home .hero-main { padding: 22px 24px 18px; }
-:root:not([data-homebg="plain"]) body.home .hero-split { margin-top: 8px; }
-:root:not([data-homebg="plain"]) body.home footer.site { border-top: 0; }
-:root:not([data-homebg="plain"]) body.home .bell { box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
+:root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home .nm-tile { background: color-mix(in srgb, var(--paper) 70%, transparent); }
+:root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home .hero-main, :root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home .home-sec { border-radius: 6px; padding: 26px 26px 24px; }
+:root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home .hero-main { padding: 22px 24px 18px; }
+:root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home .hero-split { margin-top: 8px; }
+:root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home footer.site { border-top: 0; }
+:root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home .bell { box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
 /* Home motion (homemotion.js). The page and footer sit in one layer that stops once its bottom reaches
    the bottom of the screen (--stick), while the reveal space scrolls on underneath and the cards fade
    away (--reveal, 0 to 1). Pulling past either edge sets --ob (0 to 1): the background
@@ -3674,17 +3674,17 @@ footer.site a:hover { color: var(--ink); text-decoration: none; }
 /* ── home: over the picture, panels are solid (consistent contrast for text) and raised the most of
    anything on the site; every panel the same radius, padding and shadow ── */
 .panel { border: 0; }
-:root:not([data-homebg="plain"]) body.home .hero-main, :root:not([data-homebg="plain"]) body.home .home-sec,
-:root:not([data-homebg="plain"]) body.home .bell {
+:root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home .hero-main, :root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home .home-sec,
+:root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home .bell {
   background: color-mix(in srgb, var(--card) 94%, transparent); border: 0; border-radius: var(--r-3);
   box-shadow: var(--sh-4); -webkit-backdrop-filter: blur(20px) saturate(1.2); backdrop-filter: blur(20px) saturate(1.2); --muted: var(--g-600); }
-:root:not([data-homebg="plain"]) body.home .hero-main, :root:not([data-homebg="plain"]) body.home .home-sec { padding: var(--sp-6); }
-:root:not([data-homebg="plain"]) body.home footer.site { background: var(--sunk); -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; margin-top: var(--sp-8); }
+:root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home .hero-main, :root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home .home-sec { padding: var(--sp-6); }
+:root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home footer.site { background: var(--sunk); -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; margin-top: var(--sp-8); }
 body.home .home-sec { margin-top: var(--sp-5); }
 .hero-split { gap: var(--sp-5); padding-top: var(--sp-6); }
 .hero-kicker, .hero-side-h { font: 600 var(--fs-sm)/1.4 var(--sans); letter-spacing: 0; text-transform: none; color: var(--accent); }
 .hero-side-h { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
-:root[data-homebg="plain"] .hero-side-h { color: var(--muted); text-shadow: none; }
+:root:is([data-homebg="plain"], [data-homebg="campus"]) .hero-side-h { color: var(--muted); text-shadow: none; }
 .hero-split h1 { margin: var(--sp-2) 0 var(--sp-5); font-size: clamp(var(--fs-3xl), 4.6vw, var(--fs-4xl)); font-weight: 600; letter-spacing: -.03em; }
 .big-search { margin-top: 0; }
 .big-search input { font-size: var(--fs-md); padding: var(--sp-3) var(--sp-4); }
@@ -3816,7 +3816,7 @@ legend { margin-bottom: var(--sp-3); }
   .t-stats > div:nth-child(n+3) { border-top: 1px solid var(--g-100); }
   .tt-list li { grid-template-columns: 52px 72px minmax(0, 1fr) auto; gap: var(--sp-2); }
   .tip-card { padding: var(--sp-4) var(--sp-4) var(--sp-3) var(--sp-7); }
-  :root:not([data-homebg="plain"]) body.home .hero-main, :root:not([data-homebg="plain"]) body.home .home-sec { padding: var(--sp-5); }
+  :root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home .hero-main, :root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home .home-sec { padding: var(--sp-5); }
   h2 { margin-top: var(--sp-7); }
 }
 @media (max-width: 1000px) {
@@ -4115,7 +4115,7 @@ body:has(.look-fresh) :is(.rq-empty, .c-sec .empty) { position: relative; paddin
 body:has(.look-fresh) .tip-card::before { color: rgb(245, 196, 0); }
 body:has(.look-fresh) .tip-card p { color: var(--f-ink); }
 /* home: the panels over the picture are plain white sheets */
-:root:not([data-homebg="plain"]) body:has(.look-fresh).home :is(.hero-main, .home-sec, .bell) { background: color-mix(in srgb, var(--f-bg) 96%, transparent) !important; border-radius: 20px; box-shadow: 0 18px 40px -24px rgba(0, 0, 0, .4); }
+:root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body:has(.look-fresh).home :is(.hero-main, .home-sec, .bell) { background: color-mix(in srgb, var(--f-bg) 96%, transparent) !important; border-radius: 20px; box-shadow: 0 18px 40px -24px rgba(0, 0, 0, .4); }
 body:has(.look-fresh).home .hero-split h1 { font-weight: 800; letter-spacing: -.035em; }
 /* the footer */
 body:has(.look-fresh) footer.site { background: var(--f-panel); }
@@ -4746,16 +4746,16 @@ body.home .hx-search .btn { height: 46px; padding: 0 20px; border-radius: 10px !
 .hx-k { font: 600 .68rem/1.4 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .6); }
 .hx-v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-sm)/1.4 var(--f-font, var(--sans)); }
 /* the plain background: ink on paper */
-:root[data-homebg="plain"] .hx { color: var(--f-ink); min-height: 0; }
-:root[data-homebg="plain"] .hx::before { display: none; }
-:root[data-homebg="plain"] .hx :is(h1, .hx-kicker, .hx-date, .hero-trust, .hx-now a, .hx-k) { color: var(--f-ink); text-shadow: none; }
-:root[data-homebg="plain"] .hx-top, :root[data-homebg="plain"] .hx-now, :root[data-homebg="plain"] .hx-now li + li { border-color: var(--f-line); }
-:root[data-homebg="plain"] .hx-now { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-:root[data-homebg="plain"] .hx-search { box-shadow: var(--f-card-sh); }
+:root:is([data-homebg="plain"], [data-homebg="campus"]) .hx { color: var(--f-ink); min-height: 0; }
+:root:is([data-homebg="plain"], [data-homebg="campus"]) .hx::before { display: none; }
+:root:is([data-homebg="plain"], [data-homebg="campus"]) .hx :is(h1, .hx-kicker, .hx-date, .hero-trust, .hx-now a, .hx-k) { color: var(--f-ink); text-shadow: none; }
+:root:is([data-homebg="plain"], [data-homebg="campus"]) .hx-top, :root:is([data-homebg="plain"], [data-homebg="campus"]) .hx-now, :root:is([data-homebg="plain"], [data-homebg="campus"]) .hx-now li + li { border-color: var(--f-line); }
+:root:is([data-homebg="plain"], [data-homebg="campus"]) .hx-now { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root:is([data-homebg="plain"], [data-homebg="campus"]) .hx-search { box-shadow: var(--f-card-sh); }
 /* the sheet */
 .hx-sheet { position: relative; z-index: 5; margin-top: -40px; padding: var(--sp-5) var(--hx-pad) var(--sp-8); border-radius: 28px 28px 0 0; background: var(--f-bg); }
-:root[data-homebg="plain"] .hx-sheet { margin-top: 0; border-radius: 0; }
-:root:not([data-homebg="plain"]) body.home :is(.home-sec, .bell, .next-meal) { background: none !important; border: 0 !important; box-shadow: none !important;
+:root:is([data-homebg="plain"], [data-homebg="campus"]) .hx-sheet { margin-top: 0; border-radius: 0; }
+:root:not(:is([data-homebg="plain"], [data-homebg="campus"])) body.home :is(.home-sec, .bell, .next-meal) { background: none !important; border: 0 !important; box-shadow: none !important;
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-radius: 0 !important; padding: 0 !important; --muted: var(--f-soft); }
 .hs-row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--sp-6) var(--sp-7); padding: var(--sp-7) 0; border-top: 1px solid var(--f-line); }
 .hs-row:first-child { border-top: 0; }
@@ -5692,17 +5692,17 @@ body.home .hx-search .btn { height: 50px; padding: 0 24px; border-radius: 999px 
 :root[data-theme="dark"] body.home .hx-search .big-search-field > input { color: #f1ece3; }
 body.home .hx-sheet { margin-top: 0; }
 /* the line drawing: sketch.js draws a canvas; until then the painting shows greyed */
-:root[data-homebg="plain"] body.home::before { content: ""; display: block; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+:root:is([data-homebg="plain"], [data-homebg="campus"]) body.home::before { content: ""; display: block; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: url(img/home-scene.webp) center 62% / cover no-repeat; filter: grayscale(1) sepia(.18) contrast(1.25) brightness(1.18); opacity: .4; transition: opacity .6s; }
-:root[data-homebg="plain"][data-theme="dark"] body.home::before { background-image: url(img/home-scene-night.webp); filter: grayscale(1) contrast(1.1) brightness(.9); opacity: .25; }
-@media (max-width: 700px) { :root[data-homebg="plain"] body.home::before { background-image: url(img/home-scene-800.webp); } }
-:root[data-homebg="plain"] body.home:has(.sketch-bg.on)::before { opacity: 0; }
-.sketch-bg { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; object-position: center 62%; pointer-events: none;
+:root:is([data-homebg="plain"], [data-homebg="campus"])[data-theme="dark"] body.home::before { background-image: url(img/home-scene-night.webp); filter: grayscale(1) contrast(1.1) brightness(.9); opacity: .25; }
+@media (max-width: 700px) { :root:is([data-homebg="plain"], [data-homebg="campus"]) body.home::before { background-image: url(img/home-scene-800.webp); } }
+:root:is([data-homebg="plain"], [data-homebg="campus"]) body.home:has(.sketch-bg.on)::before { opacity: 0; }
+.sketch-bg { position: fixed; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: center 62%; pointer-events: none;
   opacity: 0; transition: opacity .8s ease; }
 .sketch-bg.on { opacity: 1; }
-:root[data-homebg="plain"] body.home .hx::before { display: block; }
-:root[data-homebg="plain"] body.home .hx { min-height: calc(100svh - 64px); }
-@media (max-width: 760px) { :root[data-homebg="plain"] body.home .hx { min-height: min(calc(100svh - 56px), 640px); } }
+:root:is([data-homebg="plain"], [data-homebg="campus"]) body.home .hx::before { display: block; }
+:root:is([data-homebg="plain"], [data-homebg="campus"]) body.home .hx { min-height: calc(100svh - 64px); }
+@media (max-width: 760px) { :root:is([data-homebg="plain"], [data-homebg="campus"]) body.home .hx { min-height: min(calc(100svh - 56px), 640px); } }
 .pv-sketch { background: #f7f4ee url(img/home-scene-800.webp) 38% 90% / cover no-repeat; filter: grayscale(1) contrast(1.4) brightness(1.2); }
 @media (prefers-reduced-motion: reduce) { .hx-dot, .hx-title { animation: none; } }
 :root[data-motion="reduce"] :is(.hx-dot, .hx-title) { animation: none; }
@@ -5713,3 +5713,35 @@ body.home .hx-sheet { margin-top: 0; }
   .sketch-bg { object-position: 72% 55%; }
   body.home .hx-search .btn { padding: 0 18px; }
 }
+
+/* ── The 3D campus behind the cover (hero3d.js; Ethan 2026-12-12). The floating island turns behind the title,
+   a drag turns it, a click bursts the page outward and flies in. The line drawing shows until it's ready, and
+   stays on phones. The cover lets pointers through to the island except on the chip and the search. ── */
+.campus-bg { position: fixed; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; border: 0; opacity: 0;
+  pointer-events: none; transition: opacity 1.4s ease; color-scheme: normal; }
+.campus-bg.on { opacity: 1; pointer-events: auto; }
+.campus-bg.live { z-index: 2147483000; }
+body.has-3d .hx::before { opacity: 0; transition: opacity 1.4s; }
+body.has-3d, body.has-3d #main, body.has-3d .hx, body.has-3d .hx-body { pointer-events: none; }   /* (the frame sits under the body) */
+body.has-3d > :not(#main), body.has-3d :is(.hx-live, .hx-search, .hx-sheet) { pointer-events: auto; }
+body.has-3d .hx-title { text-shadow: 0 0 28px color-mix(in srgb, var(--hx-paper) 70%, transparent); }
+.hx-title span { display: inline-block; }
+.hx-hint { position: absolute; left: 0; right: 0; bottom: var(--sp-7); display: flex; justify-content: center; gap: var(--sp-5);
+  margin: 0; font: 500 var(--fs-xs)/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--hx-ink); opacity: 0;
+  pointer-events: none; animation: hx-hint-in 1s 1.2s ease forwards; }
+.hx-hint span { display: inline-block; }
+.hx-hint span + span::before { content: "·"; margin-right: var(--sp-5); opacity: .5; }
+@keyframes hx-hint-in { to { opacity: .55; } }
+body.has-3d .hx { position: relative; }
+html:has(body.in-3d) { overflow: hidden; }
+body.in-3d:not(.bursting) > :not(.campus-bg) { visibility: hidden; }
+body.bursting header.site { background: transparent !important; border-color: transparent !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; transition: background .35s, border-color .35s, box-shadow .35s; }
+body.bursting header.site::before, body.bursting header.site::after { opacity: 0; transition: opacity .35s; }
+/* Settings: the 3D campus tile, a tiny island drawn in CSS */
+.pv-img.pv-island { background: linear-gradient(#f8e9dc, #f0d5c2); }
+.pv-img.pv-island::before { content: ""; position: absolute; left: 20%; right: 20%; top: 34%; height: 13%; background: #8fae6a;
+  clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%); }
+.pv-img.pv-island::after { content: ""; position: absolute; left: 20%; right: 20%; top: 47%; height: 38%;
+  background: linear-gradient(#93806c, #5b524b); clip-path: polygon(0 0, 100% 0, 82% 34%, 66% 52%, 54% 100%, 40% 62%, 22% 44%); }
+:root[data-theme="dark"] .pv-img.pv-island { background: linear-gradient(#141a33, #0b1022); }
