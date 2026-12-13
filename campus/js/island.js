@@ -130,34 +130,43 @@ void main() {
   vec2 d = mix(mix(texelFetch(uFlow, gi, 0).xy, texelFetch(uFlow, gi + ivec2(1, 0), 0).xy, gf.x),
                mix(texelFetch(uFlow, gi + ivec2(0, 1), 0).xy, texelFetch(uFlow, gi + ivec2(1, 1), 0).xy, gf.x), gf.y);
   ndc += d * (0.4 + 1.3 * fract(seed * 13.7));   // (some grains fly much further than others)
-  // the cursor itself pushes them away: a push from the point (and from the path it just took, which closes up
-  // behind it like water), strongest right there and dying away smoothly with distance, so there's no zone or edge.
-  // A point at distance r moves out to sqrt(r² + R²·k), k its own share (0–1), so near the cursor it's thinner,
-  // never emptied.
+  // the cursor itself pushes them away, and so does the path it just took (closing up behind it like water).
+  // Worked backwards from the density we want: 1 − D·exp(−r²/W²), thinnest at the cursor and filling in steadily
+  // with distance, never empty, no ring where they pile up. Conserving the points, a point at r moves to r' with
+  // r² = r'² − D·W²·(1 − exp(−r'²/W²)) (solved by Newton); along the path the same in one dimension.
   vec2 q = ndc * vec2(uAspect, 1.0);
-  float rn = fract(seed * 7.31), k = rn * (0.6 + 0.4 * fract(seed * 3.3));
-  float R = 0.075;
-  vec2 dm = q - uCur * vec2(uAspect, 1.0);
-  float L = length(dm);
+  float grain = 0.8 + 0.4 * fract(seed * 7.31);     // (each a little more or less, so it stays grainy)
   float near = 0.0;
-  vec2 push = vec2(0.0);
+  // the path
   {
-    float s = uCurK * k, moved = sqrt(L * L + R * R * s) - L;
-    moved *= exp(-L * L / (0.36 * 0.36));          // (far across the screen, nothing moves)
-    push = dm / max(L, 1e-4) * moved; near = uCurK * R * R / (L * L + R * R);
+    vec2 best = vec2(0.0); float bm = 0.0;
+    for (int i = 0; i < ${WAKE} - 1; i++) {
+      float A = uWake[i].z;
+      if (A < 0.01) continue;
+      A = A * A * (3.0 - 2.0 * A);
+      vec2 a = uWake[i].xy * vec2(uAspect, 1.0), b = uWake[i + 1].xy * vec2(uAspect, 1.0);
+      vec2 ab = b - a; float l2 = max(dot(ab, ab), 1e-6);
+      vec2 off = q - (a + ab * clamp(dot(q - a, ab) / l2, 0.0, 1.0));
+      float o = length(off), W = 0.1 * (0.6 + 0.4 * A), D = 0.65 * A * grain;
+      float y = o + D * W * 0.886;
+      for (int n = 0; n < 4; n++) {
+        float t = tanh(1.2025 * y / W);
+        y -= (y - D * W * 0.886 * t - o) / (1.0 - 1.065 * D * (1.0 - t * t));
+      }
+      if (y - o > bm) { bm = y - o; best = off / max(o, 1e-4) * bm; near = max(near, D * exp(-y * y / (W * W))); }
+    }
+    q += best;
   }
-  for (int i = 0; i < ${WAKE} - 1; i++) {
-    float A = uWake[i].z;
-    if (A < 0.01) continue;
-    A = A * A * (3.0 - 2.0 * A);
-    vec2 a = uWake[i].xy * vec2(uAspect, 1.0), b = uWake[i + 1].xy * vec2(uAspect, 1.0);
-    vec2 ab = b - a; float l2 = max(dot(ab, ab), 1e-6);
-    vec2 off = q - (a + ab * clamp(dot(q - a, ab) / l2, 0.0, 1.0));
-    float o = length(off), Rw = R * 0.85;
-    float moved = (sqrt(o * o + Rw * Rw * A * k) - o) * exp(-o * o / (0.3 * 0.3));
-    if (moved > length(push)) { push = off / max(o, 1e-4) * moved; near = max(near, A * Rw * Rw / (o * o + Rw * Rw)); }
+  // the cursor
+  {
+    vec2 dm = q - uCur * vec2(uAspect, 1.0);
+    float r2 = dot(dm, dm), W = 0.15, W2 = W * W, D = 0.72 * uCurK * grain;
+    float x = r2 + D * W2;
+    for (int n = 0; n < 4; n++) { float e = exp(-x / W2); x -= (x - D * W2 * (1.0 - e) - r2) / (1.0 - D * e); }
+    q += dm * (sqrt(max(x, 0.0) / max(r2, 1e-8)) - 1.0);
+    near = max(near, D * exp(-x / W2));
   }
-  ndc += push / vec2(uAspect, 1.0);
+  ndc = q / vec2(uAspect, 1.0);
   gl_Position.xy = ndc * gl_Position.w;
   float px = uSize * uScale / max(-mv.z, 1.0) * (1.0 + sp * 2.0);
   gl_PointSize = clamp(px * (1.0 - near * 0.35), 1.2, 10.0);   // (grains a little finer where it's thinned)
