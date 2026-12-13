@@ -539,7 +539,7 @@ async function boot() {
         // explodes into its particles, every one of them (the island's own too), flung far past the edges of the
         // screen, and then they slowly come back together into the particle island (PT.uBoom, no fading)
         hp.mat.uniforms.uSpread.value = 0;
-        const settle = () => { burst = { t: 0, dur: 3.4, from: 2.2, to: 0, boom: true, done: () => {} }; };
+        const settle = () => { burst = { t: 0, dur: 4.8, from: 2.2, to: 0, boom: true, done: () => {} }; };
         const shatter = () => {
           if (!controls.hero) return;
           camera.layers.set(1);                            // the solid campus is gone; its particles stand in its place

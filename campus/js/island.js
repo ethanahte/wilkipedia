@@ -129,12 +129,16 @@ void main() {
   // share a direction, from a slow wave over the island), each point flies its own distance (most a little, a few
   // very far), and some go up while others drop
   {
-    float b = uBoom * uBoom;
+    float t0 = fract(seed * 5.3);                       // (some go at once, some a moment later)
+    float b = uBoom * uBoom * pow(clamp(uBoom / 2.2, 0.0, 1.0), 1.4 * t0);
+    // whole regions blast hard while others barely shift
+    float region = smoothstep(-0.4, 0.9, sin(p.x * 0.017 + p.z * 0.041) * sin(p.z * 0.013 - p.x * 0.029 + 1.0) + 0.35 * sin(p.x * 0.05 + 2.0));
+    b *= 0.25 + 1.9 * region;
     vec3 chunk = vec3(sin(p.x * 0.031 + p.z * 0.017 + 1.0) + 0.6 * sin(p.z * 0.011 + 3.0),
                       0.35 + sin(p.z * 0.029 - p.x * 0.013) + 0.4 * sin(p.y * 0.05),
                       sin((p.x + p.z) * 0.023 + 2.0) + 0.6 * sin(p.x * 0.009 - 1.0));
     vec3 bd = normalize(dir * 0.7 + chunk + r * 0.55);
-    float far = 0.15 + 2.6 * pow(fract(seed * 91.7), 2.2) * (0.6 + 0.4 * sin(p.x * 0.02 + p.z * 0.027));
+    float far = 0.06 + 3.6 * pow(fract(seed * 91.7), 3.2) * (0.6 + 0.4 * sin(p.x * 0.02 + p.z * 0.027));
     p += bd * 330.0 * b * far + vec3(0.0, 140.0 * b * sin(seed * 31.0 + p.x * 0.01), 0.0);
     sp += min(b * far, 2.0) * 0.6;   // (they grow as they fly at you)
   }
@@ -220,6 +224,15 @@ function cloud(scene, P, C, S, mat, layers = [1]) {   // (particles are only for
 }
 const lin = (hex) => new THREE.Color(hex);   // (THREE.Color takes hex as sRGB and keeps it linear)
 
+// how deep the underside reaches at this angle and fraction of the way out: a soft bowl with lumps
+export function underDepth(a, f) {
+  // an upside-down mountain: a rounded shoulder near the rim, then a long uneven peak hanging down, with ridges
+  const lump = 1 + 0.16 * Math.sin(a * 3 + 1.3) + 0.12 * Math.sin(a * 7 - f * 6) + 0.08 * Math.sin(a * 13 + f * 11);
+  const ridge = 1 + 0.18 * Math.pow(Math.abs(Math.sin(a * 5 + f * 4)), 3) * f;
+  const g = Math.max(0, 1 - f);
+  return (8 + 34 * Math.pow(Math.max(0, 1 - f * f), 0.75) + 125 * Math.pow(g, 1.6)) * lump * ridge;
+}
+
 export function buildIsland(scene) {
   const R = rng(2026);
   const N = ISLAND.length;
@@ -237,14 +250,7 @@ export function buildIsland(scene) {
   const add = (x, y, z, c, k = 1) => { P.push(x, y, z); C.push(c.r * k, c.g * k, c.b * k); S.push(R()); };
   const top = lin('#e9c690'), mid = lin('#cf9460'), deep = lin('#8c5a48'), soil = lin('#7a5238'), grass = lin('#7fae57'), grass2 = lin('#5f8f40');
   const tmp = new THREE.Color();
-  // how deep the underside reaches at this angle and fraction of the way out: a soft bowl with lumps
-  const depthAt = (a, f) => {
-    // an upside-down mountain: a rounded shoulder near the rim, then a long uneven peak hanging down, with ridges
-    const lump = 1 + 0.16 * Math.sin(a * 3 + 1.3) + 0.12 * Math.sin(a * 7 - f * 6) + 0.08 * Math.sin(a * 13 + f * 11);
-    const ridge = 1 + 0.18 * Math.pow(Math.abs(Math.sin(a * 5 + f * 4)), 3) * f;
-    const g = Math.max(0, 1 - f);
-    return (8 + 34 * Math.pow(Math.max(0, 1 - f * f), 0.75) + 125 * Math.pow(g, 1.6)) * lump * ridge;
-  };
+  const depthAt = underDepth;
   const rockCol = (d) => tmp.copy(d < 3 ? soil : d < 24 ? top : mid).lerp(d < 24 ? mid : deep, d < 3 ? 0 : d < 24 ? (d - 3) / 21 : Math.min(1, (d - 24) / 36));
   const place = (a, f) => { const [rx, rz] = radial(a); return [cx + (rx - cx) * f, cz + (rz - cz) * f]; };
   const BODY = 150000;
@@ -590,31 +596,30 @@ export function buildSolidIsland(root) {
     tri(stoneB, soil[i], band[i], band[j], st); tri(stoneB, soil[i], band[j], soil[j], st);
   }
 
-  // ── the rock: rings at every other rim point, each turned half a step from the last, so the
-  // faces meet as diamonds. The texture carries the colour; the rings only darken it toward the tip. ──
-  const M = Math.floor(N / 2), rings = [
-    [-8, 0.03, '#ffffff'], [-34, 0.16, '#f4ece4'], [-72, 0.38, '#e2d2c4'], [-116, 0.62, '#c9b2a2'], [-156, 0.84, '#ad9282'],
-  ];
-  const radial = (a) => {   // the rim's point at angle a (the rim is evenly spaced by angle)
-    const f = (((a / (Math.PI * 2)) * N) % N + N) % N, i = Math.floor(f), t = f - i;
-    const [x0, z0] = ISLAND[i], [x1, z1] = ISLAND[(i + 1) % N];
-    return [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t];
-  };
-  const R2 = rings.map(([y, k], ri) => Array.from({ length: M }, (_, i) => {
-    const a = ((i + (ri % 2) * 0.5) / M) * Math.PI * 2;
-    return at(radial(a), Math.min(0.95, k + (ri ? (R() - 0.5) * 0.05 : 0)), y + (ri ? (R() - 0.5) * 10 : 0));
+  // ── the rock: the same upside-down mountain as the particles (`underDepth`), as many small facets: a ring at
+  // every rim point, rings closer together near the rim, each point nudged a little so the facets catch the light
+  // unevenly, and darker strata as it goes down ──
+  const FR = [0.985, 0.96, 0.93, 0.89, 0.84, 0.78, 0.71, 0.63, 0.55, 0.47, 0.39, 0.31, 0.24, 0.17, 0.11, 0.065, 0.03, 0.01, 0];
+  const strata = ['#ffffff', '#f6eee6', '#ece0d4', '#e0d0c2', '#d3c0b0', '#c4ae9e', '#b39c8c', '#a28a7b'].map((h) => new THREE.Color(h));
+  const ringPts = FR.map((f, ri) => Array.from({ length: N }, (_, i) => {
+    const a = (i / N) * Math.PI * 2, jf = ri && f > 0 ? (R() - 0.5) * 0.02 : 0;
+    const [x, z] = ISLAND[i], ff = Math.max(0, f + jf);
+    return [cx + (x - cx) * ff, -3 - underDepth(a, f) + (ri ? (R() - 0.5) * 3 : 0), cz + (z - cz) * ff];
   }));
-  for (let ri = 0; ri < R2.length - 1; ri++) {
-    const A = R2[ri], B = R2[ri + 1], odd = ri % 2;
-    for (let i = 0; i < M; i++) {
-      const i1 = (i + 1) % M;
-      const c1 = shade(rings[ri][2], 0.06), c2 = shade(rings[ri + 1][2], 0.06);
-      if (!odd) { tri(stoneB, A[i], B[i], A[i1], c1); tri(stoneB, A[i1], B[i], B[i1], c2); }
-      else { tri(stoneB, A[i], B[(i + M - 1) % M], B[i], c1); tri(stoneB, A[i], B[i], A[i1], c2); }
+  const colAt = (y) => { const k = Math.min(1, Math.max(0, (-y - 9) / 160)) * (strata.length - 1), i = Math.floor(k);
+    return strata[i].clone().lerp(strata[Math.min(strata.length - 1, i + 1)], k - i).multiplyScalar(0.95 + R() * 0.1); };
+  for (let i = 0; i < N; i++) {   // from the soil band down to the first ring
+    const j = (i + 1) % N, A = ringPts[0];
+    tri(stoneB, band[i], A[i], A[j], colAt(A[i][1])); tri(stoneB, band[i], A[j], band[j], colAt(band[i][1]));
+  }
+  for (let ri = 0; ri < FR.length - 1; ri++) {
+    const A = ringPts[ri], B = ringPts[ri + 1];
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N;
+      if ((i + ri) % 2) { tri(stoneB, A[i], B[i], B[j], colAt(B[i][1])); tri(stoneB, A[i], B[j], A[j], colAt(A[i][1])); }
+      else { tri(stoneB, A[i], B[i], A[j], colAt(B[i][1])); tri(stoneB, A[j], B[i], B[j], colAt(A[j][1])); }
     }
   }
-  const tip = [cx + 8, -205, cz - 4], last = R2[R2.length - 1];
-  for (let i = 0; i < M; i++) tri(stoneB, last[i], tip, last[(i + 1) % M], shade('#968070', 0.05));
 
   const mesh = (B, mat) => {
     const g = new THREE.BufferGeometry();

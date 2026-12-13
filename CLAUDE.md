@@ -1181,9 +1181,11 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     drops layer 1; flying out (Ethan 2026-12-12: it glitched) shows the solid campus zooming out first, then up there it comes
     apart into its particles, every one (the island's own too), flung far off the screen
     (`PT.uBoom` 0→2.2 in 0.55 s, no fading; then "very exaggerated", Ethan), and they slowly come back together (3.4 s).
-    The explosion is uneven: chunks share a direction (a slow wave over the island), each point flies its own distance.
+    The explosion is uneven: chunks share a direction (a slow wave over the island), whole regions blast hard while
+    others barely move, each point flies its own distance and some go a moment later; the way back takes 4.8 s.
     **Particles are only the hero's view** (Ethan 2026-12-13): every particle is on layer 1 only (`cloud()`), and the
-    home page also builds `buildSolidIsland()` (solid sandstone, waterfalls, floating rocks; its own group with
+    home page also builds `buildSolidIsland()` (the same upside-down mountain, `underDepth`, as small toon facets
+    with darker strata going down, plus waterfalls and floating rocks; its own group with
     `noHero`) on layer 0, so walking, flying and the zoom out have no particles at all. body.hero hides every control, no keys,
     no wheel or pan, a drag only turns it (resuming the slow turn 2.5 s after), medium quality, the island drawn low
     (a view offset that eases away), and its night follows the page's theme. A click (not a drag) posts `enter` to
