@@ -111,12 +111,14 @@ void main() {
   a *= smoothstep(0.0, 0.01, s) * (1.0 - smoothstep(0.7, 1.0, s));
 #endif
 #ifdef DUST
-  // drifting down off the tip and fading
-  float f = mod(uTime * (2.0 + 1.5 * fract(seed * 3.7)) + seed * 997.0, 150.0);
+  // falling like snow and fading. Slow at first (f = 150·u^1.8), so they crowd right under the island and thin out
+  // steadily with depth: no band where the ground stops and the snow starts
+  float u = fract((uTime * (2.0 + 1.5 * fract(seed * 3.7)) + seed * 997.0) / 150.0);
+  float f = 150.0 * pow(u, 1.8);
   p.y -= f;
   p.x += sin(uTime * 0.5 + seed * 40.0) * f * 0.05 + r.x * f * 0.06;   // swaying as it falls, like snow
   p.z += cos(uTime * 0.43 + seed * 23.0) * f * 0.05 + r.z * f * 0.06;
-  a *= pow(1.0 - f / 150.0, 1.5) * smoothstep(0.0, 6.0, f);
+  a *= pow(1.0 - u, 1.3) * smoothstep(0.0, 0.03, u);
 #endif
   p += r * uDrift * sin(uTime * 0.8 + seed * 6.2831);
   // the burst: out from the middle, and up
@@ -233,7 +235,7 @@ export function buildIsland(scene) {
   for (let i = 0; i < BODY; i++) {
     const a = R() * Math.PI * 2, kind = i % 3;
     let f, y;
-    if (kind === 0) { f = Math.sqrt(R()); y = -3 - depthAt(a, f) * (1 - Math.abs(gauss()) * 0.02); }     // the underside
+    if (kind === 0) { f = Math.sqrt(R()); y = -3 - depthAt(a, f) * (1 - Math.abs(gauss()) * 0.02) - (R() < 0.45 ? -Math.log(1 - R() * 0.995) * 4.5 : 0); }   // the underside, its lowest grains loosening
     else if (kind === 1) { f = 1 - Math.abs(gauss()) * 0.01; y = -3 - R() * depthAt(a, 1); }              // the side
     else { f = Math.sqrt(R()); y = -3 - R() * depthAt(a, f); }                                           // the inside
     const [x, z] = place(a, f);
@@ -252,9 +254,9 @@ export function buildIsland(scene) {
   // ── and from every part of the underside, grains keep falling away, slowly, like snow, fading as they go ──
   {
     const P = [], C = [], S = [];
-    for (let i = 0; i < 45000; i++) {
+    for (let i = 0; i < 60000; i++) {
       const a = R() * Math.PI * 2, f = Math.sqrt(R()), [x, z] = place(a, f), d = depthAt(a, f);
-      P.push(x, -3 - d, z);
+      P.push(x, -3 - d + R() * 6, z);
       const c = rockCol(d).lerp(top, 0.35);
       C.push(c.r, c.g, c.b); S.push(R());
     }
