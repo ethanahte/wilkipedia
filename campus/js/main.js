@@ -405,7 +405,8 @@ async function boot() {
       burst.t += dt;
       const k = Math.min(1, Math.max(0, burst.t / burst.dur));
       const e = burst.ease === 'out' ? 1 - Math.pow(1 - k, 3) : k * k * (3 - 2 * k);
-      hp.mat.uniforms.uSpread.value = burst.from + (burst.to - burst.from) * e;
+      const v = burst.from + (burst.to - burst.from) * e;
+      if (burst.boom) PT.uBoom.value = v; else hp.mat.uniforms.uSpread.value = v;
       if (k >= 1) { const done = burst.done; burst = null; done(); }
     }
     sky.position.copy(camera.position);                   // the sky dome travels with you
@@ -518,6 +519,7 @@ async function boot() {
         document.body.classList.add('entering');
         controls.landAt(-24, -12, Math.atan2(24, 14));     // down into the quad, by the cedar
         camera.layers.enable(0);                           // the real campus is there under the particles, which fly apart
+        PT.uBoom.value = 0;
         burst = { t: 0, dur: 1.6, from: hp.mat.uniforms.uSpread.value, to: 1, done: () => camera.layers.disable(1) };
         controls.trans.dur = 2.6;
         canvas.focus();
@@ -530,16 +532,17 @@ async function boot() {
         const from = camera.clone();
         Object.assign(controls.orbit, HERO_ORBIT, { az: controls.yaw });
         controls.trans = { t: 0, dur: 2.2, from, to: 'fly' }; controls.mode = 'transition';
-        // the way out (Ethan 2026-12-12): the solid campus zooms out first; up there it suddenly comes apart into its
-        // particles, which fly out a little and then settle back together into the particle island
+        // the way out (Ethan 2026-12-12): the solid campus zooms out with nothing changed; up there it suddenly
+        // explodes into its particles, every one of them (the island's own too), flung far past the edges of the
+        // screen, and then they slowly come back together into the particle island (PT.uBoom, no fading)
         hp.mat.uniforms.uSpread.value = 0;
-        const settle = () => { burst = { t: 0, dur: 2.0, from: 0.6, to: 0, done: () => {} }; };
+        const settle = () => { burst = { t: 0, dur: 3.4, from: 2.2, to: 0, boom: true, done: () => {} }; };
         const shatter = () => {
           if (!controls.hero) return;
           camera.layers.set(1);                            // the solid campus is gone; its particles stand in its place
-          burst = { t: 0, dur: 0.5, from: 0, to: 0.6, ease: 'out', done: settle };
+          burst = { t: 0, dur: 0.55, from: 0, to: 2.2, ease: 'out', boom: true, done: settle };
         };
-        burst = { t: 0, dur: 2.25, from: 0, to: 0, done: shatter };
+        burst = { t: 0, dur: 2.25, from: 0, to: 0, boom: true, done: shatter };
         idle = 0;
       }
     });

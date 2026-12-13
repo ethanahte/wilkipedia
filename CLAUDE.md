@@ -1179,7 +1179,8 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     into ~300k points on camera layer 1 (sky, clouds, birds and the island's own particles are on both layers; the
     hero camera sees only layer 1). Flying in turns layer 0 on and bursts the points outward (`burst`, `uSpread`), then
     drops layer 1; flying out (Ethan 2026-12-12: it glitched) shows the solid campus zooming out first, then up there it comes
-    apart into its particles, which burst out (`uSpread` 0→0.6 in 0.5 s) and settle back together (2 s). body.hero hides every control, no keys,
+    apart into its particles, every one (the island's own too), flung far off the screen
+    (`PT.uBoom` 0→2.2 in 0.55 s, no fading; then "very exaggerated", Ethan), and they slowly come back together (3.4 s). body.hero hides every control, no keys,
     no wheel or pan, a drag only turns it (resuming the slow turn 2.5 s after), medium quality, the island drawn low
     (a view offset that eases away), and its night follows the page's theme. A click (not a drag) posts `enter` to
     the page; the page answers `enter` (land in the quad, controls fade in) or `exit` (fly back up), and pauses it

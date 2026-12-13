@@ -72,7 +72,7 @@ function creekExits() {
 // uCur / uCurK: the cursor itself thins the points round it, like a finger in sand (never empty), and uWake (its
 // last WAKE positions, z = how open, fading) keeps its path parted for a moment, closing behind it like water.
 export const WAKE = 14;
-export const PT = { uWake: { value: Array.from({ length: WAKE }, () => new THREE.Vector3(9, 9, 0)) }, uTime: { value: 0 }, uScale: { value: 800 }, uFlow: { value: null }, uFlowN: { value: new THREE.Vector2(96, 60) },
+export const PT = { uBoom: { value: 0 }, uWake: { value: Array.from({ length: WAKE }, () => new THREE.Vector3(9, 9, 0)) }, uTime: { value: 0 }, uScale: { value: 800 }, uFlow: { value: null }, uFlowN: { value: new THREE.Vector2(96, 60) },
   uCur: { value: new THREE.Vector2(9, 9) }, uCurK: { value: 0 }, uAspect: { value: 1.6 } };
 const SUN_XZ = new THREE.Vector2(-0.8, 0.6).normalize();   // the light comes from the south-west
 
@@ -81,12 +81,12 @@ function pointsMat({ size = 1, alpha = 1, drift = 0.12, defines = {}, uniforms =
     defines: { NO_ISLAND_CLIP: '', ...defines },
     uniforms: {
       uTime: PT.uTime, uScale: PT.uScale, uFlow: PT.uFlow, uFlowN: PT.uFlowN, uCur: PT.uCur, uCurK: PT.uCurK, uAspect: PT.uAspect, uWake: PT.uWake, uDay: DAY, uSize: { value: size }, uAlpha: { value: alpha },
-      uDrift: { value: drift }, uSpread: { value: 0 }, uC: { value: new THREE.Vector2(ISLAND_C.x, ISLAND_C.z) }, ...uniforms,
+      uDrift: { value: drift }, uSpread: { value: 0 }, uBoom: PT.uBoom, uC: { value: new THREE.Vector2(ISLAND_C.x, ISLAND_C.z) }, ...uniforms,
     },
     vertexShader: `
 attribute vec3 color;
 attribute float seed;
-uniform float uTime, uScale, uSize, uAlpha, uDrift, uSpread, uCurK, uAspect;
+uniform float uTime, uScale, uSize, uAlpha, uDrift, uSpread, uBoom, uCurK, uAspect;
 uniform vec2 uC, uFlowN, uCur;
 uniform vec3 uWake[${WAKE}];
 uniform sampler2D uFlow;
@@ -123,7 +123,7 @@ void main() {
   p += r * uDrift * sin(uTime * 0.8 + seed * 6.2831);
   // the burst: out from the middle, and up
   vec3 dir = normalize(vec3(p.x - uC.x, 0.0, p.z - uC.y) + r * 0.7);
-  float sp = uSpread * uSpread;
+  float sp = (uSpread + uBoom) * (uSpread + uBoom);   // (uBoom: the way out's explosion, every point, no fading)
   p += (dir * 260.0 + r * 90.0 + vec3(0.0, 120.0, 0.0)) * sp;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
