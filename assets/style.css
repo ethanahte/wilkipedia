@@ -5626,3 +5626,12 @@ body:has(.look-fresh) :is(.pal-top, .mp-find, .cl-find) input { border: 0 !impor
 :root[data-theme="dark"] .gs-bar i { background: color-mix(in srgb, var(--m-tone, var(--gold)) calc(100% - var(--i) * 20%), var(--card)); }
 :root[data-theme="dark"] .gs-bar i.dk { color: #141311; }
 :root[data-theme="dark"] .gs-bar i.stub { background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--muted); }
+/* Page-head labels without the sticky-note look (Ethan 2026-12-12): the label over a title ("SCIENCE · AP",
+   "PREFERENCES") is plain small capitals in the page's colour. No paper, no tilt, no folded corner, no shadow.
+   This overrides the "study desk" sticky notes and the Morandi / night tinted notes above. */
+body:has(.look-fresh) :is(.c-kicker, .set-kicker), :root[data-theme="dark"] body:has(.look-fresh) :is(.c-kicker, .set-kicker) {
+  padding: 0 !important; background: none !important; box-shadow: none !important; transform: none !important; border-radius: 0 !important;
+  color: var(--m-deep) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body:has(.look-fresh) :is(.c-kicker, .set-kicker) {
+  padding: 0 !important; background: none !important; box-shadow: none !important; transform: none !important; color: var(--m-deep) !important; } }
+body:has(.look-fresh) :is(.c-kicker, .set-kicker)::after { content: none !important; display: none !important; }
