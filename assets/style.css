@@ -5726,6 +5726,9 @@ body.has-3d, body.has-3d #main, body.has-3d .hx, body.has-3d .hx-body { pointer-
 body.has-3d > :not(#main), body.has-3d :is(.hx-live, .hx-search, .hx-sheet) { pointer-events: auto; }
 body.has-3d .hx-title { text-shadow: 0 0 28px color-mix(in srgb, var(--hx-paper) 70%, transparent); }
 .hx-title span { display: inline-block; }
+.hx-shards { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; perspective: 900px; }
+.hx-shards > * { will-change: transform, opacity; }
+.hx-sh-t { display: block; white-space: pre; letter-spacing: 0; text-indent: 0; }
 .hx-hint { position: absolute; left: 0; right: 0; bottom: var(--sp-7); display: flex; justify-content: center; gap: var(--sp-5);
   margin: 0; font: 500 var(--fs-xs)/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--hx-ink); opacity: 0;
   pointer-events: none; animation: hx-hint-in 1s 1.2s ease forwards; }

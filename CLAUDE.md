@@ -1223,9 +1223,10 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     Save-Data); the line drawing shows until it's ready and stays on phones, so every 'plain' rule also covers
     'campus' (`:is([data-homebg="plain"], [data-homebg="campus"])`). `body.has-3d` lets pointers through the cover to the
     island (body, #main, .hx are `pointer-events: none`; the chip, search and sheet aren't), and the wheel still
-    scrolls the page. A click: every piece of the page (header items, the chip, each letter of WILCOX, the search,
-    the hint, the sheet, the + button) flies outward from the middle, growing and blurring past the screen's edges
-    (WAAPI, ~1 s), the header's band fades, the camera dives into the quad, then the frame comes forward (`.live`) with
+    scrolls the page. A click: the page is copied into a layer of loose pieces (`snapshot()` in hero3d.js: every letter of
+    every word, the search box's placeholder too, every icon, every box) while the real page waits hidden, and each piece
+    flies off its own way (Ethan 2026-12-13: messier: its own angle, distance, spin, tumble, size, blur, delay and curve)
+    past the screen's edges (WAAPI, ~1.5 s); the way back is drawn fresh, not reversed, the header's band fades, the camera dives into the quad, then the frame comes forward (`.live`) with
     the campus controls. Back (a pushed history entry) or "← Wilkipedia" reverses it all. "Drag to look around ·
     Click to fly in" is the one hint. It pauses when the cover is scrolled away or the tab is hidden.
   - **'plain' = the line drawing** (the default for a few hours on 2026-12-12) (Ethan: "only the line drawing… keep that"; THEME_BOOT
