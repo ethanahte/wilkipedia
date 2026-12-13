@@ -1161,7 +1161,8 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     (`depthAt`: a rounded shoulder by the rim, then a long uneven ridged peak ~165 m down; Ethan first said not a plain
     pyramid, then 'longer'), and grains keep falling from all of it like snow, swaying and
     fading as they go (`DUST`); no hard line between rock and snow (Ethan): the lowest rock grains loosen, the snow starts
-    inside the rock and falls slowly at first (150·u^1.8), so the density thins steadily downward, the creek's two exits as streams of falling points (`FALL`), and eight floating clusters that bob. One
+    inside the rock and falls slowly at first (150·u^1.8), so the density thins steadily downward, the creek's two exits as streams of falling points (`FALL`), and eight floating clusters that bob, each with its own grains falling off
+    its underside (DUST with `uFall` 55 m, slower; Ethan 2026-12-13). One
     ShaderMaterial (`pointsMat`, sized in metres via `PT.uScale`, shimmer, twinkle, `uSpread` burst, and the cursor through the air: `flow.js` is a tiny 2D fluid over the screen (96×60, on the CPU,
     ~1 ms) that the cursor stirs; it's advected, kept divergence-free (so points swirl, never bunch: Ethan felt a
     circle push "死板", then folds and a quick snap back "磁力"), calms down, and its displacement drifts home and is

@@ -81,12 +81,12 @@ function pointsMat({ size = 1, alpha = 1, drift = 0.12, defines = {}, uniforms =
     defines: { NO_ISLAND_CLIP: '', ...defines },
     uniforms: {
       uTime: PT.uTime, uScale: PT.uScale, uFlow: PT.uFlow, uFlowN: PT.uFlowN, uCur: PT.uCur, uCurK: PT.uCurK, uAspect: PT.uAspect, uWake: PT.uWake, uDay: DAY, uSize: { value: size }, uAlpha: { value: alpha },
-      uDrift: { value: drift }, uSpread: { value: 0 }, uBoom: PT.uBoom, uC: { value: new THREE.Vector2(ISLAND_C.x, ISLAND_C.z) }, ...uniforms,
+      uDrift: { value: drift }, uSpread: { value: 0 }, uBoom: PT.uBoom, uFall: { value: 150 }, uFallK: { value: 1 }, uC: { value: new THREE.Vector2(ISLAND_C.x, ISLAND_C.z) }, ...uniforms,
     },
     vertexShader: `
 attribute vec3 color;
 attribute float seed;
-uniform float uTime, uScale, uSize, uAlpha, uDrift, uSpread, uBoom, uCurK, uAspect;
+uniform float uTime, uScale, uSize, uAlpha, uDrift, uSpread, uBoom, uCurK, uAspect, uFall, uFallK;
 uniform vec2 uC, uFlowN, uCur;
 uniform vec3 uWake[${WAKE}];
 uniform sampler2D uFlow;
@@ -113,8 +113,8 @@ void main() {
 #ifdef DUST
   // falling like snow and fading. Slow at first (f = 150·u^1.8), so they crowd right under the island and thin out
   // steadily with depth: no band where the ground stops and the snow starts
-  float u = fract((uTime * (2.0 + 1.5 * fract(seed * 3.7)) + seed * 997.0) / 150.0);
-  float f = 150.0 * pow(u, 1.8);
+  float u = fract((uTime * (2.0 + 1.5 * fract(seed * 3.7)) * uFallK + seed * 997.0) / uFall);
+  float f = uFall * pow(u, 1.8);
   p.y -= f;
   p.x += sin(uTime * 0.5 + seed * 40.0) * f * 0.05 + r.x * f * 0.06;   // swaying as it falls, like snow
   p.z += cos(uTime * 0.43 + seed * 23.0) * f * 0.05 + r.z * f * 0.06;
@@ -307,7 +307,8 @@ export function buildIsland(scene) {
   const floaters = [];
   {
     const mat = pointsMat({ size: 1.3 });
-    mats.push(mat);
+    const fallMat = pointsMat({ size: 1.2, alpha: 0.85, drift: 0.15, defines: { DUST: '' }, solid: false, uniforms: { uFall: { value: 55 }, uFallK: { value: 0.55 } } });
+    mats.push(mat, fallMat);
     for (let n = 0; n < 8; n++) {
       const [x, z] = ISLAND[Math.floor(R() * N)];
       const dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz) || 1;
@@ -326,6 +327,16 @@ export function buildIsland(scene) {
       }
       const pts = cloud(scene, P, C, S, mat);
       pts.position.set(x + (dx / l) * out, 10 - R() * 45, z + (dz / l) * out);
+      {   // grains falling from its underside too, like the big island's, a shorter way
+        const D = [], DC = [], DS = [];
+        for (let i = 0; i < 700; i++) {
+          const a = R() * Math.PI * 2, t = Math.sqrt(R()), rr = s * Math.sqrt(1 - t * t) * 0.95;
+          D.push(Math.cos(a) * rr, -t * s * deepK * 0.55 + R() * 1.5, Math.sin(a) * rr);
+          const c = tmp.copy(top).lerp(deep, t).lerp(top, 0.3); DC.push(c.r, c.g, c.b); DS.push(R());
+        }
+        const dust = cloud(scene, D, DC, DS, fallMat);
+        scene.remove(dust); pts.add(dust);
+      }
       floaters.push({ pts, y: pts.position.y, ph: R() * 6 });
     }
   }
