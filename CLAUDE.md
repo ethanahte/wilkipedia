@@ -1158,7 +1158,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     ~1 ms) that the cursor stirs; it's advected, kept divergence-free (so points swirl, never bunch: Ethan felt a
     circle push "死板", then folds and a quick snap back "磁力"), calms down, and its displacement drifts home and is
     blurred. `PT.uFlow` (a float texture) moves each point by it, each a bit more or less. Ethan then asked for it bigger: max 0.09 NDC, grains 0.4–1.7×; and right round the cursor the points thin out a little
-    (`PT.uCur`/`uCurK`: each nudged outward by its own small random amount, uneven edge; sparser, never empty)) goes through
+    (`PT.uCur`/`uCurK`: each nudged outward by its own small random amount, uneven edge; sparser, never empty), and
+    its path stays parted a moment and closes up behind it like water (`PT.uWake`, `WAKE` points fading over ~0.9 s,
+    the channel narrowing as it closes)) goes through
     `gbuffer` with ink 'add' and normal blending, so points never touch the normal/depth target: no outlines, mist or
     tilt blur on them. The rim is walled for walking.
   - **?hero=day|night** is the home page's background (`hero()` in main.js). There the WHOLE island, campus included, is

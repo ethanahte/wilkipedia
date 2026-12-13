@@ -26,7 +26,7 @@ import { Controls } from './controls.js';
 import { loadRooms, rooms, byId, makeHighlight, placeHighlight, standFor } from './rooms.js';
 import { Post } from './post.js';
 import { Hud } from './hud.js';
-import { clipToIsland, buildIsland, heroPoints, PT } from './island.js';
+import { clipToIsland, buildIsland, heroPoints, PT, WAKE } from './island.js';
 import { makeFlow } from './flow.js';
 import { FRONT, BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS } from './layout.js';
 
@@ -363,7 +363,7 @@ async function boot() {
   const clock = new THREE.Clock();
   let burst = null, hp = null;
   // the cursor, for the particles (a particle portrait: they part round it)
-  const cur = { at: new THREE.Vector2(9, 9), last: new THREE.Vector2(9, 9), on: false, moved: false };
+  const cur = { at: new THREE.Vector2(9, 9), last: new THREE.Vector2(9, 9), on: false, moved: false, wakeT: 0, wakeAt: new THREE.Vector3() };
   const flow = makeFlow(); PT.uFlow.value = flow.tex;
   canvas.addEventListener('pointermove', (e) => {
     const b = canvas.getBoundingClientRect();
@@ -391,6 +391,15 @@ async function boot() {
     if (near && PT.uCurK.value < 0.01) PT.uCur.value.copy(cur.at);
     PT.uCur.value.lerp(cur.at, Math.min(1, dt * 12));
     PT.uCurK.value += ((near ? 1 : 0) - PT.uCurK.value) * Math.min(1, dt * 4);
+    // its wake: a point every ~1/30 s while it moves, each closing over ~0.9 s
+    const Wk = PT.uWake.value;
+    for (const w of Wk) w.z = Math.max(0, w.z - dt / 0.9);
+    cur.wakeT += dt;
+    if (near && cur.wakeT > 0.033 && Wk[0].distanceTo(cur.wakeAt.set(PT.uCur.value.x, PT.uCur.value.y, Wk[0].z)) > 0.004) {
+      cur.wakeT = 0;
+      for (let i = WAKE - 1; i > 0; i--) Wk[i].copy(Wk[i - 1]);
+      Wk[0].set(PT.uCur.value.x, PT.uCur.value.y, 1);
+    }
     if (burst) {   // the home page's particles flying apart (in) or coming back together (out)
       burst.t += dt;
       const k = Math.min(1, Math.max(0, burst.t / burst.dur)), e = k * k * (3 - 2 * k);

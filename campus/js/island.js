@@ -69,8 +69,10 @@ function creekExits() {
 // normal/depth target (ink 'add' with normal blending leaves it as it was), so no outlines, mist or blur touch them.
 // The cursor moves them through the air they sit in (flow.js: a small fluid the cursor stirs; Ethan wanted it
 // natural, no circle, no pull between points). uFlow holds how far the air has carried each spot of the screen.
-// uCur / uCurK: the cursor itself thins the points round it a little, like a finger in sand (never empty).
-export const PT = { uTime: { value: 0 }, uScale: { value: 800 }, uFlow: { value: null }, uFlowN: { value: new THREE.Vector2(96, 60) },
+// uCur / uCurK: the cursor itself thins the points round it, like a finger in sand (never empty), and uWake (its
+// last WAKE positions, z = how open, fading) keeps its path parted for a moment, closing behind it like water.
+export const WAKE = 14;
+export const PT = { uWake: { value: Array.from({ length: WAKE }, () => new THREE.Vector3(9, 9, 0)) }, uTime: { value: 0 }, uScale: { value: 800 }, uFlow: { value: null }, uFlowN: { value: new THREE.Vector2(96, 60) },
   uCur: { value: new THREE.Vector2(9, 9) }, uCurK: { value: 0 }, uAspect: { value: 1.6 } };
 const SUN_XZ = new THREE.Vector2(-0.8, 0.6).normalize();   // the light comes from the south-west
 
@@ -78,7 +80,7 @@ function pointsMat({ size = 1, alpha = 1, drift = 0.12, defines = {}, uniforms =
   const m = new THREE.ShaderMaterial({
     defines: { NO_ISLAND_CLIP: '', ...defines },
     uniforms: {
-      uTime: PT.uTime, uScale: PT.uScale, uFlow: PT.uFlow, uFlowN: PT.uFlowN, uCur: PT.uCur, uCurK: PT.uCurK, uAspect: PT.uAspect, uDay: DAY, uSize: { value: size }, uAlpha: { value: alpha },
+      uTime: PT.uTime, uScale: PT.uScale, uFlow: PT.uFlow, uFlowN: PT.uFlowN, uCur: PT.uCur, uCurK: PT.uCurK, uAspect: PT.uAspect, uWake: PT.uWake, uDay: DAY, uSize: { value: size }, uAlpha: { value: alpha },
       uDrift: { value: drift }, uSpread: { value: 0 }, uC: { value: new THREE.Vector2(ISLAND_C.x, ISLAND_C.z) }, ...uniforms,
     },
     vertexShader: `
@@ -86,6 +88,7 @@ attribute vec3 color;
 attribute float seed;
 uniform float uTime, uScale, uSize, uAlpha, uDrift, uSpread, uCurK, uAspect;
 uniform vec2 uC, uFlowN, uCur;
+uniform vec3 uWake[${WAKE}];
 uniform sampler2D uFlow;
 #ifdef FALL
 uniform vec3 uE; uniform vec2 uN, uS; uniform float uHW, uLen;
@@ -127,17 +130,31 @@ void main() {
   vec2 d = mix(mix(texelFetch(uFlow, gi, 0).xy, texelFetch(uFlow, gi + ivec2(1, 0), 0).xy, gf.x),
                mix(texelFetch(uFlow, gi + ivec2(0, 1), 0).xy, texelFetch(uFlow, gi + ivec2(1, 1), 0).xy, gf.x), gf.y);
   ndc += d * (0.4 + 1.3 * fract(seed * 13.7));   // (some grains fly much further than others)
-  // right round the cursor they thin out: each nudged outward by its own small amount (many hardly move), with an
-  // uneven edge, so it's sparser there, never empty
-  vec2 dm = (ndc - uCur) * vec2(uAspect, 1.0);
-  float L = length(dm);
-  float rad = 0.09 * (0.85 + 0.15 * sin(atan(dm.y, dm.x) * 3.0 + uTime * 0.6) + 0.1 * sin(atan(dm.y, dm.x) * 7.0 - uTime * 0.4));
-  float rn = fract(seed * 7.31);
+  // round the cursor they part, and along the path it just took they stay parted a moment, then close back up
+  // like water behind a hand: each nudged sideways by its own amount (many hardly move), with an uneven edge,
+  // so it's sparser there, never empty
+  vec2 q = ndc * vec2(uAspect, 1.0);
+  float rn = fract(seed * 7.31), wig = sin(seed * 17.0);
+  vec2 dm = q - uCur * vec2(uAspect, 1.0);
+  float L = length(dm), ang = atan(dm.y, dm.x);
+  float rad = 0.12 * (0.85 + 0.12 * sin(ang * 3.0 + uTime * 0.6) + 0.08 * sin(ang * 7.0 - uTime * 0.4)) * (1.0 + 0.1 * wig);
   float near = uCurK * exp(-L * L / (rad * rad));
-  ndc += dm / max(L, 1e-4) / vec2(uAspect, 1.0) * near * rad * 1.1 * pow(rn, 1.5);
+  vec2 away = dm / max(L, 1e-4);
+  for (int i = 0; i < ${WAKE} - 1; i++) {
+    float A = uWake[i].z;
+    if (A < 0.01) continue;
+    vec2 a = uWake[i].xy * vec2(uAspect, 1.0), b = uWake[i + 1].xy * vec2(uAspect, 1.0);
+    vec2 ab = b - a; float l2 = max(dot(ab, ab), 1e-6);
+    vec2 off = q - (a + ab * clamp(dot(q - a, ab) / l2, 0.0, 1.0));
+    float o = length(off);
+    float w = 0.12 * (0.45 + 0.55 * A) * (1.0 + 0.12 * wig);   // the channel narrows as it closes
+    float f = A * A * (3.0 - 2.0 * A) * exp(-o * o / (w * w));
+    if (f > near) { near = f; away = off / max(o, 1e-4); }
+  }
+  ndc += away / vec2(uAspect, 1.0) * near * 0.12 * 1.25 * pow(rn, 1.3);
   gl_Position.xy = ndc * gl_Position.w;
   float px = uSize * uScale / max(-mv.z, 1.0) * (1.0 + sp * 2.0);
-  gl_PointSize = clamp(px * (1.0 - near * 0.45), 1.2, 10.0);   // (grains a little finer where it's thinned)
+  gl_PointSize = clamp(px * (1.0 - near * 0.5), 1.2, 10.0);   // (grains a little finer where it's thinned)
   vPx = gl_PointSize;
   // a few twinkle
   float tw = pow(0.5 + 0.5 * sin(uTime * 1.7 + seed * 41.0), 24.0);
