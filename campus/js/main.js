@@ -26,7 +26,7 @@ import { Controls } from './controls.js';
 import { loadRooms, rooms, byId, makeHighlight, placeHighlight, standFor } from './rooms.js';
 import { Post } from './post.js';
 import { Hud } from './hud.js';
-import { clipToIsland, buildIsland } from './island.js';
+import { clipToIsland, buildIsland, heroPoints, PT } from './island.js';
 import { FRONT, BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS } from './layout.js';
 
 const ROOT = document.body.dataset.root || '../';
@@ -360,6 +360,7 @@ async function boot() {
 
   // ── the loop ──
   const clock = new THREE.Clock();
+  let burst = null, hp = null;
   let t = 0, pickT = 0, mapT = 0, slow = 0, running = 0, tilt = 1, paused = false, heroShift = HERO ? 1 : 0, idle = 0;
   const _focus = new THREE.Vector3();
   const lightRight = new THREE.Vector3(), lightUp = new THREE.Vector3();
@@ -367,6 +368,13 @@ async function boot() {
     t += dt;
     controls.update(dt);
     island?.update(dt);
+    PT.uScale.value = post.h * post.dpr / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+    if (burst) {   // the home page's particles flying apart (in) or coming back together (out)
+      burst.t += dt;
+      const k = Math.min(1, Math.max(0, burst.t / burst.dur)), e = k * k * (3 - 2 * k);
+      hp.mat.uniforms.uSpread.value = burst.from + (burst.to - burst.from) * e;
+      if (k >= 1) { const done = burst.done; burst = null; done(); }
+    }
     sky.position.copy(camera.position);                   // the sky dome travels with you
     sky.userData.update(dt); clouds.userData.update(dt); birds.userData.update(dt, t); flags.userData.update(dt, t);
     const walking = controls.mode === 'walk';
@@ -454,6 +462,11 @@ async function boot() {
 
   // ── the home page's hero ──
   function hero() {
+    // the whole island as particles: only the hero's camera (layer 1) sees them; the sky, clouds and birds are on
+    // both layers, and so are the island's own particles
+    hp = heroPoints(scene);
+    for (const o of [sky, clouds, birds]) o.traverse((c) => c.layers.enable(1));
+    camera.layers.set(1);
     const tell = (wk) => { if (parent !== window) parent.postMessage({ wk }, location.origin); };
     let down = null;
     canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
@@ -471,6 +484,8 @@ async function boot() {
         applyQuality(autoQuality(), { save: false });
         document.body.classList.add('entering');
         controls.landAt(-24, -12, Math.atan2(24, 14));     // down into the quad, by the cedar
+        camera.layers.enable(0);                           // the real campus is there under the particles, which fly apart
+        burst = { t: 0, dur: 1.6, from: hp.mat.uniforms.uSpread.value, to: 1, done: () => camera.layers.disable(1) };
         controls.trans.dur = 2.6;
         canvas.focus();
       } else if (m.cmd === 'exit' && !controls.hero) {
@@ -482,6 +497,8 @@ async function boot() {
         const from = camera.clone();
         Object.assign(controls.orbit, HERO_ORBIT, { az: controls.yaw });
         controls.trans = { t: 0, dur: 2.2, from, to: 'fly' }; controls.mode = 'transition';
+        camera.layers.enable(1);                           // the particles come back together, then the solid campus goes
+        burst = { t: -0.6, dur: 2.0, from: hp.mat.uniforms.uSpread.value, to: 0, done: () => { if (controls.hero) camera.layers.set(1); } };
         idle = 0;
       }
     });
