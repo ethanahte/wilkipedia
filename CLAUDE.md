@@ -1152,14 +1152,15 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     anything compiles, so every built-in material (shadow passes too) discards what lies outside ISLAND above y −6;
     `NO_ISLAND_CLIP` exempts a material. `buildIsland()` (island.js) makes the island's body out of
     PARTICLES (Ethan 2026-12-12: "粒子效果… 几万个粒子组成的"; he rejected copying his reference pictures and any drawn
-    lines): ~90k points shelling the rock under the grass to a point at y −205, a grass-green edge, dust drifting off the
+    lines; then "more 实… the inside also"): ~150k points, a third filling the inside, to a point at y −205, a grass-green edge, dust drifting off the
     tip (`DUST`), the creek's two exits as streams of falling points (`FALL`), and eight floating clusters that bob. One
-    ShaderMaterial (`pointsMat`, sized in metres via `PT.uScale`, shimmer, twinkle, `uSpread` burst) goes through
+    ShaderMaterial (`pointsMat`, sized in metres via `PT.uScale`, shimmer, twinkle, `uSpread` burst, and the "particle portrait" cursor: `PT.uMouse`/`uMouseK`, eased in main.js, push the points
+    near the pointer aside in screen space with a little swirl, and they flow back) goes through
     `gbuffer` with ink 'add' and normal blending, so points never touch the normal/depth target: no outlines, mist or
     tilt blur on them. The rim is walled for walking.
   - **?hero=day|night** is the home page's background (`hero()` in main.js). There the WHOLE island, campus included, is
     particles: `heroPoints()` samples every surface on the island by area (colour = material × vertex colour × texture)
-    into ~200k points on camera layer 1 (sky, clouds, birds and the island's own particles are on both layers; the
+    into ~300k points on camera layer 1 (sky, clouds, birds and the island's own particles are on both layers; the
     hero camera sees only layer 1). Flying in turns layer 0 on and bursts the points outward (`burst`, `uSpread`), then
     drops layer 1; flying out brings them back together and hides the solid campus again. body.hero hides every control, no keys,
     no wheel or pan, a drag only turns it (resuming the slow turn 2.5 s after), medium quality, the island drawn low

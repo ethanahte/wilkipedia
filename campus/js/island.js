@@ -67,21 +67,22 @@ function creekExits() {
 // One material for every kind: soft round points sized in metres, a slow shimmer, a twinkle now and then, and a
 // burst (uSpread 0 → 1) that throws them outward and up while they fade. They draw on top of nothing in the
 // normal/depth target (ink 'add' with normal blending leaves it as it was), so no outlines, mist or blur touch them.
-export const PT = { uTime: { value: 0 }, uScale: { value: 800 } };
+// (the cursor parts them like a particle portrait: uMouse in screen space, eased; uMouseK fades in while it moves)
+export const PT = { uTime: { value: 0 }, uScale: { value: 800 }, uMouse: { value: new THREE.Vector2(9, 9) }, uMouseK: { value: 0 }, uAspect: { value: 1.6 } };
 const SUN_XZ = new THREE.Vector2(-0.8, 0.6).normalize();   // the light comes from the south-west
 
 function pointsMat({ size = 1, alpha = 1, drift = 0.12, defines = {}, uniforms = {}, solid = true } = {}) {
   const m = new THREE.ShaderMaterial({
     defines: { NO_ISLAND_CLIP: '', ...defines },
     uniforms: {
-      uTime: PT.uTime, uScale: PT.uScale, uDay: DAY, uSize: { value: size }, uAlpha: { value: alpha },
+      uTime: PT.uTime, uScale: PT.uScale, uMouse: PT.uMouse, uMouseK: PT.uMouseK, uAspect: PT.uAspect, uDay: DAY, uSize: { value: size }, uAlpha: { value: alpha },
       uDrift: { value: drift }, uSpread: { value: 0 }, uC: { value: new THREE.Vector2(ISLAND_C.x, ISLAND_C.z) }, ...uniforms,
     },
     vertexShader: `
 attribute vec3 color;
 attribute float seed;
-uniform float uTime, uScale, uSize, uAlpha, uDrift, uSpread;
-uniform vec2 uC;
+uniform float uTime, uScale, uSize, uAlpha, uDrift, uSpread, uMouseK, uAspect;
+uniform vec2 uC, uMouse;
 #ifdef FALL
 uniform vec3 uE; uniform vec2 uN, uS; uniform float uHW, uLen;
 #endif
@@ -115,13 +116,23 @@ void main() {
   p += (dir * 260.0 + r * 90.0 + vec3(0.0, 120.0, 0.0)) * sp;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
+  // the cursor pushes them aside, with a little swirl, and they flow back when it moves on
+  vec2 ndc = gl_Position.xy / gl_Position.w;
+  vec2 dm = (ndc - uMouse) * vec2(uAspect, 1.0);
+  float L = length(dm), rad = 0.11;
+  float push = uMouseK * exp(-L * L / (rad * rad));
+  vec2 dir2 = dm / max(L, 1e-4);
+  dir2 = mix(dir2, vec2(-dir2.y, dir2.x), 0.35) + r.xy * 0.25;
+  ndc += dir2 * push * rad * (0.8 + 0.4 * fract(seed * 7.0)) / vec2(uAspect, 1.0);
+  gl_Position.xy = ndc * gl_Position.w;
+  vCol *= 1.0 + push * 0.5;
   float px = uSize * uScale / max(-mv.z, 1.0) * (1.0 + sp * 2.0);
-  gl_PointSize = clamp(px, 1.0, 10.0);
+  gl_PointSize = clamp(px, 1.5, 10.0);
   vPx = gl_PointSize;
   // a few twinkle
   float tw = pow(0.5 + 0.5 * sin(uTime * 1.7 + seed * 41.0), 24.0);
   vCol *= 1.0 + tw * 0.8;
-  vA = a * (1.0 - smoothstep(0.35, 1.0, uSpread)) * min(1.0, px / 1.2);
+  vA = a * (1.0 - smoothstep(0.35, 1.0, uSpread));
 }`,
     fragmentShader: `
 uniform float uDay;
@@ -131,7 +142,7 @@ void main() {
   vec2 c = gl_PointCoord - 0.5;
   float d = dot(c, c);
   float a = vA;
-  if (vPx > 2.5) { if (d > 0.25) discard; a *= smoothstep(0.25, 0.1, d); }
+  if (vPx > 3.0) { if (d > 0.25) discard; a *= smoothstep(0.25, 0.19, d); }
   if (a < 0.02) discard;
   vec3 col = mix(vCol * vec3(0.32, 0.36, 0.55) + vec3(0.02, 0.025, 0.05), vCol, uDay);
   gl_FragColor = vec4(col, a);
@@ -174,12 +185,13 @@ export function buildIsland(scene) {
   const add = (x, y, z, c, k = 1) => { P.push(x, y, z); C.push(c.r * k, c.g * k, c.b * k); S.push(R()); };
   const top = lin('#e9c690'), mid = lin('#cf9460'), deep = lin('#8c5a48'), soil = lin('#7a5238'), grass = lin('#7fae57'), grass2 = lin('#5f8f40');
   const tmp = new THREE.Color();
-  const BODY = 90000;
+  const BODY = 150000;
   for (let i = 0; i < BODY; i++) {
     const a = R() * Math.PI * 2, [rx, rz] = radial(a);
     const t = Math.pow(R(), 1.35);                                   // more near the top, where it's widest
     const wob = 1 + Math.sin(a * 7 + t * 9) * 0.03 + Math.sin(a * 13 - t * 5) * 0.02;
-    const f = Math.pow(1 - t, 1.15) * wob * (1 - Math.abs(gauss()) * 0.025);
+    const fill = i % 3 === 0;   // a third fill the inside, so it's solid all the way through
+    const f = Math.pow(1 - t, 1.15) * wob * (fill ? Math.sqrt(R()) : 1 - Math.abs(gauss()) * 0.025);
     const y = -3 - t * 202;
     const x = cx + (rx - cx) * f, z = cz + (rz - cz) * f;
     tmp.copy(t < 0.45 ? top : mid).lerp(t < 0.45 ? mid : deep, t < 0.45 ? t / 0.45 : (t - 0.45) / 0.55);
@@ -189,11 +201,11 @@ export function buildIsland(scene) {
     add(x, y, z, tmp, lit * (0.92 + R() * 0.16));
   }
   // the grass edge on top, a little proud of the rim
-  for (let i = 0; i < 16000; i++) {
+  for (let i = 0; i < 24000; i++) {
     const a = R() * Math.PI * 2, [rx, rz] = radial(a), f = 1 + R() * 0.012, y = -R() * 3.2 + 0.2;
     add(cx + (rx - cx) * f, y, cz + (rz - cz) * f, R() < 0.5 ? grass : grass2, 0.9 + R() * 0.2);
   }
-  mats.push(pointsMat({ size: 1.6 }));
+  mats.push(pointsMat({ size: 2.0, drift: 0.08 }));
   cloud(scene, P, C, S, mats[mats.length - 1]);
 
   // ── dust drifting off the tip ──
@@ -272,7 +284,7 @@ export function buildIsland(scene) {
 // ── the home page: the whole island as particles ──
 // Every surface on the island (ground, buildings, trees…) is sampled by area into points, coloured from its material
 // (its colour × vertex colours × its texture where it has one). They go on layer 1, which only the hero's camera sees.
-export function heroPoints(scene, budget = 320000) {
+export function heroPoints(scene, budget = 460000) {
   const R = rng(77);
   const N = ISLAND.length;
   const inside = (x, z) => {
@@ -379,7 +391,7 @@ export function heroPoints(scene, budget = 320000) {
       }
     });
   }
-  const mat = pointsMat({ size: 1.15, drift: 0.25 });
+  const mat = pointsMat({ size: 1.45, drift: 0.12 });
   const pts = cloud(scene, P, C, S, mat, [1]);
   pts.userData.noHero = true;
   return { pts, mat, count: P.length / 3 };
