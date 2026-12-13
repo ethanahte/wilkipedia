@@ -5665,7 +5665,7 @@ body.home .hx::before { display: block; top: -120px; background: linear-gradient
   color-mix(in srgb, var(--hx-paper) 78%, transparent) 38%, color-mix(in srgb, var(--hx-paper) 26%, transparent) 52%, transparent 64%); }
 body.home .hx-body { display: flex; flex-direction: column; align-items: center; width: min(1000px, 100%); max-width: none; padding: 0; align-self: auto; }
 /* the live chip */
-.hx-live { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 12px; border-radius: 999px; margin-bottom: var(--sp-5);
+.hx-live { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 12px; border-radius: 999px; margin-bottom: var(--sp-7);
   font: 500 .82rem/1.3 var(--sans); letter-spacing: .01em; color: var(--hx-soft) !important; text-decoration: none !important;
   background: color-mix(in srgb, var(--hx-paper) 60%, #fff); box-shadow: 0 0 0 1px color-mix(in srgb, var(--hx-ink) 12%, transparent); transition: color .2s; }
 :root[data-theme="dark"] .hx-live { background: #1d1b18; }
@@ -5676,10 +5676,16 @@ body.home .hx-body { display: flex; flex-direction: column; align-items: center;
 .hx-fig { font-weight: 500; font-variant-numeric: tabular-nums; }
 .hx-fig::before { content: "·"; margin-right: 8px; }
 /* the greeting: a book face for a pen drawing */
-.hx-title { margin: 0 0 var(--sp-7); font-family: 'Newsreader', Georgia, serif; font-weight: 360; font-size: clamp(4.4rem, 13vw, 10rem); line-height: .9;
-  font-optical-sizing: auto; letter-spacing: -.035em; color: var(--hx-ink); text-wrap: balance; animation: hx-rise .9s cubic-bezier(.2, .7, .2, 1) both; }
-.hx-title em { font-style: normal; color: var(--hx-gold); }
-@keyframes hx-rise { from { opacity: 0; transform: translateY(10px); } }
+/* the title: "Wilcox" lettered by hand as one even pen line, the drawing's own weight (Ethan 2026-12-12: "customized…
+   艺术字体, not just any existing font"). A W of two crossing V's, an l with a curled foot, round c and o, the i's dot in
+   Wilcox gold; every stroke is a double line (ink with a paper line through it), like engraved lettering. It writes itself in, stroke by stroke. Exact edges, so it sits evenly between the chip and the search. */
+.hx-title { display: block; width: clamp(220px, 34vw, 440px); height: auto; margin: 0 0 var(--sp-7); overflow: visible; color: var(--hx-ink); }
+.hx-in { stroke: var(--hx-paper); }   /* the paper line through each stroke: hollow, engraved letters */
+.hx-in path { animation-delay: calc(.35s + var(--i) * .16s) !important; }
+.hx-title path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: hx-write .7s cubic-bezier(.55, .1, .35, 1) forwards; animation-delay: calc(.15s + var(--i) * .16s); }
+.hx-dot-i { fill: var(--gold, #f5c518); transform-origin: 92px 28px; transform: scale(0); animation: hx-pop .45s cubic-bezier(.3, 1.6, .5, 1) 1.75s forwards; }
+@keyframes hx-write { to { stroke-dashoffset: 0; } }
+@keyframes hx-pop { to { transform: scale(1); } }
 /* the pill search */
 body.home .hx-search { width: min(600px, 100%); margin: 0; padding: 6px; border-radius: 999px; background: #fff;
   box-shadow: 0 18px 44px -22px rgba(40, 30, 10, .35), 0 0 0 1px rgba(40, 30, 10, .08); }
@@ -5702,12 +5708,14 @@ body.home .hx-sheet { margin-top: 0; }
 :root[data-homebg="plain"] body.home .hx { min-height: calc(100svh - 64px); }
 @media (max-width: 760px) { :root[data-homebg="plain"] body.home .hx { min-height: min(calc(100svh - 56px), 640px); } }
 .pv-sketch { background: #f7f4ee url(img/home-scene-800.webp) 38% 90% / cover no-repeat; filter: grayscale(1) contrast(1.4) brightness(1.2); }
-@media (prefers-reduced-motion: reduce) { .hx-dot, .hx-title { animation: none; } }
-:root[data-motion="reduce"] :is(.hx-dot, .hx-title) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .hx-dot, .hx-title path, .hx-dot-i { animation: none; } .hx-title path { stroke-dashoffset: 0; } .hx-dot-i { transform: none; } }
+:root[data-motion="reduce"] :is(.hx-dot, .hx-title path, .hx-dot-i) { animation: none; }
+:root[data-motion="reduce"] .hx-title path { stroke-dashoffset: 0; }
+:root[data-motion="reduce"] .hx-dot-i { transform: none; }
 @media (max-width: 760px) {
   body.home .hx { padding: 44px 16px 0; min-height: min(calc(100svh - 56px), 640px); }
   body.home .hx::before { background: linear-gradient(180deg, var(--hx-paper) 0%, var(--hx-paper) 40%, color-mix(in srgb, var(--hx-paper) 70%, transparent) 52%, transparent 70%); }
-  .hx-title { margin-bottom: var(--sp-6); }
+  .hx-title { width: min(64vw, 280px); margin-bottom: var(--sp-7); }
   .sketch-bg { object-position: 72% 55%; }
   body.home .hx-search .btn { padding: 0 18px; }
 }
