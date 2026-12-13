@@ -458,9 +458,8 @@ def build_home(depts, courses, teachers):
     # sections: 01 Today, 02 Study guides, 03 Recently added. Every feature of the old page is still here.
     page("", "Wilkipedia", f"""
 <section class="hx" aria-labelledby="hero-h">
-  <div class="hx-top"><p class="hx-kicker">Wilcox High School · Santa Clara</p><p class="hx-date" id="hx-date"></p></div>
   <div class="hx-body">
-    <h1 id="hero-h"><span class="hx-a">Everything Wilcox,</span> <em class="hx-b"><span class="hx-hl">in one place.</span></em></h1>
+    <h1 id="hero-h" class="sr-only">Wilkipedia: Wilcox High School</h1>
     <form class="big-search hx-search" action="search/" role="search">
       <div class="big-search-field">{ICONS["search"]}<input name="q" id="home-q" type="search" placeholder="Search anything…" aria-label="Search classes, teachers, clubs and teams" autocomplete="off">
       <div id="home-results" class="results-pop" role="listbox" hidden></div></div>

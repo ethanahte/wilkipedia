@@ -11,7 +11,7 @@
 <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="preload" href="./assets/fonts/Inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./assets/style.css?v=92a930d250">
+<link rel="stylesheet" href="./assets/style.css?v=181868b3fd">
 <meta name="data-version" content="1101785a9d">
 <script>try{(function(){var L=localStorage,S=Storage.prototype,set=S.setItem,get=S.getItem,cat=function(k){k=String(k);if(/^(sb-|wilkipedia-(cookies|demo-))/.test(k))return'need';if(/^wilkipedia-(recent-|draft:)/.test(k))return'history';return/^(wilkipedia|wilcox)-/.test(k)?'prefs':'need'};window.wkStoreCat=cat;S.setItem=function(k,v){if(this===L&&cat(k)!=='need'){var c;try{c=JSON.parse(get.call(L,'wilkipedia-cookies'))||{}}catch(e){c={}}if(c[cat(k)]===false)return}return set.call(this,k,v)}})()}catch(e){}</script>
 <script>try{var d=document.documentElement,t=localStorage.getItem('wilkipedia-theme'),c=localStorage.getItem('wilkipedia-class-applied');if(t)d.dataset.theme=t;if(c)d.dataset.class=c;['text','motion','bell','fab','avatars','homebg'].forEach(function(k){var v=localStorage.getItem('wilkipedia-'+k);if(v)d.dataset[k]=v})}catch(e){}</script>
@@ -53,9 +53,8 @@
 <main id="main" class="wrap"><i class="look-fresh" data-p="home" hidden></i>
 
 <section class="hx" aria-labelledby="hero-h">
-  <div class="hx-top"><p class="hx-kicker">Wilcox High School · Santa Clara</p><p class="hx-date" id="hx-date"></p></div>
   <div class="hx-body">
-    <h1 id="hero-h"><span class="hx-a">Everything Wilcox,</span> <em class="hx-b"><span class="hx-hl">in one place.</span></em></h1>
+    <h1 id="hero-h" class="sr-only">Wilkipedia: Wilcox High School</h1>
     <form class="big-search hx-search" action="search/" role="search">
       <div class="big-search-field"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input name="q" id="home-q" type="search" placeholder="Search anything…" aria-label="Search classes, teachers, clubs and teams" autocomplete="off">
       <div id="home-results" class="results-pop" role="listbox" hidden></div></div>

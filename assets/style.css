@@ -5649,3 +5649,16 @@ body:has(.look-fresh) .tip-card::before { left: var(--sp-4); top: var(--sp-3); c
 body:has(.look-fresh) .c-main > .c-sec:not([hidden]) > h2::before, :root[data-theme="dark"] body:has(.look-fresh) .c-main > .c-sec:not([hidden]) > h2::before {
   padding: 0 !important; background: none !important; border-radius: 0 !important; color: var(--m-deep) !important; font-weight: 500 !important; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body:has(.look-fresh) .c-main > .c-sec:not([hidden]) > h2::before { background: none !important; color: var(--m-deep) !important; } }
+
+/* Home cover, search only (Ethan 2026-12-12: "you don't need a title, you just need a search bar").
+   No kicker, date or headline: the search sits in the middle of the picture, the live line along the bottom. */
+body.home .hx { grid-template-rows: 1fr auto; }
+body.home .hx-body { align-self: center; justify-self: center; width: min(640px, 100%); max-width: none; padding: var(--sp-8) 0; }
+body.home .hx-search { width: 100%; margin: 0; }
+body.home .hx-search .big-search-field > input { height: 54px; font-size: 1.08rem; }
+body.home .hx-search .btn { height: 54px; }
+@media (max-width: 760px) {
+  body.home .hx-body { padding: var(--sp-7) 0; }
+  body.home .hx-now a { padding: var(--sp-3) 0 !important; }
+  body.home .hx-now li:last-child a { padding-bottom: var(--sp-5) !important; }
+}

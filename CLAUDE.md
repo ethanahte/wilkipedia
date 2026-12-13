@@ -1698,9 +1698,8 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     Gotcha fixed in doodles.py: the per-tone highlighter vars (`--mk-*`) must go in the first (day) block.
   - **Home page, an editorial front page (2026-10-24).** Ethan: "more simple, don't remove any function", then
     "not good, be creative, more 高级, fit the theme". Replaced the first simplified version. Two places:
-    `.hx`, a cover over the campus background: a hairline row (kicker / today's date `#hx-date`), a flush-left
-    two-voice headline (`.hx-a` heavy sans, `.hx-b` Newsreader italic with the self-drawing Morandi highlighter),
-    one white search (live results popup, rotating examples), the not-official note, and `#hx-now`, an "at a
+    `.hx`, a cover over the campus background: **just the search, centred** (Ethan 2026-12-12: no title, no kicker, no
+    date; the h1 is `sr-only`; live results popup, rotating examples), and `#hx-now`, an "at a
     glance" frosted line (now · lunch · newest guide) filled by `glance()` in pages.js from the bell strip, the
     cafeteria and the guide list as they render (MutationObserver; nothing fetched twice). Then `.hx-sheet`, one
     ivory sheet on a Swiss grid of `.hs-row`s, a sticky label column (italic serif numeral + small-cap title) and
