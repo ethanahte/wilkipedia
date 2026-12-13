@@ -403,7 +403,8 @@ async function boot() {
     }
     if (burst) {   // the home page's particles flying apart (in) or coming back together (out)
       burst.t += dt;
-      const k = Math.min(1, Math.max(0, burst.t / burst.dur)), e = k * k * (3 - 2 * k);
+      const k = Math.min(1, Math.max(0, burst.t / burst.dur));
+      const e = burst.ease === 'out' ? 1 - Math.pow(1 - k, 3) : k * k * (3 - 2 * k);
       hp.mat.uniforms.uSpread.value = burst.from + (burst.to - burst.from) * e;
       if (k >= 1) { const done = burst.done; burst = null; done(); }
     }
@@ -529,8 +530,16 @@ async function boot() {
         const from = camera.clone();
         Object.assign(controls.orbit, HERO_ORBIT, { az: controls.yaw });
         controls.trans = { t: 0, dur: 2.2, from, to: 'fly' }; controls.mode = 'transition';
-        camera.layers.enable(1);                           // the particles come back together, then the solid campus goes
-        burst = { t: -0.6, dur: 2.0, from: hp.mat.uniforms.uSpread.value, to: 0, done: () => { if (controls.hero) camera.layers.set(1); } };
+        // the way out (Ethan 2026-12-12): the solid campus zooms out first; up there it suddenly comes apart into its
+        // particles, which fly out a little and then settle back together into the particle island
+        hp.mat.uniforms.uSpread.value = 0;
+        const settle = () => { burst = { t: 0, dur: 2.0, from: 0.6, to: 0, done: () => {} }; };
+        const shatter = () => {
+          if (!controls.hero) return;
+          camera.layers.set(1);                            // the solid campus is gone; its particles stand in its place
+          burst = { t: 0, dur: 0.5, from: 0, to: 0.6, ease: 'out', done: settle };
+        };
+        burst = { t: 0, dur: 2.25, from: 0, to: 0, done: shatter };
         idle = 0;
       }
     });
