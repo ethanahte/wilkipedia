@@ -385,6 +385,12 @@ async function boot() {
     if (cur.moved) { flow.stir(cur.last, cur.at, dt, camera.aspect); cur.moved = false; }
     cur.last.copy(cur.at);
     flow.step(dt);
+    // and right round the cursor, the points thin out a little
+    PT.uAspect.value = camera.aspect;
+    const near = cur.on && controls.mode !== 'walk' && !controls.pointers.size;
+    if (near && PT.uCurK.value < 0.01) PT.uCur.value.copy(cur.at);
+    PT.uCur.value.lerp(cur.at, Math.min(1, dt * 12));
+    PT.uCurK.value += ((near ? 1 : 0) - PT.uCurK.value) * Math.min(1, dt * 4);
     if (burst) {   // the home page's particles flying apart (in) or coming back together (out)
       burst.t += dt;
       const k = Math.min(1, Math.max(0, burst.t / burst.dur)), e = k * k * (3 - 2 * k);
