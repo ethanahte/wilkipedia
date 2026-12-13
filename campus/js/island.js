@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { ISLAND, ISLAND_C, CREEK } from './layout.js';
 import { rng } from './geo.js';
-import { gbuffer, TOON } from './toon.js';
+import { gbuffer, TOON, DAY } from './toon.js';
 import { addSegment } from './collide.js';
 
 export { ISLAND };
@@ -95,47 +95,136 @@ function crestTex() {
   return t;
 }
 
-// The rock's painted texture (Ethan 2026-12-12, from an anime sea-stack picture: "just the texture, not the shape"):
-// warm sandstone broken into tall blocks, each lit on top and shaded below, with dark ink cracks between them and a
-// few hairline cracks inside. A Voronoi pattern stretched upright, tiling both ways.
-function rockTex() {
+// The underside is drawn, not modelled (Ethan 2026-12-12, from an ink-and-watercolour architectural sketch: "做成虚幻的…
+// 手绘的"): ink stone joints and hatching on paper, a loose wash of ochre and blue-grey that runs out toward the tip
+// with a ragged, darker-edged watercolour line, and the tip itself left as bare paper that dissolves into the mist.
+// A few faint drafting lines hang off it. `inkTex` is only the drawn stone joints (white = paper).
+function inkTex() {
   const W = 512, H = 512, R = rng(31);
-  const sites = Array.from({ length: 38 }, () => [R() * W, R() * H, Math.floor(R() * 5), 0.92 + R() * 0.16]);
-  const tones = ['#f0cc92', '#e6bb7c', '#dcad6c', '#ecc488', '#d5a263'].map((h) => new THREE.Color(h));
-  const ink = new THREE.Color('#5a3a28');
+  const sites = Array.from({ length: 34 }, () => [R() * W, R() * H]);
+  const G = 16, grid = Array.from({ length: G * G }, () => R());   // value noise, tiling, to break the lines
+  const vn = (x, y) => {
+    const fx = (x / W) * G, fy = (y / H) * G, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+    const v = (a, b) => grid[((b % G) + G) % G * G + ((a % G) + G) % G];
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    return (v(ix, iy) * (1 - sx) + v(ix + 1, iy) * sx) * (1 - sy) + (v(ix, iy + 1) * (1 - sx) + v(ix + 1, iy + 1) * sx) * sy;
+  };
   const img = new ImageData(W, H), d = img.data;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    let d1 = 1e9, d2 = 1e9, best = null, bdy = 0;
+    let d1 = 1e9, d2 = 1e9;
     for (const s of sites) {
       let dx = Math.abs(x - s[0]); dx = Math.min(dx, W - dx);
-      let dy = y - s[1]; if (dy > H / 2) dy -= H; else if (dy < -H / 2) dy += H;
-      const dd = Math.sqrt(dx * dx + dy * dy * 0.3);   // taller than wide
-      if (dd < d1) { d2 = d1; d1 = dd; best = s; bdy = dy; } else if (dd < d2) d2 = dd;
+      let dy = Math.abs(y - s[1]); dy = Math.min(dy, H - dy);
+      const dd = Math.sqrt(dx * dx + dy * dy * 0.45);
+      if (dd < d1) { d2 = d1; d1 = dd; } else if (dd < d2) d2 = dd;
     }
-    const edge = d2 - d1, c = tones[best[2]];
-    let k = best[3] * (1 - Math.max(-1, Math.min(1, bdy / 70)) * 0.13);   // lit on top, shaded below
-    if (edge < 7) k *= 0.82 + (edge / 7) * 0.18;                         // a soft shadow along each crack
-    const n = ((x * 73856093) ^ (y * 19349663)) & 255;
-    k *= 0.96 + (n / 255) * 0.08;                                         // grain
-    let r = c.r * k, g = c.g * k, b = c.b * k;
-    if (edge < 3) { r = ink.r; g = ink.g; b = ink.b; }                  // the ink line
-    const o = (y * W + x) * 4;
-    d[o] = Math.min(255, r * 255); d[o + 1] = Math.min(255, g * 255); d[o + 2] = Math.min(255, b * 255); d[o + 3] = 255;
+    const e = d2 - d1, n = vn(x, y);
+    let v = 1;
+    if (n > 0.32) v = Math.min(1, 0.15 + Math.max(0, e - 1.2) / 1.6);   // a joint, broken where the pen lifted
+    if (n > 0.32 && n < 0.4) v = 1 - (1 - v) * (n - 0.32) / 0.08;         // the pen fading in
+    const o = (y * W + x) * 4, c = v * 255;
+    d[o] = d[o + 1] = d[o + 2] = c; d[o + 3] = 255;
   }
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
   g.putImageData(img, 0, 0);
-  // hairline cracks inside the blocks
-  g.strokeStyle = 'rgba(74, 46, 32, 0.75)'; g.lineWidth = 1.4; g.lineCap = 'round';
-  for (let i = 0; i < 30; i++) {
+  g.strokeStyle = 'rgba(0, 0, 0, 0.7)'; g.lineWidth = 1.2; g.lineCap = 'round';
+  for (let i = 0; i < 26; i++) {   // hairline cracks
     let x = R() * W, y = R() * H;
     g.beginPath(); g.moveTo(x, y);
-    for (let k = 0; k < 3; k++) { x += (R() - 0.5) * 18; y += 8 + R() * 16; g.lineTo(x, y); }
+    for (let k = 0; k < 3; k++) { x += (R() - 0.5) * 16; y += 6 + R() * 14; g.lineTo(x, y); }
     g.stroke();
   }
   const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
   return t;
+}
+
+const SKETCH_U = 14, SKETCH_V = 80;
+function sketchMat() {
+  const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const tInk = { value: inkTex() };
+  m.onBeforeCompile = (s) => {
+    s.uniforms.tInk = tInk; s.uniforms.uDay = DAY;
+    s.uniforms.uC = { value: new THREE.Vector2(ISLAND_C.x, ISLAND_C.z) };
+    s.vertexShader = 'varying vec3 vIW;\nvarying vec3 vIN;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  vIW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  vIN = normalize(mat3(modelMatrix) * normal);`);
+    s.fragmentShader = `uniform sampler2D tInk;
+uniform float uDay;
+uniform vec2 uC;
+varying vec3 vIW;
+varying vec3 vIN;
+float sh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(sh(i), sh(i + vec2(1, 0)), f.x), mix(sh(i + vec2(0, 1)), sh(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p) { return sn(p) * 0.5 + sn(p * 2.03 + 3.1) * 0.3 + sn(p * 4.1 + 7.7) * 0.2; }
+` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  {
+    vec3 P = vIW;
+    float ang = atan(P.z - uC.y, P.x - uC.x) / 6.2831853;
+    vec2 uv = vec2(ang * ${SKETCH_U.toFixed(1)}, -P.y / ${SKETCH_V.toFixed(1)});
+    vec2 gx = dFdx(uv), gy = dFdy(uv);
+    gx.x -= ${SKETCH_U.toFixed(1)} * floor(gx.x / ${SKETCH_U.toFixed(1)} + 0.5);
+    gy.x -= ${SKETCH_U.toFixed(1)} * floor(gy.x / ${SKETCH_U.toFixed(1)} + 0.5);
+    float ink = textureGrad(tInk, uv, gx, gy).r;
+    float depth = clamp(-P.y / 205.0, 0.0, 1.0);
+    vec2 q = vec2(ang * 46.0, P.y * 0.05);
+    float n = fbm(q), n2 = fbm(q * 2.7 + 5.0);
+    // the wash: ochre, blue-grey in blooms, a little umber
+    vec3 wash = mix(vec3(0.84, 0.64, 0.40), vec3(0.55, 0.62, 0.66), smoothstep(0.55, 0.8, n) * 0.8);
+    wash = mix(wash, vec3(0.52, 0.37, 0.27), smoothstep(0.55, 0.85, n2) * 0.6);
+    vec3 N = normalize(vIN);
+    float lit = 0.74 + 0.26 * max(dot(N, normalize(vec3(-0.6, 0.35, 0.6))), 0.0);
+    float wet = 1.0 - smoothstep(0.26, 0.72, depth + (n - 0.5) * 0.4);
+    float rim = smoothstep(0.0, 0.07, wet) * (1.0 - smoothstep(0.07, 0.22, wet));   // pigment pooled at the wash's edge
+    vec3 paper = vec3(0.96, 0.91, 0.84);
+    vec3 col = mix(paper, wash * lit, wet * 0.92);
+    col *= 1.0 - rim * 0.22;
+    // the drawing outlives the wash a little further down
+    float drawn = 1.0 - smoothstep(0.38, 0.82, depth + (n2 - 0.5) * 0.3);
+    col *= mix(1.0, ink, 0.8 * drawn);
+    // hatching: dense in the shadow under the grass, then wherever the stone turns from the light
+    float t = (P.x + P.z) * 0.42 + P.y * 0.8;
+    float w = fwidth(t);
+    float line = 1.0 - smoothstep(0.07, 0.07 + w * 1.5, abs(fract(t) - 0.5) - 0.38);
+    line *= 1.0 - smoothstep(0.2, 0.45, w);
+    float under = smoothstep(-28.0, -5.0, P.y) * (0.55 + 0.45 * n2);
+    float hatch = clamp(under + (0.9 - lit) * 2.2 * drawn, 0.0, 1.0);
+    col = mix(col, vec3(0.22, 0.15, 0.11), line * hatch * 0.7);
+    // the tip isn't drawn at all: the paper runs out in a ragged edge
+    if (depth + (n - 0.5) * 0.5 > 0.86) discard;
+    col = mix(col * vec3(0.30, 0.34, 0.48), col, uDay);
+    diffuseColor.rgb = pow(col, vec3(2.2));   // (the colours above are written as seen; the renderer works in linear)
+  }`);
+  };
+  unclipped(m, { paint: false, ink: 'normal' });
+  const key = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => 'sketch2|' + key();
+  return m;
+}
+
+// faint drafting lines hanging off the drawing, like the guide lines of the sketch
+function draftLines(scene, R) {
+  const pts = [], N = ISLAND.length, cx = ISLAND_C.x, cz = ISLAND_C.z;
+  const outward = (i, d) => { const [x, z] = ISLAND[i], dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz); return [x + (dx / l) * d, z + (dz / l) * d]; };
+  for (let k = 0; k < 7; k++) {   // plumb lines down past the rock, with a tick
+    const i = Math.floor((k / 7 + R() * 0.05) * N), [x, z] = outward(i, 6 + R() * 10);
+    const top = 6 + R() * 18, bot = -120 - R() * 90;
+    pts.push(x, top, z, x, bot, z);
+    const ty = -20 - R() * 80; pts.push(x - 4, ty, z, x + 4, ty, z);
+  }
+  for (let k = 0; k < 3; k++) {   // a few level lines running out past the edge
+    const i = Math.floor(R() * N), [x, z] = outward(i, 0), [x2, z2] = outward((i + Math.floor(N / 2)) % N, 0);
+    const y = -6 - k * 28 - R() * 8, dx = x2 - x, dz = z2 - z;
+    pts.push(x - dx * 0.25, y, z - dz * 0.25, x + dx * 0.05, y, z + dz * 0.05);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const m = unclipped(new THREE.LineBasicMaterial({ color: '#5a4636', transparent: true, opacity: 0.32, depthWrite: false }), { paint: false, ink: 'none' });
+  const lines = new THREE.LineSegments(g, m); lines.frustumCulled = false;
+  scene.add(lines);
+  return m;
 }
 
 export function buildIsland(scene) {
@@ -215,11 +304,9 @@ export function buildIsland(scene) {
     scene.add(m);
   };
   mesh(grassB, unclipped(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON, flatShading: true, side: THREE.DoubleSide })));
-  // (the underside faces away from the sun, so a little of the texture glows on its own, keeping the sandstone warm
-  // and readable in shadow, as in a painting)
-  const rt = rockTex();
-  const stoneMat = (extra = {}) => unclipped(new THREE.MeshToonMaterial({ map: rt, emissiveMap: rt, emissive: '#7a5a3e', gradientMap: TOON, flatShading: true, ...extra }));
-  mesh(stoneB, stoneMat({ vertexColors: true, side: THREE.DoubleSide }));
+  const sketch = sketchMat();
+  mesh(stoneB, sketch);
+  const guides = draftLines(scene, R);
 
   // ── greenery spilling over the edge: low bushes hanging just under the grass lip ──
   const bushGeo = new THREE.IcosahedronGeometry(1, 0);
@@ -291,7 +378,7 @@ export function buildIsland(scene) {
 
   // ── loose rocks floating beside it: faceted, with a grass top ──
   const grass = unclipped(new THREE.MeshToonMaterial({ color: '#86b25c', gradientMap: TOON, flatShading: true }));
-  const stone = stoneMat();
+  const stone = sketch;
   for (let n = 0; n < 8; n++) {
     const [x, z] = ISLAND[Math.floor(R() * N)];
     const dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz) || 1;
@@ -315,5 +402,5 @@ export function buildIsland(scene) {
     addSegment(x0, z0, x1, z1, 1);
   }
 
-  return { update(dt) { tex.offset.y -= dt * 0.3; } };
+  return { update(dt) { tex.offset.y -= dt * 0.3; guides.opacity = 0.1 + 0.22 * DAY.value; } };
 }

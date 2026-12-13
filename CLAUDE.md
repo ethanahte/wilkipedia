@@ -1151,9 +1151,11 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     groves of instanced trees (props.js `meadow`). `clipToIsland()` patches three.js's clipping shader chunks before
     anything compiles, so every built-in material (shadow passes too) discards what lies outside ISLAND above y −6;
     `NO_ISLAND_CLIP` exempts a material. `buildIsland()` (island.js): a thick grass lip and a soil band, then cartoon
-    low-poly sandstone in diamond facets (rings turned half a step each) to a tip at y −205, painted with `rockTex()`
-    (Ethan's anime sea-stack picture, "just the texture, not the shape": warm sandstone blocks, lit tops, ink cracks;
-    a little emissive so the shaded underside stays warm), with bushes hanging over the grass lip; the creek's two exits
+    low-poly sandstone in diamond facets (rings turned half a step each) to a tip at y −205, drawn as an ink-and-watercolour
+    sketch (`sketchMat()`; Ethan's architectural-sketch reference, "虚幻… 手绘"): ink stone joints (`inkTex`) and hatching
+    on paper, an ochre / blue-grey wash that runs out downward with a darker pooled edge, and the tip left as paper
+    that breaks off raggedly (discard) into the mist; faint drafting lines hang off it (`draftLines`). Colours in that
+    shader are written as seen and turned linear at the end. with bushes hanging over the grass lip; the creek's two exits
     get a cartoon waterfall like Ethan's reference picture: flat teal with long lighter/darker streaks scrolling down
     (`waterTex`, `update(dt)`), a ragged white crest where it tips over the grass lip (`crestTex`, alphaTest), thin white
     edges and white puffs; the creek's own water is the same teal; eight faceted rocks float
