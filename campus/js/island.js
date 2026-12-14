@@ -158,7 +158,16 @@ void main() {
   ivec2 gi = ivec2(floor(g)); vec2 gf = fract(g);
   vec2 d = mix(mix(texelFetch(uFlow, gi, 0).xy, texelFetch(uFlow, gi + ivec2(1, 0), 0).xy, gf.x),
                mix(texelFetch(uFlow, gi + ivec2(0, 1), 0).xy, texelFetch(uFlow, gi + ivec2(1, 1), 0).xy, gf.x), gf.y);
-  ndc += d * (0.4 + 1.3 * fract(seed * 13.7));   // (some grains fly much further than others)
+  // Like a fist through a pile of sand in space (Ethan 2026-12-14: the edges still felt sticky): no grain is half
+  // dragged. Each one has its own threshold: where the air moves less than that it stays put, where it moves more
+  // it's knocked loose all at once and flies its own distance in its own slightly turned direction. So the edge of a
+  // stir is a ragged scatter of loose grains, not a smear, and as the air settles they drop back one by one.
+  float m = length(d);
+  float th = 0.003 + 0.035 * fract(seed * 29.3);
+  float hit = smoothstep(th, th * 1.35 + 0.002, m);
+  float an = (fract(seed * 53.1) - 0.5) * 1.3, ca = cos(an), sa = sin(an);
+  vec2 dd = vec2(d.x * ca - d.y * sa, d.x * sa + d.y * ca);
+  ndc += dd * hit * (0.7 + 1.9 * pow(fract(seed * 13.7), 1.6));   // (some grains fly much further than others)
   }
   // the cursor pushes them away, and so does the path it just took (closing up behind it like water). Kept LOCAL:
   // a short push, u = a·r·exp(−r²/W²), which is zero past ~2W (a push that conserves every point reaches across the
@@ -177,7 +186,7 @@ void main() {
       vec2 ab = b - a; float l2 = max(dot(ab, ab), 1e-6);
       vec2 off = q - (a + ab * clamp(dot(q - a, ab) / l2, 0.0, 1.0));
       float o = length(off), W = 0.09 * (0.6 + 0.4 * A);
-      float u = 0.4 * A * o * exp(-o * o / (W * W));
+      float u = 0.4 * A * o * exp(-o * o / (W * W)) * (0.35 + 1.3 * fract(seed * 3.71));   // (grains, not a sheet)
       float t = 0.55 * A * exp(-o * o / (1.2 * W * W));
       if (t > bt) { bt = t; bm = u; best = off / max(o, 1e-4) * u; }
     }
@@ -186,7 +195,7 @@ void main() {
   if (uCurK > 0.0005) {
     vec2 dm = q - uCur * vec2(uAspect, 1.0);
     float r2 = dot(dm, dm), W = 0.13;
-    q += dm * 0.45 * uCurK * exp(-r2 / (W * W));
+    q += dm * 0.45 * uCurK * exp(-r2 / (W * W)) * (0.35 + 1.3 * fract(seed * 3.71));
     near = max(near, 0.6 * uCurK * exp(-r2 / (1.3 * W * W)));
   }
   ndc = q / vec2(uAspect, 1.0);

@@ -79,7 +79,7 @@ export function makeFlow() {
         // how far the air has carried this spot, drifting slowly home
         dx[i] = (dx[i] + u[i] * dt) * back; dy[i] = (dy[i] + v[i] * dt) * back;
         const m = Math.hypot(dx[i], dy[i]);
-        if (m > 0.09) { dx[i] *= 0.09 / m; dy[i] *= 0.09 / m; }
+        if (m > 0.11) { dx[i] *= 0.11 / m; dy[i] *= 0.11 / m; }
         energy += Math.abs(u[i]) + Math.abs(v[i]) + m * 20;
       }
       // a soft blur on what the particles read, so neighbouring grains move together (no seams or stripes)

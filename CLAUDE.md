@@ -1174,7 +1174,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     ShaderMaterial (`pointsMat`, sized in metres via `PT.uScale`, shimmer, twinkle, `uSpread` burst, and the cursor through the air: `flow.js` is a tiny 2D fluid over the screen (96×60, on the CPU,
     ~1 ms) that the cursor stirs; it's advected, kept divergence-free (so points swirl, never bunch: Ethan felt a
     circle push "死板", then folds and a quick snap back "磁力"), calms down, and its displacement springs home in about half a second (Ethan 2026-12-14: slower felt sticky,
-    "像年糕") and is blurred. `PT.uFlow` (a float texture) moves each point by it, each a bit more or less. Ethan then asked for it bigger: max 0.09 NDC, grains 0.4–1.7×; and right round the cursor the points thin out a little
+    "像年糕") and is blurred. Each grain answers it like sand hit in space (Ethan, same day: "一拳打散一堆沙子", the
+    edges were still sticky): below its own threshold it stays put, above it it is knocked loose whole and flies its own
+    distance in a slightly turned direction, so no grain is half dragged; the cursor's push and wake vary per grain too. `PT.uFlow` (a float texture) moves each point by it, each a bit more or less. Ethan then asked for it bigger: max 0.09 NDC, grains 0.4–1.7×; and right round the cursor the points thin out a little
     (`PT.uCur`/`uCurK`: a repulsion from the cursor POINT, not a zone round it; Ethan saw "a big circle", then "近的很少,
     远一点突然很多"). Kept LOCAL: a short push u = a·r·exp(−r²/W²), zero past ~2W, and the thinning is done by a share
     of grains dissolving (most at the cursor, fewer further out) so density rises smoothly with no ring. Never make the
