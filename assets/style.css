@@ -5596,7 +5596,10 @@ body.home .hx-sheet { margin-top: 0; }
   pointer-events: none; transition: opacity .9s ease; color-scheme: normal; }
 .campus-bg.on { opacity: 1; pointer-events: auto; }
 .campus-bg.on.away { visibility: hidden; }
-.campus-bg.at-top { position: absolute; height: 100vh; }
+/* sticky, not fixed: it stays put as you scroll but moves with the page in a pull at the top (paper shows, Ethan),
+   all in the browser's own scrolling, never a script (one that switched it ran late on Chromebooks and jumped) */
+body.home > .campus-bg { position: sticky; top: 0; height: 100vh; height: 100lvh; margin-bottom: -100vh; margin-bottom: -100lvh; }
+body.in-3d > .campus-bg { position: fixed; height: 100%; margin: 0; }
 .campus-bg.live { z-index: 2147483000; }
 body.has-3d .hx::before { opacity: 0; transition: opacity 1.4s; }
 body.has-3d, body.has-3d #main, body.has-3d .hx, body.has-3d .hx-body { pointer-events: none; }   /* (the frame sits under the body) */
