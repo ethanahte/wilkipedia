@@ -1,7 +1,7 @@
 // The air the island's particles sit in (Ethan 2026-12-12: the cursor should move them naturally, no circle, no
 // pull between them). A tiny 2D fluid over the screen, run on the CPU: the cursor stirs it, the stir is advected
 // and kept divergence-free (so points are swirled, never squeezed together), and it calms down. The particles read
-// a displacement field from it: how far the air has carried each spot, which drifts slowly back to nothing.
+// a displacement field from it: how far the air has carried each spot, which springs back to nothing in about half a second.
 
 import * as THREE from 'three';
 
@@ -33,7 +33,7 @@ export function makeFlow() {
       const mx = (b.x - a.x) / Math.max(dt, 1e-3), my = (b.y - a.y) / Math.max(dt, 1e-3);
       const sp = Math.hypot(mx, my);
       if (sp < 0.02) return;
-      const k = Math.min(1, 3 / sp) * 0.45;   // (a very fast flick doesn't throw everything off the screen)
+      const k = Math.min(1, 3 / sp) * 0.6;   // (a very fast flick doesn't throw everything off the screen)
       const steps = Math.max(1, Math.ceil(Math.hypot((b.x - a.x) * NX, (b.y - a.y) * NY) / 2));
       const R = 0.08, R2 = R * R;
       for (let s = 1; s <= steps; s++) {
@@ -70,7 +70,7 @@ export function makeFlow() {
       for (let k = 0; k < 18; k++) for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
         p[at(x, y)] = (p[at(Math.max(0, x - 1), y)] + p[at(Math.min(NX - 1, x + 1), y)] + p[at(x, Math.max(0, y - 1))] + p[at(x, Math.min(NY - 1, y + 1))] - div[at(x, y)]) / 4;
       }
-      const calm = Math.exp(-dt * 1.8), back = Math.exp(-dt * 0.7);
+      const calm = Math.exp(-dt * 3.2), back = Math.exp(-dt * 2.2);   // (less sticky: Ethan 2026-12-14, it felt like 年糕)
       let energy = 0;
       for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
         const i = at(x, y);

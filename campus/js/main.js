@@ -395,11 +395,11 @@ async function boot() {
     PT.uAspect.value = camera.aspect;
     const near = cur.on && controls.mode !== 'walk' && !controls.pointers.size;
     if (near && PT.uCurK.value < 0.01) PT.uCur.value.copy(cur.at);
-    PT.uCur.value.lerp(cur.at, Math.min(1, dt * 12));
+    PT.uCur.value.lerp(cur.at, Math.min(1, dt * 22));
     PT.uCurK.value += ((near ? 1 : 0) - PT.uCurK.value) * Math.min(1, dt * 4);
-    // its wake: a point every ~1/30 s while it moves, each closing over ~0.9 s
+    // its wake: a point every ~1/30 s while it moves, each closing over ~0.45 s
     const Wk = PT.uWake.value;
-    for (const w of Wk) w.z = Math.max(0, w.z - dt / 0.9);
+    for (const w of Wk) w.z = Math.max(0, w.z - dt / 0.45);
     cur.wakeT += dt;
     if (near && cur.wakeT > 0.033 && Wk[0].distanceTo(cur.wakeAt.set(PT.uCur.value.x, PT.uCur.value.y, Wk[0].z)) > 0.004) {
       cur.wakeT = 0;

@@ -1173,13 +1173,13 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     its underside (DUST with `uFall` 55 m, slower; Ethan 2026-12-13). One
     ShaderMaterial (`pointsMat`, sized in metres via `PT.uScale`, shimmer, twinkle, `uSpread` burst, and the cursor through the air: `flow.js` is a tiny 2D fluid over the screen (96×60, on the CPU,
     ~1 ms) that the cursor stirs; it's advected, kept divergence-free (so points swirl, never bunch: Ethan felt a
-    circle push "死板", then folds and a quick snap back "磁力"), calms down, and its displacement drifts home and is
-    blurred. `PT.uFlow` (a float texture) moves each point by it, each a bit more or less. Ethan then asked for it bigger: max 0.09 NDC, grains 0.4–1.7×; and right round the cursor the points thin out a little
+    circle push "死板", then folds and a quick snap back "磁力"), calms down, and its displacement springs home in about half a second (Ethan 2026-12-14: slower felt sticky,
+    "像年糕") and is blurred. `PT.uFlow` (a float texture) moves each point by it, each a bit more or less. Ethan then asked for it bigger: max 0.09 NDC, grains 0.4–1.7×; and right round the cursor the points thin out a little
     (`PT.uCur`/`uCurK`: a repulsion from the cursor POINT, not a zone round it; Ethan saw "a big circle", then "近的很少,
     远一点突然很多"). Kept LOCAL: a short push u = a·r·exp(−r²/W²), zero past ~2W, and the thinning is done by a share
     of grains dissolving (most at the cursor, fewer further out) so density rises smoothly with no ring. Never make the
     push conserve every point: that reaches across the whole island and scrambled it (tried and reverted), and
-    its path stays parted a moment and closes up behind it like water (`PT.uWake`, `WAKE` points fading over ~0.9 s,
+    its path stays parted a moment and closes up behind it like water (`PT.uWake`, `WAKE` points fading over ~0.45 s,
     the channel narrowing as it closes)) goes through
     `gbuffer` with ink 'add' and normal blending, so points never touch the normal/depth target: no outlines, mist or
     tilt blur on them. The rim is walled for walking.
