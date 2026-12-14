@@ -5957,3 +5957,8 @@ body:has(.look-fresh) .vm-by { font-size: var(--fs-sm); color: var(--f-soft); }
 .fc-tick { color: color-mix(in srgb, var(--f-faint) 55%, transparent); }
 body:has(.look-fresh) #vp-map .vm-stage { border: 0; border-radius: 20px; box-shadow: var(--cz-sh); overflow: hidden; }
 body:has(.look-fresh) #vp-map .vm-list { margin-top: var(--sp-5); }
+
+/* ══ Home cover, nothing fogged (2026-12-14, Ethan: "get rid of all the 虚化"): no paper fade or dark gradient behind the
+   title and search over any background, and no glow round the title on the 3D campus. ══ */
+body.home .hx::before { display: none !important; }
+body.has-3d .hx-title { text-shadow: none; }

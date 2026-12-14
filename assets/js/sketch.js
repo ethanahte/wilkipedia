@@ -28,10 +28,12 @@ export const P = { s: 0.8, tau: 0.982, eps: -0.012, phi: 45, tone: 0.16, wash: 0
   // Ethan 2026-12-14: "a bit brighter in the dark mode… in the light mode make it better", then "the lines more solid, not
   // the other part become white". At night the lines are solid (sharper, a touch thicker, full strength) and nothing else
   // is filled in; by day the shadows get a graphite wash under the lines. The sky's cloud lines are quieter behind the title.
+  // (2026-12-14 later, Ethan: "add back the cloud, get rid of all the 虚化": the clouds are drawn again, day and night, with
+  // no sky fade and no stars; skyN / sky / stars stay as switches.)
   // Then "压抑": at night it's airier: fewer, thinner lines in a soft cream (weak edges and lone specks dropped), the cloud
   // lines nearly gone so the sky is open, with a sparse field of soft stars (a few gold). No dark fade round the edges (Ethan, same day:
   // "不要黑色的雾蒙蒙的效果").
-  shade: 0.24, sky: 0.5, skyN: 0.95, stars: 1, solidN: 1.5, epsN: -0.022, inkN: 0.72 };
+  shade: 0.24, sky: 0, skyN: 0, stars: 0, solidN: 1.5, epsN: -0.022, inkN: 0.72 };
 
 function draw(img, out, dark) {
   // 2× (1.5× on phones, for memory): thin lines, and blur radii under ~1px round to nothing in canvas filters (no lines at all)

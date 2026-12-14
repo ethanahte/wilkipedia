@@ -1257,11 +1257,11 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     sets `data-homebg="plain"` when nothing is stored). `assets/js/sketch.js` draws it in the browser from
     home-scene.webp: XDoG ink lines at 2× (1.5× on phones; canvas blurs under ~1px give no lines at all), a light pencil
     tone, in neutral ink: **complete black and white** (Ethan; the watercolour washes are off, `wash: 0`). Night redraws it as light lines on
-    charcoal (Ethan 2026-12-14: first "brighter", then "lines more solid, not the other part white", then "压抑"): only the
-    school is drawn, in soft cream lines (weak edges and lone specks dropped), edge to edge with no dark haze round it; the sky
-    above the painting's skyline (`SKY`, traced by hand off home-scene.webp: re-trace it if the picture changes) is left
-    open, with sparse soft stars and a few small gold four-point ones. Nothing is filled in. By day a graphite wash in the
-    shadows sits under the lines (`shade`), and the cloud lines are quieter behind the title (`sky`). Settings for the look are `P` in sketch.js (`__sketch.P` + `__sketch.redraw()` to tune live). The old
+    charcoal, in soft cream lines with weak edges and lone specks dropped; by day a graphite wash in the shadows sits under
+    the lines (`shade`). The clouds are drawn in full, day and night, and nothing on the cover is fogged: no paper fade
+    behind the title (the "Home cover, nothing fogged" block at the end of style.css), no sky fade, no edge fade (Ethan
+    2026-12-14, after trying an open starry sky: "add back the cloud, get rid of all the 虚化"). The starry sky and the
+    hand-traced skyline (`SKY`) stay in sketch.js behind switches (`skyN`, `stars`), off. Settings for the look are `P` in sketch.js (`__sketch.P` + `__sketch.redraw()` to tune live). The old
     no-image "plain" is gone. The Settings tile for 'campus' is a still of the particle island
     (`assets/img/pv-island-day/-night.webp`, 560×350, rendered from `campus/?hero` at orbit ty −150, el 0.16, dist 900,
     az 0.75, cropped from the middle of a 1920×1200 frame), bobbing slowly. Re-render it if the island's look changes.
