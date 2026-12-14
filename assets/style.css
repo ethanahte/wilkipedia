@@ -5575,9 +5575,6 @@ body.home .hx-sheet { margin-top: 0; }
 .sketch-bg { position: fixed; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: center 62%; pointer-events: none;
   opacity: 0; transition: opacity .8s ease; }
 .sketch-bg.on { opacity: 1; }
-/* night: a faint warm lift low in the page behind the drawing, so the black isn't flat (Ethan 2026-12-14: "a bit brighter") */
-:root[data-theme="dark"] body:has(.look-fresh).home:has(.sketch-bg.on) { background: radial-gradient(130% 75% at 50% 82%, #1c1b18 0%, #121211 45%, #0b0b0b 80%) fixed, #0b0b0b; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body:has(.look-fresh).home:has(.sketch-bg.on) { background: radial-gradient(130% 75% at 50% 82%, #1c1b18 0%, #121211 45%, #0b0b0b 80%) fixed, #0b0b0b; } }
 /* where the island will load (a computer), no greyed painting or line drawing first: plain paper until its points fly in */
 @media (pointer: fine) and (min-width: 900px) { :root[data-homebg="campus"]:not(.no-island) body.home::before { display: none; } }
 :root:is([data-homebg="plain"], [data-homebg="campus"]) body.home .hx::before { display: block; }

@@ -24,11 +24,11 @@ function pixels(img, w, h, filter) {
 }
 
 export const P = { s: 0.8, tau: 0.982, eps: -0.012, phi: 45, tone: 0.16, wash: 0, washN: 0,   // Ethan 2026-12-12: complete black and white (washes off)
-  sat: 0.18, inkN: 0.88, inkD: 0.8,
-  // Ethan 2026-12-14: "a bit brighter in the dark mode… in the light mode make it better". Under the lines, a soft tone
-  // from the painting's own light: at night the lit places glow faintly (moonlight), by day the shadows get a graphite
-  // wash, so it reads as a scene and not a wireframe. The sky's cloud lines are quieter behind the title.
-  moon: 0.2, shade: 0.24, sky: 0.5 };
+  sat: 0.18, inkN: 1, inkD: 0.8,
+  // Ethan 2026-12-14: "a bit brighter in the dark mode… in the light mode make it better", then "the lines more solid, not
+  // the other part become white". At night the lines are solid (sharper, a touch thicker, full strength) and nothing else
+  // is filled in; by day the shadows get a graphite wash under the lines. The sky's cloud lines are quieter behind the title.
+  shade: 0.24, sky: 0.5, solidN: 1.9, thickN: 0.75 };
 
 function draw(img, out, dark) {
   // 2× (1.5× on phones, for memory): thin lines, and blur radii under ~1px round to nothing in canvas filters (no lines at all)
@@ -53,14 +53,21 @@ function draw(img, out, dark) {
   const ink = dark ? [232, 232, 230] : [28, 28, 28];   // neutral: black and white, no tint
   const { tau, eps, phi } = P;
   const ss = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-  const lite = dark ? [236, 232, 222] : ink;
+  // the lines first; at night sharper (solid, not grainy) and spread a pixel so they read as one stroke
+  const L = new Float32Array(w * h), ph = dark ? phi * P.solidN : phi;
+  for (let i = 0; i < w * h; i++) { const D = g1[i * 4] / 255 - tau * g2[i * 4] / 255; L[i] = D >= eps ? 0 : Math.min(1, -Math.tanh(ph * (D - eps))); }
+  const LL = dark ? new Float32Array(w * h) : L;
+  if (dark) for (let i = 0; i < w * h; i++) {
+    const x = i % w, n = Math.max(x > 0 ? L[i - 1] : 0, x < w - 1 ? L[i + 1] : 0, i >= w ? L[i - w] : 0, i < w * h - w ? L[i + w] : 0);
+    LL[i] = Math.max(L[i], n * P.thickN);
+  }
   for (let i = 0; i < w * h; i++) {
-    const p = i * 4, a = g1[p] / 255, c = g2[p] / 255, D = a - tau * c;
+    const p = i * 4, a = g1[p] / 255;
     const fy = Math.floor(i / w) / h, quiet = 1 - P.sky * (1 - ss(0.16, 0.5, fy));   // (the sky, behind the title)
-    const line = (D >= eps ? 0 : Math.min(1, -Math.tanh(phi * (D - eps)))) * quiet * (dark ? 1 : P.inkD);
-    // the soft tone under the lines: moonlight on the bright places at night, a graphite wash in the shadows by day
-    const lA = dark ? P.moon * ss(0.25, 0.9, a) * (0.55 + 0.45 * quiet) : P.shade * Math.pow(1 - a, 1.6) * quiet;
-    const tone = Math.max(0, Math.min(1, (0.42 - a) / 0.3)) * P.tone;          // pencil shading in the darkest places
+    const line = LL[i] * quiet * (dark ? 1 : P.inkD);
+    // by day a graphite wash in the shadows, under the lines; at night nothing but the lines
+    const lA = dark ? 0 : P.shade * Math.pow(1 - a, 1.6) * quiet;
+    const tone = dark ? 0 : Math.max(0, Math.min(1, (0.42 - a) / 0.3)) * P.tone;   // pencil shading in the darkest places
     const inkA = Math.max(line, tone) * (dark ? P.inkN : 1);
     const LA = lA * (1 - inkA);
     // colour wash: where the painting is saturated, and in a blotch
@@ -71,7 +78,7 @@ function draw(img, out, dark) {
     const A = inkA + LA + wA * (1 - inkA - LA);
     if (A <= 0.003) { d[p + 3] = 0; continue; }
     const mix = (ci, li, wi) => (ci * inkA + li * LA + wi * wA * (1 - inkA - LA)) / A;
-    d[p] = mix(ink[0], lite[0], r); d[p + 1] = mix(ink[1], lite[1], g); d[p + 2] = mix(ink[2], lite[2], bl); d[p + 3] = A * 255;
+    d[p] = mix(ink[0], ink[0], r); d[p + 1] = mix(ink[1], ink[1], g); d[p + 2] = mix(ink[2], ink[2], bl); d[p + 3] = A * 255;
   }
   ctx.putImageData(o, 0, 0);
 }
