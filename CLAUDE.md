@@ -1263,7 +1263,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     2026-12-14, after trying an open starry sky: "add back the cloud, get rid of all the 虚化"). The starry sky and the
     hand-traced skyline (`SKY`) stay in sketch.js behind switches (`skyN`, `stars`), off. The home backgrounds (the drawing, the painting, the
     panorama's canvas: `OVER` in pano.js) reach 160px past the window's top and bottom, so pulling past the page's ends
-    shows more picture, not a gap (Ethan, same day); the panorama keeps its framing by widening its field to match. Settings for the look are `P` in sketch.js (`__sketch.P` + `__sketch.redraw()` to tune live). The old
+    shows more picture, not a gap (Ethan, same day); the panorama keeps its framing by widening its field to match. That
+    wasn't enough (Chrome on a Mac moves fixed layers with the pull), so the home page also turns the browser's
+    rubber band off (`overscroll-behavior-y: none`); every other page keeps it. Settings for the look are `P` in sketch.js (`__sketch.P` + `__sketch.redraw()` to tune live). The old
     no-image "plain" is gone. The Settings tile for 'campus' is a still of the particle island
     (`assets/img/pv-island-day/-night.webp`, 560×350, rendered from `campus/?hero` at orbit ty −150, el 0.16, dist 900,
     az 0.75, cropped from the middle of a 1920×1200 frame), bobbing slowly. Re-render it if the island's look changes.

@@ -5967,3 +5967,6 @@ body.has-3d .hx-title { text-shadow: none; }
    at the page's ends shows more picture, not a gap (Ethan 2026-12-14) */
 :root:not([data-homebg="pano"]) body.home::before { inset: -160px 0 !important; }   /* (the panorama's still stays framed like its first frame; its canvas covers the gap) */
 .sketch-bg, .pano-bg { top: -160px !important; bottom: auto; height: calc(100% + 320px) !important; }
+/* On the home page the browser's rubber band is off: Chrome on a Mac moves fixed layers with the pull too, so making them
+   taller didn't hide the gap (Ethan 2026-12-14: "nothing's changed"). The page just stops at its ends here. */
+html:has(body.home), body.home { overscroll-behavior-y: none; }
