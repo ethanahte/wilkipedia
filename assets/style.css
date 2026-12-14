@@ -5837,3 +5837,7 @@ body:has(.look-fresh) .cf-ph { border-radius: 10px; }
 body:has(.look-fresh) .cf-name { padding: 0 3px; }
 body:has(.look-fresh) .cf-line:not(.cf-lhead) { padding: 9px 14px; border-radius: 12px; background: var(--wm-tint); }
 body:has(.look-fresh) .cf-reg { margin-top: var(--sp-1); }
+/* every dish card in the row is the same height, whatever its name's length (Ethan) */
+body:has(.look-fresh) .cf-dishes > li { display: flex; }
+body:has(.look-fresh) .cf-dish { flex: 1; }
+body:has(.look-fresh) .cf-name { min-height: 2.6em; }
