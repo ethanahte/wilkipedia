@@ -1204,6 +1204,11 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     the page (Ethan 2026-12-13: a click on the sky was a misclick; `onIsland` tests the screen hull of the rim and the
     mountain's tip, and the cursor is a hand only there); the page answers `enter` (land in the quad, controls fade in) or `exit` (fly back up), and pauses it
     with `run`. "← Wilkipedia" posts `exit` instead of leaving.
+  - **Lights at night on the hero** (Ethan 2026-12-14: "bright particles to simulate lights on the island for the night
+    one"). `heroPoints` gives each grain a `glow`: lamp heads (the 'glow' material) and lit window panes (glass whose
+    vertex colour is white, 80% of them) glow warm at night and grow a little, with a faint flicker; each entry in
+    `LIGHTS` adds a knot of bright grains at the fitting and a soft pool on the ground under it, which exist only at
+    night (glow 2 + k). By day nothing changes. The rest of the island is a touch darker at night so the lights read.
   - **Hero performance** (Ethan 2026-12-13: slow on Chromebooks; "优化… not get rid of any features"). Nothing is
     removed. While the camera sees only the particles (`lean` in post.render: layer mask 2), the composite skips the
     outlines, haze, mist and sunbeam passes: measured by day and night from all round, they change no pixel there.

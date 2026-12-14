@@ -16,6 +16,7 @@ import { ISLAND, ISLAND_C, CREEK } from './layout.js';
 import { rng } from './geo.js';
 import { gbuffer, groundDetail, DAY, TOON } from './toon.js';
 import { addSegment } from './collide.js';
+import { LIGHTS } from './lights.js';
 
 export { ISLAND };
 
@@ -88,6 +89,7 @@ function pointsMat({ size = 1, alpha = 1, drift = 0.12, defines = {}, uniforms =
     vertexShader: `
 attribute vec3 color;
 attribute float seed;
+attribute float glow;   // (0 for most grains; lit windows and lamps glow at night; 2 + k: a grain that exists only at night)
 uniform float uTime, uScale, uSize, uAlpha, uDrift, uSpread, uBoom, uCurK, uAspect, uFall, uFallK, uFlowOn, uWakeOn;
 uniform vec2 uC, uFlowN, uCur;
 uniform vec3 uWake[${WAKE}];
@@ -96,7 +98,8 @@ uniform sampler2D uFlow;
 uniform vec3 uE; uniform vec2 uN, uS; uniform float uHW, uLen;
 #endif
 varying vec3 vCol;
-varying float vA, vPx;
+varying float vA, vPx, vGlow;
+uniform float uDay;
 vec3 h3(float s) { return fract(sin(vec3(s * 12.9898, s * 78.233, s * 37.719)) * 43758.5453) * 2.0 - 1.0; }
 void main() {
   vec3 p = position;
@@ -200,7 +203,12 @@ void main() {
   }
   ndc = q / vec2(uAspect, 1.0);
   gl_Position.xy = ndc * gl_Position.w;
-  float px = uSize * uScale / max(-mv.z, 1.0) * (1.0 + sp * 2.0);
+  // at night the light grains glow: a little bigger, lamps flickering very slightly
+  float night = 1.0 - smoothstep(0.0, 0.3, uDay), only = step(1.5, glow);
+  float lit = (glow - 2.0 * only) * night;
+  a *= mix(1.0, night * (0.55 + 0.45 * lit), only);
+  vGlow = lit * (0.88 + 0.12 * sin(uTime * (2.0 + 3.0 * fract(seed * 17.0)) + seed * 60.0));
+  float px = uSize * uScale / max(-mv.z, 1.0) * (1.0 + sp * 2.0) * (1.0 + 1.6 * lit);
   gl_PointSize = clamp(px, 1.2, 10.0) * smoothstep(near - 0.08, near + 0.08, rn);   // (a share of grains dissolve near it)   // (grains a little finer where it's thinned)
   vPx = gl_PointSize;
   // a few twinkle
@@ -211,14 +219,15 @@ void main() {
     fragmentShader: `
 uniform float uDay;
 varying vec3 vCol;
-varying float vA, vPx;
+varying float vA, vPx, vGlow;
 void main() {
   vec2 c = gl_PointCoord - 0.5;
   float d = dot(c, c);
   float a = vA;
   if (vPx > 3.0) { if (d > 0.25) discard; a *= smoothstep(0.25, 0.19, d); }
   if (a < 0.02) discard;
-  vec3 col = mix(vCol * vec3(0.32, 0.36, 0.55) + vec3(0.02, 0.025, 0.05), vCol, uDay);
+  vec3 col = mix(vCol * vec3(0.26, 0.29, 0.47) + vec3(0.015, 0.02, 0.045), vCol, uDay);
+  col = mix(col, vec3(1.0, 0.74, 0.4) * (0.9 + 1.8 * vGlow), min(1.0, vGlow * 1.6));   // (warm lamplight)
   gl_FragColor = vec4(col, a);
 }`,
     transparent: true, depthWrite: solid,   // (solid ones hide what's behind them; drifting dust doesn't)
@@ -229,8 +238,9 @@ void main() {
   return m;
 }
 
-function cloud(scene, P, C, S, mat, layers = [1]) {   // (particles are only for the hero's camera)
+function cloud(scene, P, C, S, mat, layers = [1], G = null) {   // (particles are only for the hero's camera)
   const g = new THREE.BufferGeometry();
+  g.setAttribute('glow', G ? new THREE.Float32BufferAttribute(G, 1) : new THREE.Float32BufferAttribute(new Float32Array(P.length / 3), 1));
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
   g.setAttribute('seed', new THREE.Float32BufferAttribute(S, 1));
@@ -442,7 +452,7 @@ export function heroPoints(scene, budget = 460000) {
   for (const o of meshes) each(o, () => { total += area(); });
   const dens = budget / Math.max(total, 1);
 
-  const P = [], C = [], S = [];
+  const P = [], C = [], S = [], G = [];
   const col = new THREE.Color(), vc = new THREE.Color(), ic = new THREE.Color();
   const uv = new THREE.Vector2(), u0 = new THREE.Vector2(), u1 = new THREE.Vector2(), u2 = new THREE.Vector2();
   for (const o of meshes) {
@@ -461,6 +471,8 @@ export function heroPoints(scene, budget = 460000) {
       if (!n) return;
       const px = m.map && uvA ? texPixels(m.map) : null;
       if (o.isInstancedMesh && o.instanceColor) o.getColorAt(k, ic); else ic.setRGB(1, 1, 1);
+      // what glows at night: lamp heads (the unlit 'glow' material) and window panes the map lights (pure white)
+      const lamp = m.isMeshBasicMaterial && m.vertexColors, pane = !!m.emissiveMap;
       for (let q = 0; q < n; q++) {
         let r1 = R(), r2 = R(); if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2; }
         const r0 = 1 - r1 - r2;
@@ -481,12 +493,27 @@ export function heroPoints(scene, budget = 460000) {
           const f = px.srgb ? toLin : (v) => v;
           col.r *= f(px.d[o4] / 255); col.g *= f(px.d[o4 + 1] / 255); col.b *= f(px.d[o4 + 2] / 255);
         }
-        P.push(x, y, z); C.push(col.r, col.g, col.b); S.push(R());
+        let gl = lamp ? 1 : 0;
+        if (pane && colA && vc.r >= 0.9) gl = R() < 0.8 ? 0.6 + 0.4 * R() : 0;   // (most rooms lit, a few dark)
+        P.push(x, y, z); C.push(col.r, col.g, col.b); S.push(R()); G.push(gl);
       }
     });
   }
+  // each light: a small bright knot of grains at the fitting, and a soft pool of them on the ground under it
+  for (const [lx, lz, ly, rad] of LIGHTS) {
+    if (!inside(lx, lz)) continue;
+    for (let q = 0; q < 34; q++) {
+      const a = R() * 6.283, d = Math.sqrt(R()) * 0.9;
+      P.push(lx + Math.cos(a) * d, ly + (R() - 0.5) * 0.4, lz + Math.sin(a) * d); C.push(1, 0.85, 0.6); S.push(R()); G.push(3);
+    }
+    const n = Math.round(rad * rad * 5);
+    for (let q = 0; q < n; q++) {
+      const a = R() * 6.283, d = rad * Math.pow(R(), 0.75);
+      P.push(lx + Math.cos(a) * d, 0.12 + R() * 0.15, lz + Math.sin(a) * d); C.push(0.5, 0.5, 0.45); S.push(R()); G.push(2.1 + 0.55 * (1 - d / rad));
+    }
+  }
   const mat = pointsMat({ size: 1.45, drift: 0.12 });
-  const pts = cloud(scene, P, C, S, mat, [1]);
+  const pts = cloud(scene, P, C, S, mat, [1], G);
   pts.userData.noHero = true;
   return { pts, mat, count: P.length / 3 };
 }
