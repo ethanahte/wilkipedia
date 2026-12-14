@@ -24,11 +24,14 @@ function pixels(img, w, h, filter) {
 }
 
 export const P = { s: 0.8, tau: 0.982, eps: -0.012, phi: 45, tone: 0.16, wash: 0, washN: 0,   // Ethan 2026-12-12: complete black and white (washes off)
-  sat: 0.18, inkN: 1, inkD: 0.8,
+  sat: 0.18, inkD: 0.8,
   // Ethan 2026-12-14: "a bit brighter in the dark mode… in the light mode make it better", then "the lines more solid, not
   // the other part become white". At night the lines are solid (sharper, a touch thicker, full strength) and nothing else
   // is filled in; by day the shadows get a graphite wash under the lines. The sky's cloud lines are quieter behind the title.
-  shade: 0.24, sky: 0.5, solidN: 1.9, thickN: 0.75 };
+  // Then "压抑": at night it's airier: fewer, thinner lines in a soft cream (weak edges and lone specks dropped), the cloud
+  // lines nearly gone so the sky is open, with a sparse field of soft stars (a few gold), and the drawing fading out at the
+  // bottom and sides so it floats instead of filling the screen.
+  shade: 0.24, sky: 0.5, skyN: 0.95, stars: 1, solidN: 1.5, epsN: -0.022, inkN: 0.72 };
 
 function draw(img, out, dark) {
   // 2× (1.5× on phones, for memory): thin lines, and blur radii under ~1px round to nothing in canvas filters (no lines at all)
@@ -50,21 +53,35 @@ function draw(img, out, dark) {
 
   const ctx = out.getContext('2d');
   const o = ctx.createImageData(w, h), d = o.data;
-  const ink = dark ? [232, 232, 230] : [28, 28, 28];   // neutral: black and white, no tint
+  const ink = dark ? [236, 229, 214] : [28, 28, 28];   // (night: a soft cream, not stark white)
   const { tau, eps, phi } = P;
   const ss = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  // the painting's skyline (roofs, the cedar), traced by hand off home-scene.webp as fractions of its width and height:
+  // above it is sky, which at night is left open for stars
+  const SKY = [[0, 0.64], [0.17, 0.64], [0.175, 0.622], [0.36, 0.622], [0.385, 0.59], [0.42, 0.48], [0.46, 0.415], [0.5, 0.43],
+    [0.53, 0.47], [0.555, 0.535], [0.575, 0.545], [0.915, 0.545], [0.93, 0.615], [1, 0.615]];
+  const sky = new Float32Array(w);
+  for (let x = 0; x < w; x++) {
+    const f = x / w; let j = 0; while (j < SKY.length - 2 && SKY[j + 1][0] < f) j++;
+    const [x0, y0] = SKY[j], [x1, y1] = SKY[j + 1];
+    sky[x] = y0 + (y1 - y0) * Math.max(0, Math.min(1, (f - x0) / (x1 - x0 || 1)));
+  }
   // the lines first; at night sharper (solid, not grainy) and spread a pixel so they read as one stroke
-  const L = new Float32Array(w * h), ph = dark ? phi * P.solidN : phi;
-  for (let i = 0; i < w * h; i++) { const D = g1[i * 4] / 255 - tau * g2[i * 4] / 255; L[i] = D >= eps ? 0 : Math.min(1, -Math.tanh(ph * (D - eps))); }
+  const L = new Float32Array(w * h), ph = dark ? phi * P.solidN : phi, e = dark ? P.epsN : eps;
+  for (let i = 0; i < w * h; i++) { const D = g1[i * 4] / 255 - tau * g2[i * 4] / 255; L[i] = D >= e ? 0 : Math.min(1, -Math.tanh(ph * (D - e))); }
+  // at night, drop lone specks: a line pixel needs at least two line neighbours
   const LL = dark ? new Float32Array(w * h) : L;
-  if (dark) for (let i = 0; i < w * h; i++) {
-    const x = i % w, n = Math.max(x > 0 ? L[i - 1] : 0, x < w - 1 ? L[i + 1] : 0, i >= w ? L[i - w] : 0, i < w * h - w ? L[i + w] : 0);
-    LL[i] = Math.max(L[i], n * P.thickN);
+  if (dark) for (let i = w; i < w * h - w; i++) {
+    if (L[i] < 0.02) continue;
+    let n = 0; for (const j of [i - 1, i + 1, i - w, i + w, i - w - 1, i - w + 1, i + w - 1, i + w + 1]) if (L[j] > 0.3) n++;
+    LL[i] = n >= 2 ? L[i] : 0;
   }
   for (let i = 0; i < w * h; i++) {
     const p = i * 4, a = g1[p] / 255;
-    const fy = Math.floor(i / w) / h, quiet = 1 - P.sky * (1 - ss(0.16, 0.5, fy));   // (the sky, behind the title)
-    const line = LL[i] * quiet * (dark ? 1 : P.inkD);
+    const fy = Math.floor(i / w) / h, fx = (i % w) / w, quiet = dark ? 1 - P.skyN * ss(-0.004, -0.022, fy - sky[i % w])   // (night: the whole sky, down to the roofs)
+      : 1 - P.sky * (1 - ss(0.16, 0.5, fy));   // (the sky, behind the title)
+    const float = dark ? ss(1, 0.82, fy) * ss(0, 0.1, fx) * ss(1, 0.9, fx) : 1;   // (night: fades out at the bottom and sides)
+    const line = LL[i] * quiet * float * (dark ? 1 : P.inkD);
     // by day a graphite wash in the shadows, under the lines; at night nothing but the lines
     const lA = dark ? 0 : P.shade * Math.pow(1 - a, 1.6) * quiet;
     const tone = dark ? 0 : Math.max(0, Math.min(1, (0.42 - a) / 0.3)) * P.tone;   // pencil shading in the darkest places
@@ -81,6 +98,24 @@ function draw(img, out, dark) {
     d[p] = mix(ink[0], ink[0], r); d[p + 1] = mix(ink[1], ink[1], g); d[p + 2] = mix(ink[2], ink[2], bl); d[p + 3] = A * 255;
   }
   ctx.putImageData(o, 0, 0);
+  if (dark && P.stars) {   // the open night sky: small soft dots, thinning toward the roofline; a few four-point gold ones
+    let sd = 11; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const n = Math.round(w * h / 9000 * P.stars);
+    for (let i = 0; i < n; i++) {
+      const x = rn() * w, top = sky[Math.floor(x)] - 0.02, fy = 0.3 + rn() * (top - 0.3), y = fy * h;   // (the sky you see: under the title's paper, over the roofs)
+      if (fy < 0.3) continue;
+      const a = (0.25 + 0.65 * Math.pow(rn(), 2.2)) * ss(top + 0.01, top - 0.05, fy), r = (0.5 + 1.1 * Math.pow(rn(), 3)) * k;
+      ctx.fillStyle = `rgba(240, 233, 218, ${a})`; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+    }
+    for (let i = 0; i < 9; i++) {
+      const x = rn() * w, fy = 0.34 + rn() * Math.max(0, sky[Math.floor(x)] - 0.42), y = fy * h, L = (4 + rn() * 6) * k, a = 0.55 + 0.35 * rn();
+      const g = ctx.createRadialGradient(x, y, 0, x, y, L);
+      g.addColorStop(0, `rgba(226, 196, 136, ${a})`); g.addColorStop(1, 'rgba(226, 196, 136, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(x, y - L); ctx.lineTo(x + L * 0.14, y - L * 0.14); ctx.lineTo(x + L, y); ctx.lineTo(x + L * 0.14, y + L * 0.14);
+      ctx.lineTo(x, y + L); ctx.lineTo(x - L * 0.14, y + L * 0.14); ctx.lineTo(x - L, y); ctx.lineTo(x - L * 0.14, y - L * 0.14); ctx.closePath(); ctx.fill();
+    }
+  }
 }
 
 export async function mountSketch(root) {
