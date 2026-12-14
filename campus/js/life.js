@@ -41,10 +41,14 @@ export function makeSky() {
         float side = pow(max(dot(dh, sh), 0.0), 2.5) * (1.0 - smoothstep(0.0, 0.45, h));
         c = mix(c, toLin(vec3(1.0, 0.93, 0.84)), side * 0.6);
         // cirrus: long wisps, projected onto a high flat layer and stretched
-        vec2 uv = d.xz / max(d.y, 0.04);
-        uv = mat2(0.87, -0.5, 0.5, 0.87) * uv;
-        float w = fbm(vec2(uv.x * 0.9, uv.y * 3.6) + vec2(time * 0.004, 0.0));
-        w = smoothstep(0.52, 0.86, w) * smoothstep(0.02, 0.22, d.y) * (1.0 - smoothstep(0.55, 0.95, d.y));
+        // (only where they can show: below the horizon and overhead the noise is never read, so it isn't worked out)
+        float w = 0.0;
+        if (d.y > 0.02 && d.y < 0.95) {
+          vec2 uv = d.xz / max(d.y, 0.04);
+          uv = mat2(0.87, -0.5, 0.5, 0.87) * uv;
+          w = fbm(vec2(uv.x * 0.9, uv.y * 3.6) + vec2(time * 0.004, 0.0));
+          w = smoothstep(0.52, 0.86, w) * smoothstep(0.02, 0.22, d.y) * (1.0 - smoothstep(0.55, 0.95, d.y));
+        }
         c = mix(c, mix(toLin(vec3(1.0, 0.96, 0.93)), toLin(vec3(1.0, 0.95, 0.88)), side), w * 0.55);
         // the sun: a wide warm halo, a tighter glow and a small white disc
         c += toLin(vec3(1.0, 0.9, 0.72)) * (pow(s, 6.0) * 0.2 + pow(s, 60.0) * 0.45 + pow(s, 1400.0) * 6.0);

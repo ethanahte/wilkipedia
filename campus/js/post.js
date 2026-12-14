@@ -284,11 +284,15 @@ export class Post {
     u.farFade.value = farFade;
     // sunbeams: where the sun is on screen, and how much it faces us
     u.raysK.value = 0; u.hazeK.value = 0;
+    // lean: the home page's particle island alone (env.lean). Measured by day and night from all round: the outlines,
+    // the haze, the mist and the sunbeams change no pixel there (points write no depth for them to work on), so
+    // they're skipped, which is most of the cost of this pass on a slow computer. Flying in brings them all back.
+    u.ink.value = this.inkOn && !env.lean ? 1 : 0;
     // capture: panorama faces for the site's background (no vignette, no screen-placed sunbeams, so the
     // six faces meet without seams; and crisp: no glow, no lens blur, no haze wash)
     u.vig.value = this.capture ? 0 : 1;
     u.useBloom.value = this.quality === 'high' && !this.capture ? 1 : 0;
-    if (this.inkOn && env.sun && env.day > 0 && !this.pixel && !this.capture) {
+    if (this.inkOn && !env.lean && env.sun && env.day > 0 && !this.pixel && !this.capture) {
       u.sunDir.value.copy(env.sun);
       camera.getWorldDirection(this._fwd);
       const facing = this._fwd.dot(env.sun);

@@ -1202,6 +1202,13 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     the page (Ethan 2026-12-13: a click on the sky was a misclick; `onIsland` tests the screen hull of the rim and the
     mountain's tip, and the cursor is a hand only there); the page answers `enter` (land in the quad, controls fade in) or `exit` (fly back up), and pauses it
     with `run`. "← Wilkipedia" posts `exit` instead of leaving.
+  - **Hero performance** (Ethan 2026-12-13: slow on Chromebooks; "优化… not get rid of any features"). Nothing is
+    removed. While the camera sees only the particles (`lean` in post.render: layer mask 2), the composite skips the
+    outlines, haze, mist and sunbeam passes: measured by day and night from all round, they change no pixel there.
+    The points' vertex shader skips the burst/explosion, the cursor's air (`PT.uFlowOn`) and wake (`PT.uWakeOn`)
+    when they're idle, and the sky works out its cirrus noise only where wisps can show. On a computer that still
+    can't keep up (frames over ~27 ms for 2.5 s), the hero steps its pixel ratio down (`HERO_DPR` in main.js:
+    1.25, 1, 0.85, 0.75; never saved; flying in resets it). Software rendering at 1366×768: 93 → 76 ms a frame.
   - Default presentation: the island shown from the air, turning slowly, on a golden
     afternoon. Night and rain (the owner's earlier night-rain diorama) are one
     key away: Day/Night (N) and Rain (R), saved in localStorage

@@ -376,6 +376,8 @@ async function boot() {
   });
   canvas.addEventListener('pointerleave', () => { cur.on = false; });
   let t = 0, pickT = 0, mapT = 0, slow = 0, running = 0, tilt = 1, paused = false, heroShift = HERO ? 1 : 0, idle = 0;
+  const HERO_DPR = [1.25, 1, 0.85, 0.75];
+  let heroDt = 0.016, heroT = 0;
   const _focus = new THREE.Vector3();
   const lightRight = new THREE.Vector3(), lightUp = new THREE.Vector3();
   function frame(dt) {
@@ -404,6 +406,8 @@ async function boot() {
       for (let i = WAKE - 1; i > 0; i--) Wk[i].copy(Wk[i - 1]);
       Wk[0].set(PT.uCur.value.x, PT.uCur.value.y, 1);
     }
+    PT.uWakeOn.value = Wk.some((w) => w.z >= 0.01) ? 1 : 0;
+    PT.uFlowOn.value = flow.on ? 1 : 0;
     if (burst) {   // the home page's particles flying apart (in) or coming back together (out)
       burst.t += burst.smooth ? Math.min(dt, 1 / 40) : dt;
       const k = Math.min(1, Math.max(0, burst.t / burst.dur));
@@ -481,7 +485,8 @@ async function boot() {
     SUN_VIEW.value.copy(SUN).transformDirection(camera.matrixWorldInverse);
     const focusZ = camera.position.distanceTo(_focus.set(controls.orbit.tx, 0, controls.orbit.tz));   // where the lens is sharp
     post.render(scene, camera, fade, { night: env.night ? 1 : 0, wet: env.rain ? 1 : 0, sun: SUN, day: DAYLIGHT.value,
-      fog: scene.fog.color, tilt, focus: focusZ, hazeFrom: controls.mode === 'fly' ? focusZ * 0.9 : 0 });
+      fog: scene.fog.color, tilt, focus: focusZ, hazeFrom: controls.mode === 'fly' ? focusZ * 0.9 : 0,
+      lean: camera.layers.mask === 2 });   // (only layer 1: the particles)
   }
   function loop() {
     const raw = clock.getDelta(), dt = Math.min(0.05, raw);
@@ -496,6 +501,18 @@ async function boot() {
       slow += dt;
       if (slow > 4) { slow = 0; const next = quality === 'high' ? 'medium' : 'low'; applyQuality(next, { save: false }); hud.toast(`Switched to ${next} quality to keep things smooth. You can change it with the quality button.`); }
     } else slow = Math.max(0, slow - dt * 0.5);
+    // the home page's island on a slow computer (a Chromebook): nothing is taken away, it's drawn at fewer pixels
+    // instead, a step at a time, until it keeps up (the points keep their size on screen: uScale follows the
+    // pixel ratio). Only while it's showing, and never saved; flying in sets the quality afresh.
+    if (controls.hero && running > 6 && !burst && document.visibilityState === 'visible') {
+      heroDt += (Math.min(raw, 0.1) - heroDt) * 0.05;   // (a long pause is not a slow frame)
+      heroT += raw;
+      if (heroT > 2.5 && heroDt > 0.027) {
+        const now = renderer.getPixelRatio(), next = HERO_DPR.find((d) => d < now - 0.01);
+        if (next) { renderer.setPixelRatio(next); post.setSize(Math.max(1, innerWidth), Math.max(1, innerHeight), next); }
+        heroT = 0; heroDt = 0.02;
+      }
+    } else heroT = 0;
     requestAnimationFrame(loop);
   }
 

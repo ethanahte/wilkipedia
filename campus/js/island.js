@@ -73,20 +73,22 @@ function creekExits() {
 // last WAKE positions, z = how open, fading) keeps its path parted for a moment, closing behind it like water.
 export const WAKE = 14;
 export const PT = { uBoom: { value: 0 }, uWake: { value: Array.from({ length: WAKE }, () => new THREE.Vector3(9, 9, 0)) }, uTime: { value: 0 }, uScale: { value: 800 }, uFlow: { value: null }, uFlowN: { value: new THREE.Vector2(96, 60) },
-  uCur: { value: new THREE.Vector2(9, 9) }, uCurK: { value: 0 }, uAspect: { value: 1.6 } };
+  uCur: { value: new THREE.Vector2(9, 9) }, uCurK: { value: 0 }, uAspect: { value: 1.6 },
+  // (switches, so the vertex shader skips work that would add nothing: the air is still, no wake is open)
+  uFlowOn: { value: 0 }, uWakeOn: { value: 0 } };
 const SUN_XZ = new THREE.Vector2(-0.8, 0.6).normalize();   // the light comes from the south-west
 
 function pointsMat({ size = 1, alpha = 1, drift = 0.12, defines = {}, uniforms = {}, solid = true } = {}) {
   const m = new THREE.ShaderMaterial({
     defines: { NO_ISLAND_CLIP: '', ...defines },
     uniforms: {
-      uTime: PT.uTime, uScale: PT.uScale, uFlow: PT.uFlow, uFlowN: PT.uFlowN, uCur: PT.uCur, uCurK: PT.uCurK, uAspect: PT.uAspect, uWake: PT.uWake, uDay: DAY, uSize: { value: size }, uAlpha: { value: alpha },
+      uTime: PT.uTime, uScale: PT.uScale, uFlow: PT.uFlow, uFlowN: PT.uFlowN, uCur: PT.uCur, uCurK: PT.uCurK, uAspect: PT.uAspect, uWake: PT.uWake, uFlowOn: PT.uFlowOn, uWakeOn: PT.uWakeOn, uDay: DAY, uSize: { value: size }, uAlpha: { value: alpha },
       uDrift: { value: drift }, uSpread: { value: 0 }, uBoom: PT.uBoom, uFall: { value: 150 }, uFallK: { value: 1 }, uC: { value: new THREE.Vector2(ISLAND_C.x, ISLAND_C.z) }, ...uniforms,
     },
     vertexShader: `
 attribute vec3 color;
 attribute float seed;
-uniform float uTime, uScale, uSize, uAlpha, uDrift, uSpread, uBoom, uCurK, uAspect, uFall, uFallK;
+uniform float uTime, uScale, uSize, uAlpha, uDrift, uSpread, uBoom, uCurK, uAspect, uFall, uFallK, uFlowOn, uWakeOn;
 uniform vec2 uC, uFlowN, uCur;
 uniform vec3 uWake[${WAKE}];
 uniform sampler2D uFlow;
@@ -122,13 +124,18 @@ void main() {
 #endif
   p += r * uDrift * sin(uTime * 0.8 + seed * 6.2831);
   // the burst: out from the middle, and up
-  vec3 dir = normalize(vec3(p.x - uC.x, 0.0, p.z - uC.y) + r * 0.7);
+  // (Performance: every block below that would add nothing this frame is skipped on a uniform, so all the GPU's
+  // threads take the same branch. At rest that is the burst, the explosion, the cursor's air and its wake.)
   float sp = uSpread * uSpread;
-  p += (dir * 260.0 + r * 90.0 + vec3(0.0, 120.0, 0.0)) * sp;
+  vec3 dir = vec3(0.0);
+  if (uSpread > 0.0 || uBoom > 0.0) {
+    dir = normalize(vec3(p.x - uC.x, 0.0, p.z - uC.y) + r * 0.7);
+    p += (dir * 260.0 + r * 90.0 + vec3(0.0, 120.0, 0.0)) * sp;
+  }
   // the way out's explosion (uBoom, no fading), uneven on purpose: the island breaks into chunks (neighbouring points
   // share a direction, from a slow wave over the island), each point flies its own distance (most a little, a few
   // very far), and some go up while others drop
-  {
+  if (uBoom > 0.0) {
     float t0 = fract(seed * 5.3);                       // (some go at once, some a moment later)
     float b = uBoom * uBoom * pow(clamp(uBoom / 2.2, 0.0, 1.0), 1.4 * t0);
     // whole regions blast hard while others barely shift
@@ -146,11 +153,13 @@ void main() {
   gl_Position = projectionMatrix * mv;
   // carried by the air the cursor stirred; each point a little more or less, so it reads as loose grains
   vec2 ndc = gl_Position.xy / gl_Position.w;
+  if (uFlowOn > 0.5) {
   vec2 g = clamp((ndc * 0.5 + 0.5) * uFlowN - 0.5, vec2(0.0), uFlowN - 1.001);
   ivec2 gi = ivec2(floor(g)); vec2 gf = fract(g);
   vec2 d = mix(mix(texelFetch(uFlow, gi, 0).xy, texelFetch(uFlow, gi + ivec2(1, 0), 0).xy, gf.x),
                mix(texelFetch(uFlow, gi + ivec2(0, 1), 0).xy, texelFetch(uFlow, gi + ivec2(1, 1), 0).xy, gf.x), gf.y);
   ndc += d * (0.4 + 1.3 * fract(seed * 13.7));   // (some grains fly much further than others)
+  }
   // the cursor pushes them away, and so does the path it just took (closing up behind it like water). Kept LOCAL:
   // a short push, u = a·r·exp(−r²/W²), which is zero past ~2W (a push that conserves every point reaches across the
   // whole island and scrambles it), and the thinning itself is done by grains dissolving: a share of them, most at
@@ -158,7 +167,7 @@ void main() {
   vec2 q = ndc * vec2(uAspect, 1.0);
   float rn = fract(seed * 7.31);
   float near = 0.0;
-  {
+  if (uWakeOn > 0.5) {
     vec2 best = vec2(0.0); float bm = 0.0, bt = 0.0;
     for (int i = 0; i < ${WAKE} - 1; i++) {
       float A = uWake[i].z;
@@ -174,7 +183,7 @@ void main() {
     }
     q += best; near = bt;
   }
-  {
+  if (uCurK > 0.0005) {
     vec2 dm = q - uCur * vec2(uAspect, 1.0);
     float r2 = dot(dm, dm), W = 0.13;
     q += dm * 0.45 * uCurK * exp(-r2 / (W * W));

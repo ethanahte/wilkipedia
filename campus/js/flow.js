@@ -27,6 +27,7 @@ export function makeFlow() {
   let active = 0;
   const flow = {
     tex, size: new THREE.Vector2(NX, NY),
+    get on() { return active > 0; },   // (still air: the particles needn't read it)
     // the cursor moved from a to b (NDC), over dt seconds, on a screen of this aspect
     stir(a, b, dt, aspect) {
       const mx = (b.x - a.x) / Math.max(dt, 1e-3), my = (b.y - a.y) / Math.max(dt, 1e-3);
