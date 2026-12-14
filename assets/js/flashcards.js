@@ -10,7 +10,7 @@ export function mountCards({ cards, units, KEY, onKnown }) {
   let known = load();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...known])); } catch { /* storage blocked */ } onKnown?.(); };
 
-  const st = { unit: 'all', topic: 'all', i: 0, flipped: false, shuffle: false, hide: false, order: [], done: false };
+  const st = { unit: 'all', topic: 'all', i: 0, flipped: false, shuffle: false, hide: false, defFirst: false, order: [], done: false };
   const unitEl = document.getElementById('fc-units'), topicEl = document.getElementById('fc-topics');
   const deck = document.getElementById('fc-deck'), list = document.getElementById('fc-list'), setH = document.getElementById('fc-set-h');
 
@@ -44,9 +44,33 @@ export function mountCards({ cards, units, KEY, onKnown }) {
     }).join('');
   }
 
+  // "Definition first" (Ethan 2026-12-14: "you get the def and hide the vocab"): the definition is the front, the term
+  // and the example (which often names it) the back. The term is blanked out of the definition so it doesn't give itself away.
+  const blank = (html, term) => {
+    const words = term.replace(/\s*\(.*?\)\s*/g, ' ').trim(), alt = (term.match(/\(([^)]+)\)/) || [])[1];
+    const pats = [words, alt].filter((w) => w && w.length > 2).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
+    if (!pats.length) return html;
+    const re = new RegExp(`\\b(?:${pats.join('|')})(?:s|es|'s)?\\b`, 'gi');
+    return html.split(/(<[^>]+>)/).map((part) => part.startsWith('<') ? part : part.replace(re, '<span class="fc-blank">_____</span>')).join('');
+  };
   function face(c) {
     const [, term, , topic, def, ex, mine] = c;
     const isK = known.has(term);
+    const exHtml = ex ? `<div class="fc-ex"><span class="fc-lab">Example${mine ? ' <i title="Added by Wilkipedia">◦</i>' : ''}</span><p>${esc(ex)}</p></div>` : '';
+    if (st.defFirst) return `<div class="fc-card fc-rev${st.flipped ? ' flipped' : ''}" id="fc-card" role="button" tabindex="0" aria-label="${st.flipped ? esc(term) : 'Definition. Flip for the term'}">
+      <div class="fc-inner">
+        <div class="fc-face fc-front" aria-hidden="${st.flipped}">
+          <span class="fc-topic">${esc(topicName(topic).join(' '))}</span>${isK ? '<span class="fc-known">Known</span>' : ''}
+          <div class="fc-def">${blank(def, term)}</div>
+          <span class="fc-hint">Tap to see the term</span>
+        </div>
+        <div class="fc-face fc-back" aria-hidden="${!st.flipped}">
+          <span class="fc-topic">${esc(topicName(topic).join(' '))}</span>${isK ? '<span class="fc-known">Known</span>' : ''}
+          <span class="fc-term" translate="no">${esc(term)}</span>
+          ${exHtml}
+        </div>
+      </div>
+    </div>`;
     return `<div class="fc-card${st.flipped ? ' flipped' : ''}" id="fc-card" role="button" tabindex="0" aria-label="${esc(term)}. ${st.flipped ? 'Showing the definition' : 'Flip for the definition'}">
       <div class="fc-inner">
         <div class="fc-face fc-front" aria-hidden="${st.flipped}">
@@ -57,7 +81,7 @@ export function mountCards({ cards, units, KEY, onKnown }) {
         <div class="fc-face fc-back" aria-hidden="${!st.flipped}">
           <span class="fc-topic">${esc(term)}</span>${isK ? '<span class="fc-known">Known</span>' : ''}
           <div class="fc-def">${def}</div>
-          ${ex ? `<div class="fc-ex"><span class="fc-lab">Example${mine ? ' <i title="Added by Wilkipedia">◦</i>' : ''}</span><p>${esc(ex)}</p></div>` : ''}
+          ${exHtml}
         </div>
       </div>
     </div>`;
@@ -92,6 +116,7 @@ export function mountCards({ cards, units, KEY, onKnown }) {
       <div class="fc-opts">
         <button type="button" class="fc-opt" data-act="shuffle" aria-pressed="${st.shuffle}">Shuffle</button>
         <button type="button" class="fc-opt" data-act="hide" aria-pressed="${st.hide}">Hide known</button>
+        <button type="button" class="fc-opt" data-act="deffirst" aria-pressed="${st.defFirst}">Definition first</button>
       </div>
       <div class="fc-bar" aria-hidden="true"><i style="width:${((st.i + 1) / n) * 100}%"></i></div>`;
     if (dir && !lessMotion()) document.getElementById('fc-card').animate(
@@ -139,6 +164,7 @@ export function mountCards({ cards, units, KEY, onKnown }) {
     else if (a === 'know') { mark(c[1], true); paintUnits(); paintList(); go(1); }
     else if (a === 'learning-one') { mark(c[1], false); paintUnits(); paintList(); go(1); }
     else if (a === 'shuffle') { st.shuffle = !st.shuffle; build(true); paintDeck(); }
+    else if (a === 'deffirst') { st.defFirst = !st.defFirst; st.flipped = false; paintDeck(); }
     else if (a === 'hide') { st.hide = !st.hide; build(true); paintDeck(); }
     else if (a === 'unhide') { st.hide = false; build(); paintDeck(); }
     else if (a === 'restart') { build(); paintDeck(); }
@@ -174,12 +200,12 @@ export function mountCards({ cards, units, KEY, onKnown }) {
   // deck's order and the card, in localStorage <KEY>-place. A saved order is used only if it is still exactly this set.
   const PLACE = KEY + '-place';
   function keep() {
-    try { localStorage.setItem(PLACE, JSON.stringify({ unit: st.unit, topic: st.topic, shuffle: st.shuffle, hide: st.hide, order: st.order, i: st.i, done: st.done })); } catch { /* storage blocked */ }
+    try { localStorage.setItem(PLACE, JSON.stringify({ unit: st.unit, topic: st.topic, shuffle: st.shuffle, hide: st.hide, defFirst: st.defFirst, order: st.order, i: st.i, done: st.done })); } catch { /* storage blocked */ }
   }
   let back = null;
   try { back = JSON.parse(localStorage.getItem(PLACE) || 'null'); } catch { back = null; }
   if (back && (back.unit === 'all' || units[back.unit] != null)) {
-    st.unit = back.unit; st.topic = back.topic ?? 'all'; st.shuffle = !!back.shuffle; st.hide = !!back.hide;
+    st.unit = back.unit; st.topic = back.topic ?? 'all'; st.shuffle = !!back.shuffle; st.hide = !!back.hide; st.defFirst = !!back.defFirst;
     if (st.topic !== 'all' && !cards.some((c) => c[3] === st.topic)) st.topic = 'all';
   }
   build();

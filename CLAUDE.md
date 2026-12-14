@@ -172,7 +172,7 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   organize through units… make this page better"; no mnemonics). The page opens on a Flashcards tab (`flashcards.js`,
   `mountCards`); the map is the second tab (`#map`), drawn the first time it's shown. Units are cards with a known meter,
   topics are chips, one card flips (click, Space; ← → and a swipe move), "Still learning" / "I know it" share the map's
-  `wilkipedia-vocab-<slug>` list, Shuffle and Hide known, then "Terms in this set" as rows. The deck remembers where you were (unit, topic, Shuffle, Hide known, its order and the card) in localStorage `wilkipedia-vocab-<slug>-place`, so leaving the page and coming back carries on (Ethan 2026-12-14). Cards come from
+  `wilkipedia-vocab-<slug>` list, Shuffle and Hide known, then "Terms in this set" as rows. The deck remembers where you were (unit, topic, Shuffle, Hide known, its order and the card) in localStorage `wilkipedia-vocab-<slug>-place`, so leaving the page and coming back carries on (Ethan 2026-12-14). **Definition first** (`defFirst`, same day) turns the cards round: the definition on the front with the term blanked out of it (`blank()`: the term, or the short form in its brackets, plus plurals), the term and example on the back. Cards come from
   `vocab_cards()` in build.py: the definition is the notes' text, the example is the notes' own "Example: …" when there
   is one, else one from `data/vocab/examples/<slug>.json` (written for Wilkipedia, marked ◦ on the card; the folder
   keeps it out of `vocab_maps()`). Styles: "Vocabulary flashcards" at the end of style.css. The guides below are grouped by Type (`RES_GROUPS`: Study guides,

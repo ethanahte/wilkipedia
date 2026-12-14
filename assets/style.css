@@ -5970,3 +5970,8 @@ body.has-3d .hx-title { text-shadow: none; }
 /* On the home page the browser's rubber band is off: Chrome on a Mac moves fixed layers with the pull too, so making them
    taller didn't hide the gap (Ethan 2026-12-14: "nothing's changed"). The page just stops at its ends here. */
 html:has(body.home), body.home { overscroll-behavior-y: none; }
+
+/* Definition first: the definition is the front (a little larger, centred in the card), the term and example the back */
+.fc-rev .fc-front .fc-def { margin: auto 0; padding: 12px 0; font-size: 1.16rem; }
+.fc-rev .fc-back .fc-term { padding: 18px 0; }
+.fc-blank { display: inline-block; min-width: 3.5em; color: transparent; border-bottom: 2px solid currentColor; border-bottom-color: var(--f-faint); line-height: 1; user-select: none; }
