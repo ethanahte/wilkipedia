@@ -1257,7 +1257,10 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     sets `data-homebg="plain"` when nothing is stored). `assets/js/sketch.js` draws it in the browser from
     home-scene.webp: XDoG ink lines at 2× (1.5× on phones; canvas blurs under ~1px give no lines at all), a light pencil
     tone, in neutral ink: **complete black and white** (Ethan; the watercolour washes are off, `wash: 0`). Night redraws it as light lines on
-    charcoal. Settings for the look are `P` in sketch.js (`__sketch.P` + `__sketch.redraw()` to tune live). The old
+    charcoal. Under the lines (Ethan 2026-12-14: "a bit brighter in the dark mode… in the light mode make it better") a soft
+    tone from the painting's own light: moonlight on its bright places at night (`moon`), a graphite wash in its shadows by
+    day (`shade`), and the sky's cloud lines are quieter behind the title (`sky`); at night the page under it has a faint
+    warm lift low down. Settings for the look are `P` in sketch.js (`__sketch.P` + `__sketch.redraw()` to tune live). The old
     no-image "plain" is gone. The Settings tile for 'campus' is a still of the particle island
     (`assets/img/pv-island-day/-night.webp`, 560×350, rendered from `campus/?hero` at orbit ty −150, el 0.16, dist 900,
     az 0.75, cropped from the middle of a 1920×1200 frame), bobbing slowly. Re-render it if the island's look changes.
