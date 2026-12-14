@@ -29,8 +29,8 @@ export const P = { s: 0.8, tau: 0.982, eps: -0.012, phi: 45, tone: 0.16, wash: 0
   // the other part become white". At night the lines are solid (sharper, a touch thicker, full strength) and nothing else
   // is filled in; by day the shadows get a graphite wash under the lines. The sky's cloud lines are quieter behind the title.
   // Then "压抑": at night it's airier: fewer, thinner lines in a soft cream (weak edges and lone specks dropped), the cloud
-  // lines nearly gone so the sky is open, with a sparse field of soft stars (a few gold), and the drawing fading out at the
-  // bottom and sides so it floats instead of filling the screen.
+  // lines nearly gone so the sky is open, with a sparse field of soft stars (a few gold). No dark fade round the edges (Ethan, same day:
+  // "不要黑色的雾蒙蒙的效果").
   shade: 0.24, sky: 0.5, skyN: 0.95, stars: 1, solidN: 1.5, epsN: -0.022, inkN: 0.72 };
 
 function draw(img, out, dark) {
@@ -80,8 +80,7 @@ function draw(img, out, dark) {
     const p = i * 4, a = g1[p] / 255;
     const fy = Math.floor(i / w) / h, fx = (i % w) / w, quiet = dark ? 1 - P.skyN * ss(-0.004, -0.022, fy - sky[i % w])   // (night: the whole sky, down to the roofs)
       : 1 - P.sky * (1 - ss(0.16, 0.5, fy));   // (the sky, behind the title)
-    const float = dark ? ss(1, 0.82, fy) * ss(0, 0.1, fx) * ss(1, 0.9, fx) : 1;   // (night: fades out at the bottom and sides)
-    const line = LL[i] * quiet * float * (dark ? 1 : P.inkD);
+    const line = LL[i] * quiet * (dark ? 1 : P.inkD);   // (no fade at the edges: Ethan didn't want a dark haze round it)
     // by day a graphite wash in the shadows, under the lines; at night nothing but the lines
     const lA = dark ? 0 : P.shade * Math.pow(1 - a, 1.6) * quiet;
     const tone = dark ? 0 : Math.max(0, Math.min(1, (0.42 - a) / 0.3)) * P.tone;   // pencil shading in the darkest places
