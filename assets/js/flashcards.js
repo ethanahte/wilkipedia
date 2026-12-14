@@ -64,6 +64,7 @@ export function mountCards({ cards, units, KEY, onKnown }) {
   }
 
   function paintDeck(dir) {
+    keep();
     const n = st.order.length;
     if (!n) {
       deck.innerHTML = `<div class="fc-empty"><p><b>Nothing to study here.</b> ${st.hide ? 'You know every card in this set.' : ''}</p>
@@ -169,6 +170,25 @@ export function mountCards({ cards, units, KEY, onKnown }) {
     if (Math.abs(d) > 60) { e.preventDefault(); go(d < 0 ? 1 : -1); deck.addEventListener('click', (ev) => ev.stopPropagation(), { capture: true, once: true }); }
   });
 
-  build(); paint();
+  // Where you were (Ethan 2026-12-14: leaving the page started the deck over): the unit, topic, Shuffle, Hide known, the
+  // deck's order and the card, in localStorage <KEY>-place. A saved order is used only if it is still exactly this set.
+  const PLACE = KEY + '-place';
+  function keep() {
+    try { localStorage.setItem(PLACE, JSON.stringify({ unit: st.unit, topic: st.topic, shuffle: st.shuffle, hide: st.hide, order: st.order, i: st.i, done: st.done })); } catch { /* storage blocked */ }
+  }
+  let back = null;
+  try { back = JSON.parse(localStorage.getItem(PLACE) || 'null'); } catch { back = null; }
+  if (back && (back.unit === 'all' || units[back.unit] != null)) {
+    st.unit = back.unit; st.topic = back.topic ?? 'all'; st.shuffle = !!back.shuffle; st.hide = !!back.hide;
+    if (st.topic !== 'all' && !cards.some((c) => c[3] === st.topic)) st.topic = 'all';
+  }
+  build();
+  if (back && Array.isArray(back.order)) {
+    const same = back.order.length === st.order.length && [...back.order].sort((a, b) => a - b).join() === [...st.order].sort((a, b) => a - b).join();
+    if (same) st.order = back.order.slice();
+    const at = back.order[back.i], j = st.order.indexOf(at);
+    if (j >= 0) { st.i = j; st.done = !!back.done && j === st.order.length - 1; }
+  }
+  paint();
   return { refresh() { known = load(); paint(); } };
 }

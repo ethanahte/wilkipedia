@@ -860,7 +860,7 @@ const pages = {
       'wilkipedia-bell': 'Bell schedule on the home page', 'wilkipedia-fab': 'Contribute button', 'wilkipedia-homebg': 'Home page background',
       'wilkipedia-dismissed-announcements': 'Closed announcements', 'wilkipedia-bounty-view': 'Bounty board view',
       'wilkipedia-orrery': 'Orrery display', 'wilkipedia-graph': 'Study-guide graph display', 'wilkipedia-noconfirm': '“Don’t ask me again” choices',
-      'wilkipedia-recent-classes': 'Recently opened classes', 'wilkipedia-mine-seen': 'My classes: when you last looked at each', 'wilkipedia-news-seen': 'What’s new you’ve already seen', 'wilkipedia-vocab-ap-psychology': 'AP Psychology vocabulary map: terms you know', 'wilcox-campus-quality': '3D campus quality',
+      'wilkipedia-recent-classes': 'Recently opened classes', 'wilkipedia-mine-seen': 'My classes: when you last looked at each', 'wilkipedia-news-seen': 'What’s new you’ve already seen', 'wilkipedia-vocab-ap-psychology': 'AP Psychology vocabulary map: terms you know', 'wilkipedia-vocab-ap-psychology-place': 'AP Psychology flashcards: where you were', 'wilcox-campus-quality': '3D campus quality',
       'wilcox-campus-sky2': '3D campus time and weather', 'wilcox-campus-sky': '3D campus time and weather (old)', 'wilcox-campus-style': '3D campus style',
     };
     const keyLabel = (k) => (k.startsWith('sb-') ? 'Sign-in token' : k.startsWith(DRAFT) ? 'Unsent draft'
