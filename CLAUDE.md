@@ -1814,6 +1814,13 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     numbered index of the 5 newest, links), 03 Recently added (four ruled columns). homemotion.js's reveal (fade to the
     background at the very bottom) is switched off (`reveal = false`, Ethan 2026-10-24: "a bit unnecessary"); the pull stays. `--hx-pad` lines the cover up with the header. Plain
     background: the cover is ink on paper. Styles: "The home page as an editorial front page".
+- **Night is starlight on navy (2026-12-14**, Ethan: the night gold looked "屎黄色"; from a "Celestial night" palette and a
+  dark weather dashboard, adapted). Every night-only colour in style.css moved from warm charcoal to deep navy: page
+  #0b1022, panels #141d38 / #1a2544, hairlines #243050, footer #070b18; ivory text #f4f1e8, blue-grey #aab4c8 / #808ba4. The
+  gold at night is a soft starlight #e3c47e (hover #efd596, as text #ebcf8e), never the saturated #f5c400, and the `--y-*`
+  scale is redefined at night so anything reading it follows. Warm light hairlines became cool (rgba(205, 218, 255, …)).
+  The Settings Night tile (`.pv-night`) shows the same. The Morandi page tones, the countdown's black and the guides
+  graph's Swiss black are unchanged. New night colours come from this set.
 - **Type, final (2026-10-24, Ethan: Instrument Serif "looks bad"; wants "a simpler font like the one on iPhone…
   no hooks, no small feet").** One sans everywhere: `--sans` = the system font first (SF Pro on Apple devices),
   then self-hosted Inter (assets/fonts/Inter.woff2, SIL OFL, OFL-Inter.txt) for Windows/Android/ChromeOS. No
