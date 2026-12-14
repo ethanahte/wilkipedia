@@ -6,6 +6,7 @@
 // pan and zoom are hand-written.
 
 import { initHeader, $, esc, lessMotion, toast } from './ui.js';
+import { mountCards } from './flashcards.js';
 
 initHeader();                          // header, theme and account; the map needs no account
 const data = JSON.parse($('#page-data').textContent);
@@ -385,7 +386,25 @@ $('#vm-fit').onclick = () => fitAll();
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden && document.activeElement !== q) closePanel(); });
 
 /* ---------- start ---------- */
-$('#vm-count').textContent = `${allTerms.length} terms`;
-stage.classList.add('ready');
-render(); fitAll(true);
-document.fonts?.ready.then(() => { FAM = getComputedStyle(document.body).fontFamily; mcache.clear(); render(); fitAll(true); });
+// The page opens on the flashcards (Ethan 2026-12-13); the map is drawn the first time its tab is shown, since a
+// hidden stage has no size to fit to. Both read the same "known" list, so each refreshes when the other changes it.
+let started = false;
+function startMap() {
+  try { known = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { /* storage blocked */ }
+  if (started) { render(); return; }
+  started = true;
+  $('#vm-count').textContent = `${allTerms.length} terms`;
+  stage.classList.add('ready');
+  render(); fitAll(true);
+  document.fonts?.ready.then(() => { FAM = getComputedStyle(document.body).fontFamily; mcache.clear(); render(); fitAll(true); });
+}
+const deck = data.cards ? mountCards({ cards: data.cards, units: data.units, KEY }) : null;
+const TABS = { cards: [$('#vt-cards'), $('#vp-cards')], map: [$('#vt-map'), $('#vp-map')] };
+function show(which, push) {
+  for (const [k, [t, p]] of Object.entries(TABS)) { t.setAttribute('aria-selected', String(k === which)); p.hidden = k !== which; }
+  if (which === 'map') startMap(); else deck?.refresh();
+  if (push) history.replaceState(null, '', which === 'map' ? '#map' : location.pathname + location.search);
+}
+TABS.cards[0].onclick = () => show('cards', true);
+TABS.map[0].onclick = () => show('map', true);
+show(location.hash === '#map' ? 'map' : 'cards');

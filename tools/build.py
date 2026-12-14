@@ -731,10 +731,9 @@ def _tool_card(m, href, kicker="Study tool · interactive"):
     terms = sum(1 for d in m["defs"] if d[3] == "term")
     return (f'<a class="tool-feature" href="{href}"><span class="tf-art" aria-hidden="true">{TOOL_ART}</span>'
             f'<span class="tf-text"><span class="tf-kicker">{e(kicker)}</span><span class="tf-title">{e(m["title"])}</span>'
-            f'<span class="tf-note">{terms} terms from {e(m["covers"])}, as a tree you open branch by branch. '
-            f'Click a term for its definition, and tick the ones you know.</span>'
+            f'<span class="tf-note">{terms} terms from {e(m["covers"])}, as flashcards by unit and as a map.</span>'
             f'<span class="tf-who">By {e(m["by"])} · {e(_long_date(m["made"]))}</span></span>'
-            f'<span class="tf-go">Open the map →</span></a>')
+            f'<span class="tf-go">Study the cards →</span></a>')
 
 
 def vocab_tool_rows(slug):
@@ -774,6 +773,38 @@ def _outline_list(text):
     return "".join(f'<section><h3>{e(u["name"])}</h3>{ul(u["kids"])}</section>' for u in top)
 
 
+def _topic_key(t):
+    return tuple(int(x) for x in re.match(r"[\d.]+", t).group(0).strip(".").split("."))
+
+
+def vocab_cards(m):
+    """Flashcards (Ethan 2026-12-13, "like Quizlet… organize through units"): front the term, back its definition and a
+    short concrete example. The example is the notes' own ("Example: …") when they have one, else one written for
+    Wilkipedia in data/vocab/examples/<slug>.json (flagged, so the page can say so)."""
+    exf = DATA / "vocab" / "examples" / f'{m["course"]}.json'
+    extra = json.loads(exf.read_text(encoding="utf-8")) if exf.exists() else {}
+    cards = []
+    for i, (cid, label, unit, kind, h) in enumerate(m["defs"]):
+        if kind != "term":
+            continue
+        ex, mine = "", False
+        mm = re.search(r"Examples?: ", h)
+        if mm:
+            j = h.find("</p>", mm.start())
+            j = len(h) if j < 0 else j
+            ex = re.sub(r"<[^>]+>", "", h[mm.end():j]).strip()
+            h = (h[:mm.start()].rstrip() + h[j:])
+            h = re.sub(r"<p>\s*</p>", "", h)
+            ex = ex[:1].upper() + ex[1:]
+        if len(ex) < 4:
+            ex, mine = extra.get(label, ""), True
+        h = re.sub(r"<a [^>]*>(.*?)</a>", r"\1", h)
+        topic = cid.split("#")[0]
+        cards.append([cid, label, unit, topic, h, ex, mine and bool(ex), i])
+    cards.sort(key=lambda c: (_topic_key(c[3]), c[7]))
+    return [c[:7] for c in cards]
+
+
 def build_vocab_maps(depts, courses):
     dept_name = {d["slug"]: short_dept(d["name"]) for d in depts}
     for slug, m in vocab_maps().items():
@@ -781,15 +812,29 @@ def build_vocab_maps(depts, courses):
         if not c:
             continue
         path = f"courses/{slug}/vocab-map/"
-        terms = sum(1 for d in m["defs"] if d[3] == "term")
+        cards = vocab_cards(m)
+        units = [re.sub(r"^\s*(\[[^\]]+\]\s*)?# ", "", ln) for ln in m["outline"].split("\n")
+                 if re.match(r"^  (\[[^\]]+\]\s*)?# ", ln)]
         page(path, m["title"], f"""
 {crumbs([("All classes", "../../../subjects/"), (dept_name[c["department"]], f"../../../subjects/{c['department']}/"), (c["name"], "../")], m["title"], path)}
 <header class="vm-head">
   <p class="vm-kicker">Study tool · {e(c["name"])}</p>
   <h1>{e(m["title"])}</h1>
-  <p class="vm-lede">{terms} terms from {e(m["covers"])}, grouped into a tree. Open a branch, click a term to read its definition, and tick the box once you know it. Dashed lines show how ideas connect across units.</p>
-  <p class="vm-by">By {e(m["by"])} · {e(_long_date(m["made"]))} · {e(m["schoolYear"])} school year. The definitions are a student’s own words, so check them against your class notes.</p>
+  <p class="vm-by">{len(cards)} terms · {len(units)} units · by {e(m["by"])} · {e(m["schoolYear"])}</p>
 </header>
+<div class="vm-tabs" role="tablist" aria-label="View">
+  <button type="button" role="tab" id="vt-cards" aria-controls="vp-cards" aria-selected="true">Flashcards</button>
+  <button type="button" role="tab" id="vt-map" aria-controls="vp-map" aria-selected="false">Map</button>
+</div>
+<section id="vp-cards" role="tabpanel" aria-labelledby="vt-cards" class="fc">
+  <div class="fc-units" id="fc-units" role="group" aria-label="Unit"></div>
+  <div class="fc-topics" id="fc-topics" role="group" aria-label="Topic"></div>
+  <div class="fc-deck" id="fc-deck"></div>
+  <h2 class="fc-h" id="fc-set-h">Terms in this set</h2>
+  <ul class="fc-list" id="fc-list"></ul>
+  <p class="fc-src">Definitions: {e(m["by"])}’s notes, {e(_long_date(m["made"]))}. Examples marked ◦ were added by Wilkipedia. Check both against your class notes.</p>
+</section>
+<section id="vp-map" role="tabpanel" aria-labelledby="vt-map" hidden>
 <div class="vm-bar">
   <div class="vm-search"><label class="sr" for="vm-q">Find a term</label><input id="vm-q" type="search" placeholder="Find a term, e.g. hippocampus" autocomplete="off" aria-controls="vm-results"><ul id="vm-results" hidden></ul></div>
   <button class="btn ghost small" type="button" id="vm-open">Open everything</button>
@@ -802,14 +847,14 @@ def build_vocab_maps(depts, courses):
 <div class="vm-stage" id="vm-stage">
   <svg id="vm-svg" role="group" aria-label="Vocabulary tree. Each group and term is a button."></svg>
   <aside id="vm-panel" class="vm-panel" hidden aria-live="polite"></aside>
-  <p class="vm-hint">Drag to move · scroll or pinch to zoom · click a term to read it</p>
   <noscript><p class="vm-nojs">The interactive map needs JavaScript. Every term is listed below.</p></noscript>
 </div>
 <details class="vm-list"><summary>Every term as a list</summary>{_outline_list(m["outline"])}</details>
+</section>
 <p class="gl-acts"><a class="add-link" href="../#s-resources">More {e(c["name"])} study guides →</a></p>""",
-             desc=f"{m['title']}: {terms} terms from {m['covers']} with definitions, as an interactive tree. Made by a Wilcox student.",
+             desc=f"{m['title']}: {len(cards)} terms from {m['covers']} as flashcards by unit, each with its definition and an example, and as a map. Made by a Wilcox student.",
              active="subjects/", script="vocabmap.js",
-             data={"course": slug, "outline": m["outline"], "xlinks": m["xlinks"], "defs": m["defs"]})
+             data={"course": slug, "outline": m["outline"], "xlinks": m["xlinks"], "defs": m["defs"], "cards": cards, "units": units})
 
 
 def build_teachers(teachers, courses):

@@ -1,0 +1,174 @@
+// Flashcards for a vocabulary map (courses/<slug>/vocab-map/, Ethan 2026-12-13: "like Quizlet… front the word, back the
+// definition and a short concrete example… organize through units"). Cards come from build.py's vocab_cards():
+// [id, term, unit, topic, definition html, example, example written by Wilkipedia]. "I know it" ticks are the same
+// localStorage list as the map's (wilkipedia-vocab-<slug>), so both views agree.
+
+import { esc, lessMotion } from './ui.js';
+
+export function mountCards({ cards, units, KEY, onKnown }) {
+  const load = () => { try { return new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { return new Set(); } };
+  let known = load();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...known])); } catch { /* storage blocked */ } onKnown?.(); };
+
+  const st = { unit: 'all', topic: 'all', i: 0, flipped: false, shuffle: false, hide: false, order: [], done: false };
+  const unitEl = document.getElementById('fc-units'), topicEl = document.getElementById('fc-topics');
+  const deck = document.getElementById('fc-deck'), list = document.getElementById('fc-list'), setH = document.getElementById('fc-set-h');
+
+  const uname = (u) => {
+    const [a, b] = u.split(' · ');
+    return /^unit/i.test(a) ? [a, b || ''] : [b || a, b ? a : ''];
+  };
+  const inSet = () => cards.filter((c) => (st.unit === 'all' || c[2] === st.unit) && (st.topic === 'all' || c[3] === st.topic));
+  const topicName = (t) => { const m = t.match(/^([\d.]+)\s+(.*)$/); return m ? [m[1], m[2]] : ['', t]; };
+
+  function build(keepPlace) {
+    const cur = st.order[st.i];
+    let set = inSet();
+    if (st.hide) set = set.filter((c) => !known.has(c[1]));
+    st.order = set.map((c) => cards.indexOf(c));
+    if (st.shuffle) for (let k = st.order.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [st.order[k], st.order[j]] = [st.order[j], st.order[k]]; }
+    st.i = keepPlace && st.order.includes(cur) ? st.order.indexOf(cur) : 0;
+    st.flipped = false; st.done = false;
+  }
+
+  function paintUnits() {
+    const count = (u) => { const s = cards.filter((c) => u === 'all' || c[2] === u); return [s.filter((c) => known.has(c[1])).length, s.length]; };
+    const btn = (u, b, small) => { const [k, n] = count(u);
+      return `<button type="button" data-u="${u}" aria-pressed="${st.unit === u}"><b>${esc(b)}</b>${small ? `<span>${esc(small)}</span>` : ''}
+        <i class="fc-meter" style="--k:${n ? k / n : 0}"></i><small>${k} of ${n}</small></button>`; };
+    unitEl.innerHTML = btn('all', 'All units', '') + units.map((u, i) => btn(i, ...uname(u))).join('');
+    const topics = [...new Set(cards.filter((c) => st.unit === 'all' || c[2] === st.unit).map((c) => c[3]))];
+    topicEl.innerHTML = `<button type="button" data-t="all" aria-pressed="${st.topic === 'all'}">All topics</button>` + topics.map((t) => {
+      const [n, name] = topicName(t);
+      return `<button type="button" data-t="${esc(t)}" aria-pressed="${st.topic === t}">${n ? `<span>${esc(n)}</span>` : ''}${esc(name)}</button>`;
+    }).join('');
+  }
+
+  function face(c) {
+    const [, term, , topic, def, ex, mine] = c;
+    const isK = known.has(term);
+    return `<div class="fc-card${st.flipped ? ' flipped' : ''}" id="fc-card" role="button" tabindex="0" aria-label="${esc(term)}. ${st.flipped ? 'Showing the definition' : 'Flip for the definition'}">
+      <div class="fc-inner">
+        <div class="fc-face fc-front" aria-hidden="${st.flipped}">
+          <span class="fc-topic">${esc(topicName(topic).join(' '))}</span>${isK ? '<span class="fc-known">Known</span>' : ''}
+          <span class="fc-term" translate="no">${esc(term)}</span>
+          <span class="fc-hint">Tap to flip</span>
+        </div>
+        <div class="fc-face fc-back" aria-hidden="${!st.flipped}">
+          <span class="fc-topic">${esc(term)}</span>${isK ? '<span class="fc-known">Known</span>' : ''}
+          <div class="fc-def">${def}</div>
+          ${ex ? `<div class="fc-ex"><span class="fc-lab">Example${mine ? ' <i title="Added by Wilkipedia">◦</i>' : ''}</span><p>${esc(ex)}</p></div>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function paintDeck(dir) {
+    const n = st.order.length;
+    if (!n) {
+      deck.innerHTML = `<div class="fc-empty"><p><b>Nothing to study here.</b> ${st.hide ? 'You know every card in this set.' : ''}</p>
+        ${st.hide ? '<button class="btn ghost" type="button" data-act="unhide">Show all cards</button>' : ''}</div>`;
+      return;
+    }
+    if (st.done) {
+      const set = st.order.map((x) => cards[x]), k = set.filter((c) => known.has(c[1])).length;
+      deck.innerHTML = `<div class="fc-empty fc-end"><p class="fc-big">${k}<span> of ${n} known</span></p>
+        <div class="fc-row-btns">${k < n ? `<button class="btn" type="button" data-act="learning">Study the ${n - k} still learning</button>` : ''}
+        <button class="btn ghost" type="button" data-act="restart">Start over</button></div></div>`;
+      return;
+    }
+    const c = cards[st.order[st.i]];
+    deck.innerHTML = `${face(c)}
+      <div class="fc-ctrl">
+        <button class="fc-nav" type="button" data-act="prev" aria-label="Previous card" ${st.i ? '' : 'disabled'}>‹</button>
+        <span class="fc-pos"><b>${st.i + 1}</b> / ${n}</span>
+        <button class="fc-nav" type="button" data-act="next" aria-label="Next card">›</button>
+      </div>
+      <div class="fc-judge">
+        <button class="btn ghost" type="button" data-act="learning-one">Still learning</button>
+        <button class="btn" type="button" data-act="know">I know it</button>
+      </div>
+      <div class="fc-opts">
+        <button type="button" class="fc-opt" data-act="shuffle" aria-pressed="${st.shuffle}">Shuffle</button>
+        <button type="button" class="fc-opt" data-act="hide" aria-pressed="${st.hide}">Hide known</button>
+      </div>
+      <div class="fc-bar" aria-hidden="true"><i style="width:${((st.i + 1) / n) * 100}%"></i></div>`;
+    if (dir && !lessMotion()) document.getElementById('fc-card').animate(
+      [{ opacity: 0, transform: `translateX(${dir * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.3,1)' });
+  }
+
+  function paintList() {
+    const set = inSet();
+    setH.innerHTML = `Terms in this set <span>${set.length}</span>`;
+    list.innerHTML = set.map((c) => {
+      const [, term, , , def, ex, mine] = c, k = known.has(term);
+      return `<li class="${k ? 'known' : ''}"><button type="button" class="fc-lterm" data-go="${cards.indexOf(c)}" translate="no">${esc(term)}</button>
+        <div class="fc-ldef">${def}${ex ? `<p class="fc-lex"><span>Example${mine ? ' ◦' : ''}</span>${esc(ex)}</p>` : ''}</div>
+        <button type="button" class="fc-tick" data-tick="${esc(term)}" aria-pressed="${k}" aria-label="${k ? 'Known' : 'Mark as known'}: ${esc(term)}">✓</button></li>`;
+    }).join('');
+  }
+
+  const paint = (dir) => { paintUnits(); paintDeck(dir); paintList(); };
+  const go = (d) => {
+    if (d > 0 && st.i >= st.order.length - 1) { st.done = true; paintDeck(); return; }
+    st.i = Math.max(0, Math.min(st.order.length - 1, st.i + d)); st.flipped = false; paintDeck(d);
+  };
+  const flip = () => {
+    const el = document.getElementById('fc-card'); if (!el) return;
+    st.flipped = !st.flipped; el.classList.toggle('flipped', st.flipped);
+    el.querySelector('.fc-front').setAttribute('aria-hidden', st.flipped);
+    el.querySelector('.fc-back').setAttribute('aria-hidden', !st.flipped);
+  };
+  const mark = (term, on) => { on ? known.add(term) : known.delete(term); save(); };
+
+  unitEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-u]'); if (!b) return;
+    st.unit = b.dataset.u === 'all' ? 'all' : +b.dataset.u; st.topic = 'all'; build(); paint();
+  });
+  topicEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-t]'); if (!b) return;
+    st.topic = b.dataset.t; build(); paint();
+  });
+  deck.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-act]')?.dataset.act;
+    if (!a) { if (e.target.closest('#fc-card')) flip(); return; }
+    const c = cards[st.order[st.i]];
+    if (a === 'prev') go(-1);
+    else if (a === 'next') go(1);
+    else if (a === 'know') { mark(c[1], true); paintUnits(); paintList(); go(1); }
+    else if (a === 'learning-one') { mark(c[1], false); paintUnits(); paintList(); go(1); }
+    else if (a === 'shuffle') { st.shuffle = !st.shuffle; build(true); paintDeck(); }
+    else if (a === 'hide') { st.hide = !st.hide; build(true); paintDeck(); }
+    else if (a === 'unhide') { st.hide = false; build(); paintDeck(); }
+    else if (a === 'restart') { build(); paintDeck(); }
+    else if (a === 'learning') { st.hide = true; build(); paintDeck(); }
+  });
+  list.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-tick]');
+    if (t) { mark(t.dataset.tick, !known.has(t.dataset.tick)); paint(); return; }
+    const g = e.target.closest('[data-go]'); if (!g) return;
+    const at = st.order.indexOf(+g.dataset.go);
+    if (at < 0) { st.hide = false; build(); }
+    st.i = Math.max(0, st.order.indexOf(+g.dataset.go)); st.flipped = false; st.done = false; paintDeck();
+    deck.scrollIntoView({ behavior: lessMotion() ? 'auto' : 'smooth', block: 'center' });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (deck.closest('[hidden]') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const tg = e.target instanceof Element ? e.target : document.body;
+    if (tg.closest('input, textarea, select, [contenteditable]')) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+    else if ((e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown') && !tg.closest('button:not(#fc-card), a')) { e.preventDefault(); flip(); }
+    else if (e.key === 'Enter' && tg.id === 'fc-card') { e.preventDefault(); flip(); }
+  });
+  // a sideways swipe on the card moves to the next or previous one
+  let sx = null;
+  deck.addEventListener('pointerdown', (e) => { if (e.target.closest('#fc-card') && e.pointerType !== 'mouse') sx = e.clientX; });
+  deck.addEventListener('pointerup', (e) => {
+    if (sx == null) return; const d = e.clientX - sx; sx = null;
+    if (Math.abs(d) > 60) { e.preventDefault(); go(d < 0 ? 1 : -1); deck.addEventListener('click', (ev) => ev.stopPropagation(), { capture: true, once: true }); }
+  });
+
+  build(); paint();
+  return { refresh() { known = load(); paint(); } };
+}

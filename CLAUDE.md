@@ -167,7 +167,15 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   On the class page it's a **featured card** at the top of "Study guides & resources" (`vocab_tool_rows`, `.tool-feature`;
   Ethan 2026-12-04: as a row among the guides it was "really hidden"): a small branching drawing, "Study tool ·
   interactive", the title, terms and units, and an "Open the map →" button. The whole card is one link, nothing
-  clickable inside. course.js counts it (`tools`). The guides below are grouped by Type (`RES_GROUPS`: Study guides,
+  clickable inside. course.js counts it (`tools`).
+  **Flashcards first** (Ethan 2026-12-13: "like Quizlet… front the word, back the definition and a short concrete example…
+  organize through units… make this page better"; no mnemonics). The page opens on a Flashcards tab (`flashcards.js`,
+  `mountCards`); the map is the second tab (`#map`), drawn the first time it's shown. Units are cards with a known meter,
+  topics are chips, one card flips (click, Space; ← → and a swipe move), "Still learning" / "I know it" share the map's
+  `wilkipedia-vocab-<slug>` list, Shuffle and Hide known, then "Terms in this set" as rows. Cards come from
+  `vocab_cards()` in build.py: the definition is the notes' text, the example is the notes' own "Example: …" when there
+  is one, else one from `data/vocab/examples/<slug>.json` (written for Wilkipedia, marked ◦ on the card; the folder
+  keeps it out of `vocab_maps()`). Styles: "Vocabulary flashcards" at the end of style.css. The guides below are grouped by Type (`RES_GROUPS`: Study guides,
   Practice, Videos, Textbook and readings, Websites, Other; their one-line descriptions were dropped 2026-12-12); the teacher filter
   hides a group it empties. No libraries: layout, pan and zoom are hand-written.
 - **Bell schedule vs Calendar** (2026-10-01, Ethan: date features "fit better under calendar";
