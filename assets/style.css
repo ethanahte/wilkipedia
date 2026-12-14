@@ -5962,3 +5962,8 @@ body:has(.look-fresh) #vp-map .vm-list { margin-top: var(--sp-5); }
    title and search over any background, and no glow round the title on the 3D campus. ══ */
 body.home .hx::before { display: none !important; }
 body.has-3d .hx-title { text-shadow: none; }
+
+/* the home backgrounds reach 160px past the window's top and bottom (pano.js OVER matches), so the browser's rubber band
+   at the page's ends shows more picture, not a gap (Ethan 2026-12-14) */
+:root:not([data-homebg="pano"]) body.home::before { inset: -160px 0 !important; }   /* (the panorama's still stays framed like its first frame; its canvas covers the gap) */
+.sketch-bg, .pano-bg { top: -160px !important; bottom: auto; height: calc(100% + 320px) !important; }

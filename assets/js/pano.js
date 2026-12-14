@@ -89,9 +89,12 @@ export function mountPano(root, into = null) {
     }).catch(() => {});
   };
 
+  // The canvas reaches OVER px past the top and bottom of the window, so pulling the page past its ends (the browser's
+  // rubber band) shows more of the picture, not a gap (Ethan 2026-12-14). Matches the CSS on .pano-bg.
+  const OVER = 160;
   const resize = () => {
     const k = Math.min(devicePixelRatio || 1, 2);           // full sharpness on high-density screens
-    canvas.width = Math.round(innerWidth * k); canvas.height = Math.round(innerHeight * k);
+    canvas.width = Math.round(innerWidth * k); canvas.height = Math.round((innerHeight + 2 * OVER) * k);   // (taller than the window: see OVER)
     gl.viewport(0, 0, canvas.width, canvas.height);
   };
   let t0 = null;                          // the turn starts at the first frame, so it matches the still
@@ -100,9 +103,9 @@ export function mountPano(root, into = null) {
     raf = 0;
     if (!ready || stopped) return;
     t0 ??= now;
-    const a = canvas.width / canvas.height;
+    const a = innerWidth / innerHeight;   // (framed for the window; the extra height above and below just shows more)
     gl.uniform2f(uRes, canvas.width, canvas.height);
-    gl.uniform1f(uTh, Math.max(0.5, 0.466 / a));             // ~78° across a wide screen, ~50° on a phone
+    gl.uniform1f(uTh, Math.max(0.5, 0.466 / a) * (innerHeight + 2 * OVER) / innerHeight);             // ~78° across a wide screen, ~50° on a phone
     gl.uniform1f(uPitch, PITCH);
     gl.uniform1f(uDim, set === 'day' ? 1 : 0);
     // start facing the cedar and the quad (east), and turn slowly to the right
