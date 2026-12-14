@@ -1,7 +1,7 @@
 // The air the island's particles sit in (Ethan 2026-12-12: the cursor should move them naturally, no circle, no
 // pull between them). A tiny 2D fluid over the screen, run on the CPU: the cursor stirs it, the stir is advected
 // and kept divergence-free (so points are swirled, never squeezed together), and it calms down. The particles read
-// a displacement field from it: how far the air has carried each spot, which springs back to nothing in about half a second.
+// a displacement field from it: how far the air has carried each spot, which drifts back to nothing over about three seconds.
 
 import * as THREE from 'three';
 
@@ -70,7 +70,7 @@ export function makeFlow() {
       for (let k = 0; k < 18; k++) for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
         p[at(x, y)] = (p[at(Math.max(0, x - 1), y)] + p[at(Math.min(NX - 1, x + 1), y)] + p[at(x, Math.max(0, y - 1))] + p[at(x, Math.min(NY - 1, y + 1))] - div[at(x, y)]) / 4;
       }
-      const calm = Math.exp(-dt * 3.2), back = Math.exp(-dt * 2.2);   // (less sticky: Ethan 2026-12-14, it felt like 年糕)
+      const calm = Math.exp(-dt * 3.2), back = Math.exp(-dt * 0.9);   // (the air stops quickly, not sticky: Ethan 2026-12-14, it felt like 年糕; the grains then take ~3 s to settle home, Ethan the same day: "go back time longer")
       let energy = 0;
       for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
         const i = at(x, y);
