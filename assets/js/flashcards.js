@@ -14,9 +14,15 @@ export function mountCards({ cards, units, KEY, onKnown }) {
   const unitEl = document.getElementById('fc-units'), topicEl = document.getElementById('fc-topics');
   const deck = document.getElementById('fc-deck'), list = document.getElementById('fc-list'), setH = document.getElementById('fc-set-h');
 
-  const uname = (u) => {
+  // each unit's number, from its topics ("0.3 Sampling" is in Unit 0), so every card reads "Unit N" and the first one
+  // says which units the deck has ("Units 0–2"), not "All units" (Ethan 2026-12-14: people took it for the whole course)
+  const unum = units.map((u, i) => { const t = cards.find((c) => c[2] === i && /^\d+\./.test(c[3])); return t ? parseInt(t[3], 10) : null; });
+  const nums = unum.filter((n) => n != null);
+  const span = nums.length ? (Math.min(...nums) === Math.max(...nums) ? `Unit ${nums[0]}` : `Units ${Math.min(...nums)}–${Math.max(...nums)}`) : 'All units';
+  const uname = (u, i) => {
     const [a, b] = u.split(' · ');
-    return /^unit/i.test(a) ? [a, b || ''] : [b || a, b ? a : ''];
+    if (/^unit/i.test(a)) return [a, b || ''];
+    return unum[i] != null ? [`Unit ${unum[i]}`, b ? `${b}` : a] : [b || a, b ? a : ''];
   };
   const inSet = () => cards.filter((c) => (st.unit === 'all' || c[2] === st.unit) && (st.topic === 'all' || c[3] === st.topic));
   const topicName = (t) => { const m = t.match(/^([\d.]+)\s+(.*)$/); return m ? [m[1], m[2]] : ['', t]; };
@@ -36,7 +42,7 @@ export function mountCards({ cards, units, KEY, onKnown }) {
     const btn = (u, b, small) => { const [k, n] = count(u);
       return `<button type="button" data-u="${u}" aria-pressed="${st.unit === u}"><b>${esc(b)}</b>${small ? `<span>${esc(small)}</span>` : ''}
         <i class="fc-meter" style="--k:${n ? k / n : 0}"></i><small>${k} of ${n}</small></button>`; };
-    unitEl.innerHTML = btn('all', 'All units', '') + units.map((u, i) => btn(i, ...uname(u))).join('');
+    unitEl.innerHTML = btn('all', span, 'Every card here') + units.map((u, i) => btn(i, ...uname(u, i))).join('');
     const topics = [...new Set(cards.filter((c) => st.unit === 'all' || c[2] === st.unit).map((c) => c[3]))];
     topicEl.innerHTML = `<button type="button" data-t="all" aria-pressed="${st.topic === 'all'}">All topics</button>` + topics.map((t) => {
       const [n, name] = topicName(t);

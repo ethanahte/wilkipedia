@@ -815,12 +815,16 @@ def build_vocab_maps(depts, courses):
         cards = vocab_cards(m)
         units = [re.sub(r"^\s*(\[[^\]]+\]\s*)?# ", "", ln) for ln in m["outline"].split("\n")
                  if re.match(r"^  (\[[^\]]+\]\s*)?# ", ln)]
+        # which units these are, from their topics' numbers ("0.1 …" is Unit 0), so the page says "Units 0–2" rather than
+        # "3 units" or "All units" when the set doesn't cover the whole course (Ethan 2026-12-14: people were confused)
+        nums = sorted({int(t.group(1)) for cd in cards for t in [re.match(r"^(\d+)\.", cd[3] or "")] if t})
+        span = (f"Unit {nums[0]}" if len(nums) == 1 else f"Units {nums[0]}–{nums[-1]}") if nums else f"{len(units)} units"
         page(path, m["title"], f"""
 {crumbs([("All classes", "../../../subjects/"), (dept_name[c["department"]], f"../../../subjects/{c['department']}/"), (c["name"], "../")], m["title"], path)}
 <header class="vm-head">
   <p class="vm-kicker">Study tool · {e(c["name"])}</p>
   <h1>{e(m["title"])}</h1>
-  <p class="vm-by">{len(cards)} terms · {len(units)} units · by {e(m["by"])} · {e(m["schoolYear"])}</p>
+  <p class="vm-by">{len(cards)} terms · {span} · by {e(m["by"])} · {e(m["schoolYear"])}</p>
 </header>
 <div class="vm-tabs" role="tablist" aria-label="View">
   <button type="button" role="tab" id="vt-cards" aria-controls="vp-cards" aria-selected="true">Flashcards</button>
