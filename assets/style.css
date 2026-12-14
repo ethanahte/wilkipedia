@@ -5742,22 +5742,29 @@ a.cf-label:hover { color: var(--f-ink); }
   .cf-full span { display: none; }
 }
 
-/* ══ Buttons, one theme (2026-12-13, Ethan: "take button UI inspiration from there… one themed… don't overuse it",
-   a reference of calm forest-green dashboards). Only real action buttons take the green: .btn, the header's Sign in,
-   the + button, the countdown link and the home search's Find. Chips, tabs and segmented choices stay ink, so the
-   green keeps meaning "do this". A filled button is deep forest with cream text, 8px corners and a faint lit top
-   edge; .btn.ghost is a hairline outline in the same green; danger stays red. Night: sage with dark ink. ══ */
+/* ══ Buttons, one theme (2026-12-13, Ethan: from a reference of calm dashboards, "take inspiration from the styles, not
+   the color"; then "don't use green… the yellow, 暖色, match our school color, but don't make it too bright"). Only real
+   action buttons take it: .btn, the header's Sign in, the + button, the countdown link and the home search's Find.
+   Chips, tabs and segmented choices stay ink, so the honey gold keeps meaning "do this". Filled = a muted Wilcox gold
+   with dark ink (gold always carries black text), 8px corners and a faint lit top edge; .btn.ghost = a gold hairline
+   with deep-ochre text (gold itself never reads on white). The warm tokens --wm-* are shared with the cafeteria. ══ */
 body:has(.look-fresh) {
-  --bt: #2f4a37; --bt-hi: #243b2b; --bt-ink: #f5f2e9; --bt-line: rgba(47, 74, 55, .32); --bt-wash: rgba(47, 74, 55, .07);
-  --bt-sh: inset 0 1px 0 rgba(255, 255, 255, .09), 0 1px 2px rgba(22, 40, 28, .16), 0 6px 14px -8px rgba(22, 40, 28, .35);
+  --bt: #cfa046; --bt-hi: #c19136; --bt-ink: #1f1709; --bt-text: #7d5a14; --bt-line: rgba(176, 128, 36, .45); --bt-wash: rgba(207, 160, 70, .12);
+  --bt-sh: inset 0 1px 0 rgba(255, 255, 255, .35), 0 1px 2px rgba(90, 60, 10, .16), 0 6px 14px -8px rgba(90, 60, 10, .35);
+  --wm-wash: #f6ecd6; --wm-tint: #fbf5e8; --wm-text: #7d5a14;
+  --cz-card: #fff; --cz-sh: 0 1px 2px rgba(70, 50, 20, .06), 0 10px 26px -14px rgba(70, 50, 20, .22); --cz-track: #efe9dc;
 }
 :root[data-theme="dark"] body:has(.look-fresh) {
-  --bt: #a9c09c; --bt-hi: #bccfb0; --bt-ink: #142019; --bt-line: rgba(169, 192, 156, .4); --bt-wash: rgba(169, 192, 156, .1);
-  --bt-sh: inset 0 1px 0 rgba(255, 255, 255, .25), 0 1px 2px rgba(0, 0, 0, .4);
+  --bt: #d8b263; --bt-hi: #e4c27b; --bt-ink: #1a1408; --bt-text: #e2c07a; --bt-line: rgba(216, 178, 99, .45); --bt-wash: rgba(216, 178, 99, .12);
+  --bt-sh: inset 0 1px 0 rgba(255, 255, 255, .3), 0 1px 2px rgba(0, 0, 0, .4);
+  --wm-wash: rgba(216, 178, 99, .16); --wm-tint: rgba(216, 178, 99, .07); --wm-text: #e2c07a;
+  --cz-card: #1e1c19; --cz-sh: inset 0 0 0 1px rgba(255, 255, 255, .06), 0 10px 26px -14px rgba(0, 0, 0, .6); --cz-track: #191714;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body:has(.look-fresh) {
-  --bt: #a9c09c; --bt-hi: #bccfb0; --bt-ink: #142019; --bt-line: rgba(169, 192, 156, .4); --bt-wash: rgba(169, 192, 156, .1);
-  --bt-sh: inset 0 1px 0 rgba(255, 255, 255, .25), 0 1px 2px rgba(0, 0, 0, .4); } }
+  --bt: #d8b263; --bt-hi: #e4c27b; --bt-ink: #1a1408; --bt-text: #e2c07a; --bt-line: rgba(216, 178, 99, .45); --bt-wash: rgba(216, 178, 99, .12);
+  --bt-sh: inset 0 1px 0 rgba(255, 255, 255, .3), 0 1px 2px rgba(0, 0, 0, .4);
+  --wm-wash: rgba(216, 178, 99, .16); --wm-tint: rgba(216, 178, 99, .07); --wm-text: #e2c07a;
+  --cz-card: #1e1c19; --cz-sh: inset 0 0 0 1px rgba(255, 255, 255, .06), 0 10px 26px -14px rgba(0, 0, 0, .6); --cz-track: #191714; } }
 
 :root:root body:has(.look-fresh) :is(.btn:not(.ghost):not(.danger):not(.go-danger), .contribute-fab, .bp-cdlink) {
   background: var(--bt) !important; color: var(--bt-ink) !important; border-color: var(--bt) !important;
@@ -5766,6 +5773,67 @@ body:has(.look-fresh) {
 :root:root body:has(.look-fresh) :is(.btn:not(.ghost):not(.danger):not(.go-danger), .contribute-fab, .bp-cdlink):hover {
   background: var(--bt-hi) !important; opacity: 1; }
 :root:root body:has(.look-fresh) .btn.ghost:not(.danger) {
-  background: transparent !important; color: var(--bt) !important; box-shadow: inset 0 0 0 1px var(--bt-line) !important; border-radius: 8px; }
+  background: transparent !important; color: var(--bt-text) !important; box-shadow: inset 0 0 0 1px var(--bt-line) !important; border-radius: 8px; }
 :root:root body:has(.look-fresh) .btn.ghost:not(.danger):hover { background: var(--bt-wash) !important; box-shadow: inset 0 0 0 1px var(--bt) !important; }
 :root:root body:has(.look-fresh) .btn:focus-visible { outline: 2px solid var(--bt); outline-offset: 2px; }
+
+/* ══ Cafeteria, calm cards (2026-12-13, Ethan: the same reference, "take inspiration from the styles, not the color",
+   on the menu page and the home page's cafeteria). Overrides "Cafeteria, redone": soft rounded cards on the paper,
+   the days as one segmented track with the chosen day raised, figures as small pills, warm honey tints. ══ */
+body:has(.look-fresh) .mz-week { gap: 4px; padding: 5px; border: 0; border-radius: 16px; background: var(--cz-track); }
+body:has(.look-fresh) .mz-day { margin: 0; padding: 12px 14px 11px; border: 0; border-radius: 12px; transition: background .2s, box-shadow .2s, color .15s; }
+body:has(.look-fresh) .mz-day + .mz-day { padding-left: 14px; }
+body:has(.look-fresh) .mz-day[aria-selected="true"] { background: var(--cz-card); box-shadow: var(--cz-sh); }
+body:has(.look-fresh) .mz-day[aria-selected="true"] .mz-date { color: var(--wm-text); font-weight: 400; }
+body:has(.look-fresh) .mz-day.today .mz-dow::after { background: var(--bt); }
+
+body:has(.look-fresh) .mz-head { gap: 8px 12px; }
+body:has(.look-fresh) :is(.mz-when, .cf-when) { padding: 2px 10px; border-radius: 999px; background: var(--wm-wash); color: var(--wm-text); }
+body:has(.look-fresh) :is(.mz-when, .cf-when).now { background: var(--bt); color: var(--bt-ink); }
+
+body:has(.look-fresh) .mz-grid { gap: var(--sp-5); }
+body:has(.look-fresh) .mz-card { gap: 6px; padding: 8px 8px 14px; border-radius: 18px; background: var(--cz-card); box-shadow: var(--cz-sh);
+  transition: opacity .2s, transform .25s cubic-bezier(.2, .7, .3, 1), box-shadow .25s; }
+body:has(.look-fresh) .mz-card .mz-ph { margin-bottom: 6px; border-radius: 12px; }
+body:has(.look-fresh) .mz-card :is(.mz-name, .mz-k) { padding: 0 6px; }
+@media (hover: hover) { body:has(.look-fresh) .mz-card:not(.mz-skel):hover { transform: translateY(-2px); } }
+body:has(.look-fresh) .mz-k { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .76rem; color: var(--f-soft); }
+body:has(.look-fresh) .mz-k span[translate] { padding: 1px 8px; border-radius: 999px; background: var(--wm-wash); color: var(--wm-text); }
+body:has(.look-fresh) .mz-k span[translate] b { color: inherit; }
+body:has(.look-fresh) .mz-card.unk { outline: 1.5px dashed var(--f-soft); outline-offset: 2px; }
+body:has(.look-fresh) .mz-card.unk .mz-ph { outline: 0; }
+
+body:has(.look-fresh) .mz-h { margin: var(--sp-8) 0 var(--sp-4); font: 600 1rem var(--sans); letter-spacing: 0; text-transform: none; color: var(--f-ink); }
+body:has(.look-fresh) .mz-rows { gap: var(--sp-3); }
+body:has(.look-fresh) .mz-row { padding: 8px 14px 8px 8px; border-radius: 16px; }
+body:has(.look-fresh) .mz-row .mz-ph { margin: 0; border-radius: 10px; }
+body:has(.look-fresh) .mz-row :is(.mz-name, .mz-k) { padding: 0; }
+body:has(.look-fresh) .mz-sides { padding: 4px 20px; border-radius: 18px; background: var(--cz-card); box-shadow: var(--cz-sh); }
+body:has(.look-fresh) .mz-sides > div:first-child { border-top: 0; }
+body:has(.look-fresh) .mz-sides > div:last-child { border-bottom: 0; }
+body:has(.look-fresh) .mz-sides > div { padding: 13px 0; }
+body:has(.look-fresh) .mz-sides dt { font-weight: 500; color: var(--f-soft); }
+@media (max-width: 640px) {
+  body:has(.look-fresh) .mz-week { gap: 2px; padding: 4px; border-radius: 14px; }
+  body:has(.look-fresh) .mz-day, body:has(.look-fresh) .mz-day + .mz-day { padding: 9px 0 8px; border-radius: 10px; }
+  body:has(.look-fresh) .mz-grid { gap: var(--sp-3); }
+  body:has(.look-fresh) .mz-card { padding: 6px 6px 12px; border-radius: 16px; }
+  body:has(.look-fresh) .mz-card :is(.mz-name, .mz-k) { padding: 0 4px; }
+  body:has(.look-fresh) .mz-sides { padding: 2px 16px; }
+}
+
+/* the home page's cafeteria */
+body:has(.look-fresh) .cf-days { gap: 2px; flex: 0 1 auto; padding: 3px; border-radius: 10px; background: var(--cz-track); }
+body:has(.look-fresh) .cf-days button { padding: 4px 11px; border-radius: 8px; transition: background .2s, color .15s; }
+body:has(.look-fresh) .cf-days button[aria-selected="true"] { background: var(--cz-card); color: var(--f-ink); box-shadow: var(--cz-sh); }
+body:has(.look-fresh) .cf-full { margin-left: auto; }
+body:has(.look-fresh) .cf-full:hover { color: var(--wm-text); }
+body:has(.look-fresh) .cf-lhead .cf-label { font: 600 .95rem var(--sans); letter-spacing: 0; text-transform: none; color: var(--f-ink); }
+body:has(.look-fresh) .cf-dishes { padding: 2px 2px 14px; margin-left: -2px; margin-right: -2px; }
+body:has(.look-fresh) .cf-dish { gap: 6px; padding: 5px 5px 9px; border-radius: 14px; background: var(--cz-card); box-shadow: var(--cz-sh);
+  transition: transform .25s cubic-bezier(.2, .7, .3, 1); }
+@media (hover: hover) { body:has(.look-fresh) .cf-dish:hover { transform: translateY(-2px); } }
+body:has(.look-fresh) .cf-ph { border-radius: 10px; }
+body:has(.look-fresh) .cf-name { padding: 0 3px; }
+body:has(.look-fresh) .cf-line:not(.cf-lhead) { padding: 9px 14px; border-radius: 12px; background: var(--wm-tint); }
+body:has(.look-fresh) .cf-reg { margin-top: var(--sp-1); }

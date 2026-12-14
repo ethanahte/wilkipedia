@@ -1466,12 +1466,14 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
 - **Colours:** Wilcox black/gold/white. `--gold` is the brand fill and always
   carries black text; `--accent` is gold that reads as text. Never put
   `--gold` text on white.
-- **Buttons are forest green** (2026-12-13, Ethan: "take button UI inspiration from there… one themed… don't overuse
-  it", from a calm green dashboard reference). Only real action buttons: `.btn`, the header's Sign in, the + button, the
-  countdown link and the home search button. Filled = `--bt` (#2f4a37) with cream text, 8px corners, a faint lit top
-  edge; `.btn.ghost` = a hairline outline in the same green; danger stays red; night = sage (#a9c09c) with dark ink.
-  Chips, tabs and segmented choices stay ink, so green means "do this". Block "Buttons, one theme" at the end of
-  style.css (`:root:root` to beat the older night-mode lists).
+- **Buttons are a muted Wilcox gold** (2026-12-13, Ethan: a calm-dashboard reference, "take inspiration from the styles,
+  not the color… don't use green… the yellow, 暖色, match our school color, but don't make it too bright"; a forest-green
+  version shipped and was replaced the same day). Only real action buttons: `.btn`, the header's Sign in, the + button,
+  the countdown link and the home search button. Filled = `--bt` (#cfa046, honey gold) with dark ink, 8px corners, a
+  faint lit top edge; `.btn.ghost` = a gold hairline with deep-ochre text `--bt-text` (gold never reads on white); danger
+  stays red; night = #d8b263 with dark ink. Chips, tabs and segmented choices stay ink, so gold means "do this". Block
+  "Buttons, one theme" at the end of style.css (`:root:root` to beat the older night-mode lists); it also defines the
+  warm `--wm-*` and card `--cz-*` tokens the cafeteria uses.
 - **Cache-busting:** build.py stamps every CSS/JS/data URL with a content hash
   and writes an import map for the JS modules. Always rebuild before pushing.
 - **Cafeteria menu** (`assets/js/menu.js`) is read live in the browser from the
@@ -1489,6 +1491,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   - **Redone 2026-12-13** (Ethan: "make the menu page better, including the menu section on the hero page"). The photo
     leads and the frames go: a dish is its photo, its name and two figures. Styles: the "Cafeteria, redone" block at the
     end of style.css (`.mz-*` for the page, `.cf-*` for the home card); the dead `.mn-day/.mn-card/.nm-*` rules were removed.
+    Then "Cafeteria, calm cards" (same day, the button reference's styles, not its colour) on top: dishes as soft
+    rounded white cards with a shadow, the week (and the home card's day tabs) as one segmented track with the chosen day
+    raised, calories as a honey pill, the sides in one card, warm tints for the Breakfast / Most days lines.
   - **Menu page.** Breakfast/Lunch and the week arrows, then the week as a ruled strip (big date, weekday, the day's
     headline dish; the chosen day has an ink rule on top, today a gold dot). The day's head gives lunch's times and,
     today, "in 2 hr" / "on now". The changing dishes are photo cards with no frame (photo 4:3, name, cal · protein);
