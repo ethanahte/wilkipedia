@@ -9,7 +9,7 @@ import { esc, lessMotion } from './ui.js';
 // and its "definition" the English, so both sides are big, a Listen button reads the word aloud (the browser's own
 // voice, L key), "English first" turns the cards round, and the units are chapters ("Capítulo 1 · Días inolvidables").
 let VOICE = null;
-function pickVoice(lang) {
+export function pickVoice(lang) {
   if (!('speechSynthesis' in window)) return;
   const pick = () => { const vs = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang));
     VOICE = vs.find((v) => /-(MX|US)/i.test(v.lang)) || vs[0] || null; };
@@ -18,13 +18,38 @@ function pickVoice(lang) {
 // "el / la abogado(a)" -> "el abogado", "resolver (o → ue)" -> "resolver", "juntos, -as" -> "juntos"
 const spoken = (t) => t.replace(/el \/ la /g, 'el ').replace(/\([^)]*(→|gerund|\bie\b|\bue\b|\bzc\b)[^)]*\)/g, '').replace(/(\S)\(a\)/g, '$1')
   .replace(/\s\(-a\)/g, '').replace(/,\s*-as?\b/g, '').replace(/,\s*pl\..*$/, '').replace(/[()]/g, '').replace(/\s*\/\s*/g, ', ').replace(/\s+/g, ' ').trim();
-function speak(term, lang) {
+export function speak(term, lang) {
   if (!('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(spoken(term)); u.lang = VOICE?.lang || lang; if (VOICE) u.voice = VOICE; u.rate = 0.9;
   speechSynthesis.speak(u);
 }
 const SPK = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+
+// "Definition first" (Ethan 2026-12-14: "you get the def and hide the vocab"): the definition is the front, the term
+// and the example (which often names it) the back. The term is blanked out of the definition so it doesn't give itself away.
+export const blank = (html, term) => {
+  const words = term.replace(/\s*\(.*?\)\s*/g, ' ').trim(), alt = (term.match(/\(([^)]+)\)/) || [])[1];
+  const pats = [words, alt].filter((w) => w && w.length > 2).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
+  if (!pats.length) return html;
+  const re = new RegExp(`\\b(?:${pats.join('|')})(?:s|es|'s)?\\b`, 'gi');
+  return html.split(/(<[^>]+>)/).map((part) => part.startsWith('<') ? part : part.replace(re, '<span class="fc-blank">_____</span>')).join('');
+};
+
+// Each unit's short and long name ("Unit 1", "Biological Bases of Behavior"; "Capítulo 1", "Días inolvidables") and the
+// deck's span ("Units 0–2", "Capítulos 1–6"), shared with the quiz.
+export function unitLabels(cards, units, lang) {
+  const unum = units.map((u, i) => { const t = cards.find((c) => c[2] === i && /^\d+\./.test(c[3])); return t ? parseInt(t[3], 10) : null; });
+  const nums = unum.filter((n) => n != null);
+  const [U1, U2] = lang ? ['Capítulo', 'Capítulos'] : ['Unit', 'Units'];
+  const span = nums.length ? (Math.min(...nums) === Math.max(...nums) ? `${U1} ${nums[0]}` : `${U2} ${Math.min(...nums)}–${Math.max(...nums)}`) : 'All units';
+  const uname = (u, i) => {
+    const [a, b] = u.split(' · ');
+    if (/^(unit|cap)/i.test(a)) return [a, b || ''];
+    return unum[i] != null ? [`Unit ${unum[i]}`, b ? `${b}` : a] : [b || a, b ? a : ''];
+  };
+  return { span, uname };
+}
 
 export function mountCards({ cards, units, KEY, onKnown, lang }) {
   if (lang) pickVoice(lang);
@@ -36,17 +61,8 @@ export function mountCards({ cards, units, KEY, onKnown, lang }) {
   const unitEl = document.getElementById('fc-units'), topicEl = document.getElementById('fc-topics');
   const deck = document.getElementById('fc-deck'), list = document.getElementById('fc-list'), setH = document.getElementById('fc-set-h');
 
-  // each unit's number, from its topics ("0.3 Sampling" is in Unit 0), so every card reads "Unit N" and the first one
-  // says which units the deck has ("Units 0–2"), not "All units" (Ethan 2026-12-14: people took it for the whole course)
-  const unum = units.map((u, i) => { const t = cards.find((c) => c[2] === i && /^\d+\./.test(c[3])); return t ? parseInt(t[3], 10) : null; });
-  const nums = unum.filter((n) => n != null);
-  const [U1, U2] = lang ? ['Capítulo', 'Capítulos'] : ['Unit', 'Units'];
-  const span = nums.length ? (Math.min(...nums) === Math.max(...nums) ? `${U1} ${nums[0]}` : `${U2} ${Math.min(...nums)}–${Math.max(...nums)}`) : 'All units';
-  const uname = (u, i) => {
-    const [a, b] = u.split(' · ');
-    if (/^(unit|cap)/i.test(a)) return [a, b || ''];
-    return unum[i] != null ? [`Unit ${unum[i]}`, b ? `${b}` : a] : [b || a, b ? a : ''];
-  };
+  // units are named by number (Ethan 2026-12-14: "Units 0–2", never "All units")
+  const { span, uname } = unitLabels(cards, units, lang);
   const inSet = () => cards.filter((c) => (st.unit === 'all' || c[2] === st.unit) && (st.topic === 'all' || c[3] === st.topic));
   const topicName = (t) => { const m = t.match(/^([\d.]+)\s+(.*)$/); return m ? [m[1], m[2]] : ['', t]; };
 
@@ -73,15 +89,6 @@ export function mountCards({ cards, units, KEY, onKnown, lang }) {
     }).join('');
   }
 
-  // "Definition first" (Ethan 2026-12-14: "you get the def and hide the vocab"): the definition is the front, the term
-  // and the example (which often names it) the back. The term is blanked out of the definition so it doesn't give itself away.
-  const blank = (html, term) => {
-    const words = term.replace(/\s*\(.*?\)\s*/g, ' ').trim(), alt = (term.match(/\(([^)]+)\)/) || [])[1];
-    const pats = [words, alt].filter((w) => w && w.length > 2).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
-    if (!pats.length) return html;
-    const re = new RegExp(`\\b(?:${pats.join('|')})(?:s|es|'s)?\\b`, 'gi');
-    return html.split(/(<[^>]+>)/).map((part) => part.startsWith('<') ? part : part.replace(re, '<span class="fc-blank">_____</span>')).join('');
-  };
   function face(c) {
     const [, term, , topic, def, ex, mine] = c;
     const isK = known.has(term);

@@ -731,7 +731,7 @@ def _tool_card(m, href, kicker="Study tool · interactive"):
     terms = sum(1 for d in m["defs"] if d[3] == "term")
     return (f'<a class="tool-feature" href="{href}"><span class="tf-art" aria-hidden="true">{TOOL_ART}</span>'
             f'<span class="tf-text"><span class="tf-kicker">{e(kicker)}</span><span class="tf-title">{e(m["title"])}</span>'
-            f'<span class="tf-note">{terms} {"words" if m.get("lang") else "terms"} from {e(m["covers"])}, as flashcards by {"chapter" if m.get("lang") else "unit"} and as a map.</span>'
+            f'<span class="tf-note">{terms} {"words" if m.get("lang") else "terms"} from {e(m["covers"])}, as flashcards by {"chapter" if m.get("lang") else "unit"}, a quiz and a map.</span>'
             f'<span class="tf-who">By {e(m["by"])} · {e(_long_date(m["made"]))}</span></span>'
             f'<span class="tf-go">Study the cards →</span></a>')
 
@@ -831,6 +831,7 @@ def build_vocab_maps(depts, courses):
 </header>
 <div class="vm-tabs" role="tablist" aria-label="View">
   <button type="button" role="tab" id="vt-cards" aria-controls="vp-cards" aria-selected="true">Flashcards</button>
+  <button type="button" role="tab" id="vt-quiz" aria-controls="vp-quiz" aria-selected="false">Quiz</button>
   <button type="button" role="tab" id="vt-map" aria-controls="vp-map" aria-selected="false">Map</button>
 </div>
 <section id="vp-cards" role="tabpanel" aria-labelledby="vt-cards" class="fc">
@@ -841,6 +842,7 @@ def build_vocab_maps(depts, courses):
   <ul class="fc-list" id="fc-list"></ul>
   {src}
 </section>
+<section id="vp-quiz" role="tabpanel" aria-labelledby="vt-quiz" class="qz" hidden></section>
 <section id="vp-map" role="tabpanel" aria-labelledby="vt-map" hidden>
 <div class="vm-bar">
   <div class="vm-search"><label class="sr" for="vm-q">Find a term</label><input id="vm-q" type="search" placeholder="Find a term, e.g. {eg}" autocomplete="off" aria-controls="vm-results"><ul id="vm-results" hidden></ul></div>

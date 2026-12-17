@@ -178,7 +178,13 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   ("Capítulo 1 · Días inolvidables"), topics the list's own sections numbered by chapter ("1.3 para hablar de camping"),
   the "definition" the English. The card shows the Spanish and the English both big, a Listen button (the browser's own
   Spanish voice, L key; `spoken()` drops "el / la", stem changes and "-a" endings), "English first" in place of
-  Definition first, no source line. Map colours go up to `.u5`. Cards come from
+  Definition first, no source line. Map colours go up to `.u5`.
+  **Quiz tab** (`vocabquiz.js`, `#quiz`, Ethan 2026-12-17: "quiz mcq for both… def choose vocab and the other way
+  around"): pick units/chapters, Definition → Term, Term → Definition or Mixed (English/Español in a language deck), and
+  10/20/30/All. Four choices; wrong ones come from the same topic, then the same unit, never one that would also be right
+  (in a language deck, no shared English meaning: el compás / el ritmo). The term is blanked out of definitions shown.
+  Keys 1–4, Enter. The end lists what you missed with "Retry the N you missed". It doesn't touch the "I know it" list.
+  The setup is kept in localStorage `wilkipedia-vocab-<slug>-quiz`. Styles: "Vocabulary quiz" at the end of style.css. Cards come from
   `vocab_cards()` in build.py: the definition is the notes' text, the example is the notes' own "Example: …" when there
   is one, else one from `data/vocab/examples/<slug>.json` (written for Wilkipedia, marked ◦ on the card; the folder
   keeps it out of `vocab_maps()`). Styles: "Vocabulary flashcards" at the end of style.css. The guides below are grouped by Type (`RES_GROUPS`: Study guides,

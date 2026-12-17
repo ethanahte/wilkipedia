@@ -7,6 +7,7 @@
 
 import { initHeader, $, esc, lessMotion, toast } from './ui.js';
 import { mountCards } from './flashcards.js';
+import { mountQuiz } from './vocabquiz.js';
 
 initHeader();                          // header, theme and account; the map needs no account
 const data = JSON.parse($('#page-data').textContent);
@@ -399,12 +400,16 @@ function startMap() {
   document.fonts?.ready.then(() => { FAM = getComputedStyle(document.body).fontFamily; mcache.clear(); render(); fitAll(true); });
 }
 const deck = data.cards ? mountCards({ cards: data.cards, units: data.units, KEY, lang: data.lang }) : null;
-const TABS = { cards: [$('#vt-cards'), $('#vp-cards')], map: [$('#vt-map'), $('#vp-map')] };
+let quiz = false;   // the quiz is drawn the first time its tab is opened
+const TABS = { cards: [$('#vt-cards'), $('#vp-cards')], quiz: [$('#vt-quiz'), $('#vp-quiz')], map: [$('#vt-map'), $('#vp-map')] };
 function show(which, push) {
   for (const [k, [t, p]] of Object.entries(TABS)) { t.setAttribute('aria-selected', String(k === which)); p.hidden = k !== which; }
-  if (which === 'map') startMap(); else deck?.refresh();
-  if (push) history.replaceState(null, '', which === 'map' ? '#map' : location.pathname + location.search);
+  if (which === 'map') startMap();
+  else if (which === 'quiz') { if (!quiz && data.cards) { mountQuiz({ cards: data.cards, units: data.units, KEY, lang: data.lang, el: $('#vp-quiz') }); quiz = true; } }
+  else deck?.refresh();
+  if (push) history.replaceState(null, '', which === 'cards' ? location.pathname + location.search : '#' + which);
 }
 TABS.cards[0].onclick = () => show('cards', true);
 TABS.map[0].onclick = () => show('map', true);
-show(location.hash === '#map' ? 'map' : 'cards');
+TABS.quiz[0].onclick = () => show('quiz', true);
+show(location.hash === '#map' ? 'map' : location.hash === '#quiz' ? 'quiz' : 'cards');
