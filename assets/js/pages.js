@@ -335,7 +335,7 @@ function glance() {
   const paint = () => {
     // your class when your schedule knows it (mine.js #my-now), else the bell's period
     const mine = $('#my-now:not([hidden]) span');
-    const now = (mine?.textContent || $('#bell .bell-status')?.textContent || '').replace(/\s+/g, ' ').replace(/^(Now:|You’re in)\s*/, '').trim();
+    const now = (mine?.textContent || $('#bell .bn')?.dataset.glance || '').replace(/\s+/g, ' ').replace(/^(Now:|You’re in)\s*/, '').trim();
     const dish = $('#next-meal .cf-dishes .cf-name');   // lunch, never breakfast
     const meal = dish && $('#next-meal .cf-days [aria-selected="true"]')?.textContent.trim();
     const guide = $('#home-guides .hg-row');

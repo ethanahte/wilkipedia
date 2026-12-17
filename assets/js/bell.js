@@ -52,36 +52,76 @@ const left = (n) => (n >= 60 ? `${Math.floor(n / 60)} ${t('hr')} ${n % 60} ${t('
 
 const mineOf = (mine, name) => { const p = (/\d/.exec(name) || [])[0], v = mine && p && mine[p];
   return v ? `<em class="bell-mine${v === 'No class' ? ' none' : ''}">${esc(v)}</em>` : ''; };
+// "4th Period final" → "P4", "Period 3 + announcements" → "P3": the ruler's cells are narrow (the full name is the title)
+const tag = (name) => { const m = name.match(/^(?:(\d)(?:st|nd|rd|th) Period|Period (\d))/);
+  return m ? `P${m[1] || m[2]}` : periodName(name.replace(/ \+ announcements/, '')); };
+// the time left set big: "1 hr 19 min" with the units small
+const bigLeft = (n) => (n >= 60 ? `<b>${Math.floor(n / 60)}</b><i>${t('hr')}</i> <b>${n % 60}</b><i>${t('min')}</i>` : `<b>${n}</b><i>${t('min')}</i>`);
+
+// The home page's bell (2026-12-17, Ethan: "good design but easy to miss"): a readout that says what's on and
+// how long is left in big type, with a bar for how far through the period you are, then the day as a ruler
+// (thick cells, the current one filling up, short names and start times).
 function stripHtml(bell, now, mine = null) {
   const plan = dayPlan(bell, now);
-  let head, status, chips = '';
+  const tidy = (p) => p.label.replace(/^\w+(\/\w+)? · /, '');
+  let head, kicker = '', title = '', sub = '', count = '', countLabel = '', prog = null, glance = '', ruler = '';
   if (plan.periods) {
-    const w = where(plan, now);
-    head = translating ? esc(dayName(now)) : `${esc(dayName(now))} · ${esc(plan.label.replace(/^\w+(\/\w+)? · /, ''))}`;
-    status = w.state === 'during' ? `<b>${t('Now')}: ${esc(periodName(w.cur[0]))}</b> · ${t('ends {t}', { t: clock(w.cur[2]) })} <span class="bell-left">${t('{t} left', { t: left(w.left) })}</span>`
-      : w.state === 'passing' ? `<b>${t('Passing period')}</b> · ${esc(periodName(w.next[0]))} ${t('starts {t}', { t: clock(w.next[1]) })} <span class="bell-left">${t('in {t}', { t: left(w.left) })}</span>`
-      : w.state === 'before' ? `<b>${t('School starts')} ${clock(w.next[1])}</b> <span class="bell-left">${t('in {t}', { t: left(w.left) })}</span>`
-      : null;
-    if (w.state === 'after') {
+    const w = where(plan, now), m = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+    head = translating ? esc(dayName(now)) : `${esc(dayName(now))} · ${esc(tidy(plan))}`;
+    const then = (n) => (n ? ` · ${t('then')} ${esc(periodName(n[0].replace(/ \+ announcements/, '')))}` : ` · ${t('then school’s out')}`);
+    if (w.state === 'during') {
+      kicker = t('Now'); title = esc(periodName(w.cur[0].replace(/ \+ announcements/, '')));
+      sub = `${clock(w.cur[1])}–${clock(w.cur[2])}${then(w.next)}`;
+      count = bigLeft(w.left); countLabel = t('left · ends {t}', { t: clock(w.cur[2]) });
+      prog = (m - mins(w.cur[1])) / (mins(w.cur[2]) - mins(w.cur[1]));
+      glance = `${periodName(w.cur[0].replace(/ \+ announcements/, ''))} · ${t('{t} left', { t: left(w.left) })}`;
+    } else if (w.state === 'passing') {
+      kicker = t('Passing period'); title = `${t('Next')}: ${esc(periodName(w.next[0].replace(/ \+ announcements/, '')))}`;
+      sub = `${clock(w.next[1])}–${clock(w.next[2])}`;
+      count = bigLeft(w.left); countLabel = t('to the bell');
+      const a = mins(plan.periods[w.i - 1][2]), b = mins(w.next[1]); prog = (m - a) / Math.max(1, b - a);
+      glance = `${t('Passing period')} · ${periodName(w.next[0])} ${t('in {t}', { t: left(w.left) })}`;
+    } else if (w.state === 'before') {
+      kicker = t('Before school'); title = `${t('First bell')} ${clock(w.next[1])}`;
+      sub = esc(periodName(w.next[0].replace(/ \+ announcements/, '')));
+      count = bigLeft(w.left); countLabel = t('to the first bell');
+      glance = `${t('School starts')} ${clock(w.next[1])} · ${t('in {t}', { t: left(w.left) })}`;
+    } else {
       const [d, p] = nextSchoolDay(bell, now);
-      status = `<b>${t('School’s out.')}</b>${d ? ` ${t('Next')}: ${esc(dayName(d))}${p.periods ? `, ${t('first bell {t}', { t: clock(p.periods[0][1]) })}` : ''}` : ''}`;
+      kicker = t('After school'); title = t('School’s out');
+      sub = d ? `${t('Next')}: ${esc(dayName(d))}${p.periods ? ` · ${t('first bell {t}', { t: clock(p.periods[0][1]) })}` : ''}` : '';
+      glance = t('School’s out');
     }
-    chips = plan.periods.map(([name, a, b], i) => `<li class="${w.i === i ? 'on' : ''}${w.state === 'after' || (w.i ?? 99) > i ? ' done' : ''}">
-      <span>${esc(periodName(name.replace(/ \+ announcements/, '')))}${/announcements/.test(name) ? '+' : ''}</span><small>${clock(a)}–${clock(b)}</small>${mineOf(mine, name)}</li>`).join('');
+    ruler = plan.periods.map(([name, a, b], i) => {
+      const on = w.state === 'during' && w.i === i, done = w.state === 'after' || m >= mins(b);
+      const fill = on ? prog : done ? 1 : 0;
+      return `<li class="${on ? 'on' : ''}${done ? ' past' : ''}${/lunch|brunch/i.test(name) ? ' meal' : ''}" title="${esc(periodName(name))} · ${clock(a)}–${clock(b)}">
+        <span class="br-bar"><i style="width:${(fill * 100).toFixed(1)}%"></i></span><span class="br-n">${esc(tag(name))}</span><small>${clock(a)}</small>${mineOf(mine, name)}</li>`;
+    }).join('');
   } else {
     const [d, p] = nextSchoolDay(bell, now);
-    head = `${esc(dayName(now))}`;
-    status = plan.adjusted
-      ? `<b>Adjusted schedule today:</b> ${esc(plan.adjusted)}. <a href="${esc(bell.source)}" target="_blank" rel="noopener">Official times ↗</a>`
-      : `<b>${t('No school')}${plan.off === 'Weekend' ? '' : ` · ${esc(plan.off)}`}</b>${d ? ` · ${t('Next')}: ${esc(dayName(d))}${p.periods ? `, ${t('first bell {t}', { t: clock(p.periods[0][1]) })}` : ''}` : ''}`;
+    head = esc(dayName(now));
+    if (plan.adjusted) {
+      kicker = t('Adjusted schedule'); title = esc(plan.adjusted);
+      sub = `${t('The school hasn’t posted times.')} <a href="${esc(bell.source)}" target="_blank" rel="noopener">${t('Official page')} ↗</a>`;
+      glance = t('Adjusted schedule');
+    } else {
+      kicker = t('No school'); title = plan.off === 'Weekend' ? t('Enjoy the weekend') : esc(plan.off);
+      sub = d ? `${t('Next')}: ${esc(dayName(d))}, ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}${p.periods ? ` · ${t('first bell {t}', { t: clock(p.periods[0][1]) })}` : ''}` : '';
+      glance = `${t('No school')}${plan.off === 'Weekend' ? '' : ` · ${plan.off}`}`;
+    }
   }
-  return `<div class="bell-top">
-      <div class="bell-text"><span class="bell-day" translate="no">${t('Bell schedule')} · ${head}</span><span class="bell-status" translate="no">${status}</span></div>
+  return `<div class="bell-top"><span class="bell-day" translate="no">${t('Bell schedule')} · ${head}</span>
       <a class="bell-more" href="${root}bell/" translate="no">${t('Full schedule')} →</a></div>
-    ${chips ? `<ol class="bell-chips" translate="no">${chips}</ol>` : ''}`;
+    <div class="bn${count ? '' : ' quiet'}" translate="no" data-glance="${esc(glance)}">
+      <div class="bn-what"><p class="bn-k"><i class="bn-dot" aria-hidden="true"></i>${kicker}</p><p class="bn-title">${title}</p>${sub ? `<p class="bn-sub">${sub}</p>` : ''}</div>
+      ${count ? `<p class="bn-left" role="timer"><span class="bn-num">${count}</span><span class="bn-unit">${countLabel}</span></p>` : ''}
+      ${prog !== null ? `<span class="bn-prog" role="img" aria-label="${Math.round(prog * 100)}%"><i style="width:${(Math.max(0, Math.min(1, prog)) * 100).toFixed(1)}%"></i></span>` : ''}
+    </div>
+    ${ruler ? `<ol class="bell-ruler" translate="no" aria-label="${t('Today’s periods')}">${ruler}</ol>` : ''}`;
 }
 
-// The strip on the home page. Re-renders every 30 s so "now" stays true.
+// The strip on the home page. Re-renders every 15 s so "now" and the minutes left stay true.
 // mine: {period: class name} from your schedule (mine.js myLabels), shown under each period; set it later with
 // the returned label(), which repaints at once.
 export async function mountBellStrip(el, { expandable = true, mine = null } = {}) {
@@ -90,11 +130,11 @@ export async function mountBellStrip(el, { expandable = true, mine = null } = {}
     el.innerHTML = stripHtml(bell, new Date(), mine);
     if (!expandable) $('.bell-more', el).remove();
     // centre the current period in its own row, without moving the page
-    const row = $('.bell-chips', el), on = row && $('.on', row);
+    const row = $('.bell-ruler', el), on = row && $('.on', row);
     if (on) row.scrollLeft = on.offsetLeft - row.clientWidth / 2 + on.clientWidth / 2;
   };
   paint();
-  setInterval(paint, 30000);
+  setInterval(paint, 15000);
   return { label(m) { mine = m; paint(); } };
 }
 

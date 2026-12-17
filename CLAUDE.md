@@ -1822,8 +1822,10 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     glance" frosted line (now · lunch · newest guide) filled by `glance()` in pages.js from the bell strip, the
     cafeteria and the guide list as they render (MutationObserver; nothing fetched twice). Then `.hx-sheet`, one
     ivory sheet on a Swiss grid of `.hs-row`s, a sticky label column (italic serif numeral + small-cap title) and
-    content: 01 Today (the bell strip as a ruler of periods: a 3px line per period, the current one in the page
-    tone; the cafeteria with each dish on a Morandi circle), 02 Study guides (count in the label, finder, a
+    content: 01 Today (the bell strip: since 2026-12-17, Ethan: "easy to miss", a readout on a tint of the page tone
+    with what's on in large type, the time left set big, a bar for how far through the period, then a ruler of
+    thick cells, P1…P7 with start times, the current one filling; `stripHtml` in bell.js, styles `.bn-*`/`.bell-ruler`;
+    the cover's "Now" reads `.bn[data-glance]`; the cafeteria with each dish on a Morandi circle), 02 Study guides (count in the label, finder, a
     numbered index of the 5 newest, links), 03 Recently added (four ruled columns). homemotion.js's reveal (fade to the
     background at the very bottom) is switched off (`reveal = false`, Ethan 2026-10-24: "a bit unnecessary"); the pull stays. `--hx-pad` lines the cover up with the header. Plain
     background: the cover is ink on paper. Styles: "The home page as an editorial front page".
