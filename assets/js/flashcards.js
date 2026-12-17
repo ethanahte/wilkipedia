@@ -5,7 +5,29 @@
 
 import { esc, lessMotion } from './ui.js';
 
-export function mountCards({ cards, units, KEY, onKnown }) {
+// A language deck (`lang`, Spanish 3 first, Ethan 2026-12-17: "like the psych one"): the term is a word in that language
+// and its "definition" the English, so both sides are big, a Listen button reads the word aloud (the browser's own
+// voice, L key), "English first" turns the cards round, and the units are chapters ("Capítulo 1 · Días inolvidables").
+let VOICE = null;
+function pickVoice(lang) {
+  if (!('speechSynthesis' in window)) return;
+  const pick = () => { const vs = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang));
+    VOICE = vs.find((v) => /-(MX|US)/i.test(v.lang)) || vs[0] || null; };
+  pick(); speechSynthesis.addEventListener?.('voiceschanged', pick);
+}
+// "el / la abogado(a)" -> "el abogado", "resolver (o → ue)" -> "resolver", "juntos, -as" -> "juntos"
+const spoken = (t) => t.replace(/el \/ la /g, 'el ').replace(/\([^)]*(→|gerund|\bie\b|\bue\b|\bzc\b)[^)]*\)/g, '').replace(/(\S)\(a\)/g, '$1')
+  .replace(/\s\(-a\)/g, '').replace(/,\s*-as?\b/g, '').replace(/,\s*pl\..*$/, '').replace(/[()]/g, '').replace(/\s*\/\s*/g, ', ').replace(/\s+/g, ' ').trim();
+function speak(term, lang) {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(spoken(term)); u.lang = VOICE?.lang || lang; if (VOICE) u.voice = VOICE; u.rate = 0.9;
+  speechSynthesis.speak(u);
+}
+const SPK = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+
+export function mountCards({ cards, units, KEY, onKnown, lang }) {
+  if (lang) pickVoice(lang);
   const load = () => { try { return new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { return new Set(); } };
   let known = load();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...known])); } catch { /* storage blocked */ } onKnown?.(); };
@@ -18,10 +40,11 @@ export function mountCards({ cards, units, KEY, onKnown }) {
   // says which units the deck has ("Units 0–2"), not "All units" (Ethan 2026-12-14: people took it for the whole course)
   const unum = units.map((u, i) => { const t = cards.find((c) => c[2] === i && /^\d+\./.test(c[3])); return t ? parseInt(t[3], 10) : null; });
   const nums = unum.filter((n) => n != null);
-  const span = nums.length ? (Math.min(...nums) === Math.max(...nums) ? `Unit ${nums[0]}` : `Units ${Math.min(...nums)}–${Math.max(...nums)}`) : 'All units';
+  const [U1, U2] = lang ? ['Capítulo', 'Capítulos'] : ['Unit', 'Units'];
+  const span = nums.length ? (Math.min(...nums) === Math.max(...nums) ? `${U1} ${nums[0]}` : `${U2} ${Math.min(...nums)}–${Math.max(...nums)}`) : 'All units';
   const uname = (u, i) => {
     const [a, b] = u.split(' · ');
-    if (/^unit/i.test(a)) return [a, b || ''];
+    if (/^(unit|cap)/i.test(a)) return [a, b || ''];
     return unum[i] != null ? [`Unit ${unum[i]}`, b ? `${b}` : a] : [b || a, b ? a : ''];
   };
   const inSet = () => cards.filter((c) => (st.unit === 'all' || c[2] === st.unit) && (st.topic === 'all' || c[3] === st.topic));
@@ -62,6 +85,19 @@ export function mountCards({ cards, units, KEY, onKnown }) {
   function face(c) {
     const [, term, , topic, def, ex, mine] = c;
     const isK = known.has(term);
+    if (lang) {
+      const tag = isK ? '<span class="fc-known">Known</span>' : '';
+      const top = `<span class="fc-topic">${esc(topicName(topic).join(' '))}</span>${tag}`;
+      const word = `<span class="fc-term" lang="${lang}" translate="no">${esc(term)}</span><button type="button" class="fc-say" data-act="say" aria-label="Listen to ${esc(term)}">${SPK} Listen</button>`;
+      const en = `<span class="fc-term fc-en">${def.replace(/<\/?p>/g, '')}</span>`;
+      const [f, b] = st.defFirst ? [en, word] : [word, en];
+      return `<div class="fc-card fc-lang${st.flipped ? ' flipped' : ''}" id="fc-card" role="button" tabindex="0" aria-label="${st.flipped ? 'Showing the answer' : 'Flip for the answer'}">
+      <div class="fc-inner">
+        <div class="fc-face fc-front" aria-hidden="${st.flipped}">${top}${f}<span class="fc-hint">Tap to flip</span></div>
+        <div class="fc-face fc-back" aria-hidden="${!st.flipped}">${top}${b}<span class="fc-hint">Tap to flip back</span></div>
+      </div>
+    </div>`;
+    }
     const exHtml = ex ? `<div class="fc-ex"><span class="fc-lab">Example${mine ? ' <i title="Added by Wilkipedia">◦</i>' : ''}</span><p>${esc(ex)}</p></div>` : '';
     if (st.defFirst) return `<div class="fc-card fc-rev${st.flipped ? ' flipped' : ''}" id="fc-card" role="button" tabindex="0" aria-label="${st.flipped ? esc(term) : 'Definition. Flip for the term'}">
       <div class="fc-inner">
@@ -122,7 +158,7 @@ export function mountCards({ cards, units, KEY, onKnown }) {
       <div class="fc-opts">
         <button type="button" class="fc-opt" data-act="shuffle" aria-pressed="${st.shuffle}">Shuffle</button>
         <button type="button" class="fc-opt" data-act="hide" aria-pressed="${st.hide}">Hide known</button>
-        <button type="button" class="fc-opt" data-act="deffirst" aria-pressed="${st.defFirst}">Definition first</button>
+        <button type="button" class="fc-opt" data-act="deffirst" aria-pressed="${st.defFirst}">${lang ? 'English first' : 'Definition first'}</button>
       </div>
       <div class="fc-bar" aria-hidden="true"><i style="width:${((st.i + 1) / n) * 100}%"></i></div>`;
     if (dir && !lessMotion()) document.getElementById('fc-card').animate(
@@ -165,7 +201,8 @@ export function mountCards({ cards, units, KEY, onKnown }) {
     const a = e.target.closest('[data-act]')?.dataset.act;
     if (!a) { if (e.target.closest('#fc-card')) flip(); return; }
     const c = cards[st.order[st.i]];
-    if (a === 'prev') go(-1);
+    if (a === 'say') speak(c[1], lang);
+    else if (a === 'prev') go(-1);
     else if (a === 'next') go(1);
     else if (a === 'know') { mark(c[1], true); paintUnits(); paintList(); go(1); }
     else if (a === 'learning-one') { mark(c[1], false); paintUnits(); paintList(); go(1); }
@@ -193,6 +230,7 @@ export function mountCards({ cards, units, KEY, onKnown }) {
     else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
     else if ((e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown') && !tg.closest('button:not(#fc-card), a')) { e.preventDefault(); flip(); }
     else if (e.key === 'Enter' && tg.id === 'fc-card') { e.preventDefault(); flip(); }
+    else if (lang && (e.key === 'l' || e.key === 'L')) { const c = cards[st.order[st.i]]; if (c && !st.done) speak(c[1], lang); }
   });
   // a sideways swipe on the card moves to the next or previous one
   let sx = null;

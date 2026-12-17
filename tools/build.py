@@ -731,7 +731,7 @@ def _tool_card(m, href, kicker="Study tool · interactive"):
     terms = sum(1 for d in m["defs"] if d[3] == "term")
     return (f'<a class="tool-feature" href="{href}"><span class="tf-art" aria-hidden="true">{TOOL_ART}</span>'
             f'<span class="tf-text"><span class="tf-kicker">{e(kicker)}</span><span class="tf-title">{e(m["title"])}</span>'
-            f'<span class="tf-note">{terms} terms from {e(m["covers"])}, as flashcards by unit and as a map.</span>'
+            f'<span class="tf-note">{terms} {"words" if m.get("lang") else "terms"} from {e(m["covers"])}, as flashcards by {"chapter" if m.get("lang") else "unit"} and as a map.</span>'
             f'<span class="tf-who">By {e(m["by"])} · {e(_long_date(m["made"]))}</span></span>'
             f'<span class="tf-go">Study the cards →</span></a>')
 
@@ -818,7 +818,10 @@ def build_vocab_maps(depts, courses):
         # which units these are, from their topics' numbers ("0.1 …" is Unit 0), so the page says "Units 0–2" rather than
         # "3 units" or "All units" when the set doesn't cover the whole course (Ethan 2026-12-14: people were confused)
         nums = sorted({int(t.group(1)) for cd in cards for t in [re.match(r"^(\d+)\.", cd[3] or "")] if t})
-        span = (f"Unit {nums[0]}" if len(nums) == 1 else f"Units {nums[0]}–{nums[-1]}") if nums else f"{len(units)} units"
+        u1, u2 = ("Capítulo", "Capítulos") if m.get("lang") else ("Unit", "Units")
+        span = (f"{u1} {nums[0]}" if len(nums) == 1 else f"{u2} {nums[0]}–{nums[-1]}") if nums else f"{len(units)} units"
+        src = "" if m.get("lang") else f'<p class="fc-src">Definitions: {e(m["by"])}’s notes, {e(_long_date(m["made"]))}. Examples marked ◦ were added by Wilkipedia. Check both against your class notes.</p>'
+        eg = "la brújula" if m.get("lang") == "es" else "hippocampus"
         page(path, m["title"], f"""
 {crumbs([("All classes", "../../../subjects/"), (dept_name[c["department"]], f"../../../subjects/{c['department']}/"), (c["name"], "../")], m["title"], path)}
 <header class="vm-head">
@@ -831,16 +834,16 @@ def build_vocab_maps(depts, courses):
   <button type="button" role="tab" id="vt-map" aria-controls="vp-map" aria-selected="false">Map</button>
 </div>
 <section id="vp-cards" role="tabpanel" aria-labelledby="vt-cards" class="fc">
-  <div class="fc-units" id="fc-units" role="group" aria-label="Unit"></div>
+  <div class="fc-units" id="fc-units" role="group" aria-label="{"Chapter" if m.get("lang") else "Unit"}"></div>
   <div class="fc-topics" id="fc-topics" role="group" aria-label="Topic"></div>
   <div class="fc-deck" id="fc-deck"></div>
   <h2 class="fc-h" id="fc-set-h">Terms in this set</h2>
   <ul class="fc-list" id="fc-list"></ul>
-  <p class="fc-src">Definitions: {e(m["by"])}’s notes, {e(_long_date(m["made"]))}. Examples marked ◦ were added by Wilkipedia. Check both against your class notes.</p>
+  {src}
 </section>
 <section id="vp-map" role="tabpanel" aria-labelledby="vt-map" hidden>
 <div class="vm-bar">
-  <div class="vm-search"><label class="sr" for="vm-q">Find a term</label><input id="vm-q" type="search" placeholder="Find a term, e.g. hippocampus" autocomplete="off" aria-controls="vm-results"><ul id="vm-results" hidden></ul></div>
+  <div class="vm-search"><label class="sr" for="vm-q">Find a term</label><input id="vm-q" type="search" placeholder="Find a term, e.g. {eg}" autocomplete="off" aria-controls="vm-results"><ul id="vm-results" hidden></ul></div>
   <button class="btn ghost small" type="button" id="vm-open">Open everything</button>
   <button class="btn ghost small" type="button" id="vm-close">Close to groups</button>
   <button class="btn ghost small" type="button" id="vm-fit">Fit to screen</button>
@@ -856,9 +859,9 @@ def build_vocab_maps(depts, courses):
 <details class="vm-list"><summary>Every term as a list</summary>{_outline_list(m["outline"])}</details>
 </section>
 <p class="gl-acts"><a class="add-link" href="../#s-resources">More {e(c["name"])} study guides →</a></p>""",
-             desc=f"{m['title']}: {len(cards)} terms from {m['covers']} as flashcards by unit, each with its definition and an example, and as a map. Made by a Wilcox student.",
+             desc=(f"{m['title']}: {len(cards)} words from {m['covers']} as flashcards by chapter, Spanish and English, and as a map. Made by a Wilcox student." if m.get("lang") else f"{m['title']}: {len(cards)} terms from {m['covers']} as flashcards by unit, each with its definition and an example, and as a map. Made by a Wilcox student."),
              active="subjects/", script="vocabmap.js",
-             data={"course": slug, "outline": m["outline"], "xlinks": m["xlinks"], "defs": m["defs"], "cards": cards, "units": units})
+             data={"course": slug, "outline": m["outline"], "xlinks": m["xlinks"], "defs": m["defs"], "cards": cards, "units": units, "lang": m.get("lang")})
 
 
 def build_teachers(teachers, courses):

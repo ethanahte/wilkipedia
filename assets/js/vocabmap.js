@@ -398,7 +398,7 @@ function startMap() {
   render(); fitAll(true);
   document.fonts?.ready.then(() => { FAM = getComputedStyle(document.body).fontFamily; mcache.clear(); render(); fitAll(true); });
 }
-const deck = data.cards ? mountCards({ cards: data.cards, units: data.units, KEY }) : null;
+const deck = data.cards ? mountCards({ cards: data.cards, units: data.units, KEY, lang: data.lang }) : null;
 const TABS = { cards: [$('#vt-cards'), $('#vp-cards')], map: [$('#vt-map'), $('#vp-map')] };
 function show(which, push) {
   for (const [k, [t, p]] of Object.entries(TABS)) { t.setAttribute('aria-selected', String(k === which)); p.hidden = k !== which; }

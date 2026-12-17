@@ -173,6 +173,12 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   `mountCards`); the map is the second tab (`#map`), drawn the first time it's shown. Units are cards with a known meter,
   topics are chips, one card flips (click, Space; ← → and a swipe move), "Still learning" / "I know it" share the map's
   `wilkipedia-vocab-<slug>` list, Shuffle and Hide known, then "Terms in this set" as rows. The deck remembers where you were (unit, topic, Shuffle, Hide known, its order and the card) in localStorage `wilkipedia-vocab-<slug>-place`, so leaving the page and coming back carries on (Ethan 2026-12-14). **Definition first** (`defFirst`, same day) turns the cards round: the definition on the front with the term blanked out of it (`blank()`: the term, or the short form in its brackets, plus plurals), the term and example on the back. Units are named by number from their topics (`0.1 …` is Unit 0, so Research methods reads "Unit 0"), and the first card and the page head say which units the deck has ("Units 0–2"), never "All units" (Ethan, same day: people took it for the whole course). Cards come from
+  **Language decks** (`"lang": "es"` in the data file; Spanish 3 first, Ethan 2026-12-17: "like the psych one"):
+  `data/vocab/spanish-3.json`, 410 words from the Auténtico Level 3 chapter lists, Capítulos 1–6. Units are chapters
+  ("Capítulo 1 · Días inolvidables"), topics the list's own sections numbered by chapter ("1.3 para hablar de camping"),
+  the "definition" the English. The card shows the Spanish and the English both big, a Listen button (the browser's own
+  Spanish voice, L key; `spoken()` drops "el / la", stem changes and "-a" endings), "English first" in place of
+  Definition first, no source line. Map colours go up to `.u5`. Cards come from
   `vocab_cards()` in build.py: the definition is the notes' text, the example is the notes' own "Example: …" when there
   is one, else one from `data/vocab/examples/<slug>.json` (written for Wilkipedia, marked ◦ on the card; the folder
   keeps it out of `vocab_maps()`). Styles: "Vocabulary flashcards" at the end of style.css. The guides below are grouped by Type (`RES_GROUPS`: Study guides,

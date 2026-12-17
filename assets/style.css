@@ -6029,3 +6029,14 @@ html[data-motion="reduce"] .bn-dot { animation: none; } html[data-motion="reduce
   .bell-ruler li.meal { flex-grow: 1.15; }
   .br-n { text-overflow: clip; }
 }
+/* ══ Language flashcards (Spanish 3, 2026-12-17, Ethan: "like the psych one"): the word and its English are both short,
+   so both sides are big; a Listen pill under the word. Map colours for chapters 4–6 (the psych map has three units). ══ */
+:root { --vm-u3: #76688a; --vm-u4: #87763f; --vm-u5: #4c7775; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --vm-u3: #c1b3d4; --vm-u4: #d6c48d; --vm-u5: #9ccbc8; } }
+:root[data-theme="dark"] { --vm-u3: #c1b3d4; --vm-u4: #d6c48d; --vm-u5: #9ccbc8; }
+.u3 { --u: var(--vm-u3); } .u4 { --u: var(--vm-u4); } .u5 { --u: var(--vm-u5); }
+.fc-lang .fc-back .fc-topic { font-size: .78rem; font-weight: 500; color: var(--f-faint); }
+.fc-lang .fc-en { font-weight: 400; }
+.fc-say { align-self: center; display: inline-flex; align-items: center; gap: 6px; margin: -8px 0 18px; padding: 6px 14px; border: 0;
+  border-radius: 999px; background: var(--cz-track, #efe9dc); color: var(--f-soft); font: 500 .8rem var(--sans); cursor: pointer; }
+.fc-say:hover { color: var(--f-ink); }
