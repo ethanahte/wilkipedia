@@ -405,7 +405,7 @@ const TABS = { cards: [$('#vt-cards'), $('#vp-cards')], quiz: [$('#vt-quiz'), $(
 function show(which, push) {
   for (const [k, [t, p]] of Object.entries(TABS)) { t.setAttribute('aria-selected', String(k === which)); p.hidden = k !== which; }
   if (which === 'map') startMap();
-  else if (which === 'quiz') { if (!quiz && data.cards) { mountQuiz({ cards: data.cards, units: data.units, KEY, lang: data.lang, el: $('#vp-quiz') }); quiz = true; } }
+  else if (which === 'quiz') { if (!quiz && data.cards) { mountQuiz({ cards: data.cards, units: data.units, KEY, lang: data.lang, el: $('#vp-quiz'), xlinks: data.xlinks }); quiz = true; } }
   else deck?.refresh();
   if (push) history.replaceState(null, '', which === 'cards' ? location.pathname + location.search : '#' + which);
 }

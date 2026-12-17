@@ -24,7 +24,7 @@ function gist(html) {
 // the meanings in an English gloss, for spotting two words that would both be right: "to flex, to stretch" -> flex, stretch
 const glosses = (h) => text(h).toLowerCase().replace(/\(.*?\)/g, '').split(/[,;/]|\bor\b/).map((g) => g.replace(/^\s*(to|the|a|an)\s+/, '').replace(/[.…!¡¿?]/g, '').trim()).filter(Boolean);
 
-export function mountQuiz({ cards, units, KEY, lang, el }) {
+export function mountQuiz({ cards, units, KEY, lang, el, xlinks }) {
   if (lang) pickVoice(lang);
   const PREF = KEY + '-quiz';
   const { span, uname } = unitLabels(cards, units, lang);
@@ -37,18 +37,43 @@ export function mountQuiz({ cards, units, KEY, lang, el }) {
 
   let qs = [], at = 0, picked = null, score = 0, missed = [];
 
+  // Wrong choices that are easy to mix up (Ethan 2026-12-17: "make the choices more confusing… put easy to mix up terms
+  // together"). Every other card gets a score: the same topic and unit; for a language deck the same kind of word (a verb
+  // with verbs, a noun with nouns: "to …" in the English, or an article in front); terms that look alike (shared letter
+  // runs: confirmation bias / hindsight bias, entrenarse / entrenamiento); definitions that use the same words (the two
+  // nerve cells, two memory processes); and the map's own "same word, different idea" links. The best few, with a little
+  // randomness so a retry isn't the same three, are the wrong answers.
+  const STOP = new Set('the a an to of and or in on for with by is are be as at it its that this from into their they them his her one someone something when which who what how than more most not can also your you'.split(' '));
+  const bare = (t) => t.toLowerCase().replace(/\b(el|la|los|las|un|una)\b\s*(\/\s*(el|la)\b)?\s*/g, '').replace(/\(.*?\)|,\s*-as?\b|,\s*pl\..*$/g, '').replace(/[^\p{L} ]/gu, ' ').trim();
+  const tri = (t) => { const w = ` ${bare(t)} `, o = new Set(); for (let i = 0; i < w.length - 2; i++) o.add(w.slice(i, i + 3)); return o; };
+  const stem = (w) => w.replace(/(ing|ed|es|s|ly|al|ion|ive)$/, '');
+  const words = (h) => new Set(text(h).toLowerCase().replace(/[^\p{L} ]/gu, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)).map(stem));
+  const jac = (A, B) => { if (!A.size || !B.size) return 0; let n = 0; for (const x of A) if (B.has(x)) n++; return n / (A.size + B.size - n); };
+  const kindOf = (c) => /^\s*to\s/i.test(text(c[4])) ? 'v' : /^(el|la|los|las)\b/i.test(c[1]) ? 'n' : /,\s*-a\b/.test(c[1]) || /^\p{L}+$/u.test(c[1]) && /(o|e|l|z|ble|ista|ente|ante)$/.test(c[1]) && !/\s/.test(text(c[4])) ? 'a' : 'x';
+  const F = new Map(cards.map((c) => [c, { tri: tri(c[1]), words: words(lang ? c[4] : gist(c[4])), kind: lang ? kindOf(c) : '' }]));
+  // the map's links: "is the same idea as" would be two right answers, so never together; "same word, different idea"
+  // is the classic mix-up; any other link (hypothalamus → pituitary gland) is a related idea worth a little
+  const pair = (a, b) => [a, b].map((x) => x.toLowerCase()).sort().join('|');
+  const LINK = new Map((xlinks || []).map(([a, w, b]) => [pair(a, b), /same idea/i.test(w) && !/different/i.test(w) ? 'same' : /different/i.test(w) ? 'mix' : 'rel']));
+
   function wrongs(c, dir) {
     const g = lang ? new Set(glosses(c[4])) : null;
-    const ok = (x) => x !== c && x[1].toLowerCase() !== c[1].toLowerCase()
+    const ok = (x) => x !== c && x[1].toLowerCase() !== c[1].toLowerCase() && LINK.get(pair(x[1], c[1])) !== 'same'
       && (!lang || !glosses(x[4]).some((y) => g.has(y)));
+    const fc = F.get(c), [wt, wd] = dir === 'd2t' ? [9, 4] : [4, 9];
+    const scored = cards.filter(ok).map((x) => {
+      const fx = F.get(x);
+      const sc = (x[3] === c[3] ? 2.5 : 0) + (x[2] === c[2] ? 1 : 0) + (lang && fx.kind === fc.kind && fc.kind !== 'x' ? 3 : 0)
+        + wt * jac(fx.tri, fc.tri) + wd * jac(fx.words, fc.words)
+        + ({ mix: 8, rel: 3 }[LINK.get(pair(x[1], c[1]))] || 0) + Math.random() * 1.2;
+      return [sc, x];
+    }).sort((p, q) => q[0] - p[0]);
     const pick = [], seen = new Set();
-    for (const pool of [cards.filter((x) => x[3] === c[3]), cards.filter((x) => x[2] === c[2]), cards]) {
-      for (const x of shuffle(pool.filter(ok))) {
-        const k = dir === 't2d' ? text(x[4]).toLowerCase() : x[1].toLowerCase();
-        if (seen.has(k)) continue;
-        seen.add(k); pick.push(x);
-        if (pick.length === 3) return pick;
-      }
+    for (const [, x] of scored) {
+      const k = dir === 't2d' ? text(x[4]).toLowerCase() : x[1].toLowerCase();
+      if (seen.has(k) || pick.some((y) => LINK.get(pair(x[1], y[1])) === 'same')) continue;   // two of the same idea: both easy to rule out
+      seen.add(k); pick.push(x);
+      if (pick.length === 3) break;
     }
     return pick;
   }

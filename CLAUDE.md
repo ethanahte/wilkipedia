@@ -181,8 +181,11 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   Definition first, no source line. Map colours go up to `.u5`.
   **Quiz tab** (`vocabquiz.js`, `#quiz`, Ethan 2026-12-17: "quiz mcq for both… def choose vocab and the other way
   around"): pick units/chapters, Definition → Term, Term → Definition or Mixed (English/Español in a language deck), and
-  10/20/30/All. Four choices; wrong ones come from the same topic, then the same unit, never one that would also be right
-  (in a language deck, no shared English meaning: el compás / el ritmo). The term is blanked out of definitions shown.
+  10/20/30/All. Four choices; the wrong ones are the easiest to mix up (Ethan, same day: "more confusing"): each card is
+  scored by same topic/unit, same kind of word in a language deck (verb, noun, adjective), look-alike terms (letter
+  trigrams: parado / pararse, iconic / echoic memory), definitions sharing words, and the map's xlinks ("same word,
+  different idea" +8, any other link +3), with a little randomness. Never one that would also be right: no shared English
+  meaning (el compás / el ritmo) and never an xlink "is the same idea as" pair (Schema / Schemas), not even as two wrong ones. The term is blanked out of definitions shown.
   Keys 1–4, Enter. The end lists what you missed with "Retry the N you missed". It doesn't touch the "I know it" list.
   The setup is kept in localStorage `wilkipedia-vocab-<slug>-quiz`. Styles: "Vocabulary quiz" at the end of style.css. Cards come from
   `vocab_cards()` in build.py: the definition is the notes' text, the example is the notes' own "Example: …" when there
