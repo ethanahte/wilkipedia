@@ -23,6 +23,8 @@ import { makeSky, makeClouds, makeBirds, makeFlags, makeLeaves, makeRain, makeRi
 import { makeSound } from './sound.js';
 import { LIGHTS } from './lights.js';
 import { Controls } from './controls.js';
+import { queueFloors, indexFloors, waterAt } from './collide.js';
+import { buildWater, waterNear } from './water.js';
 import { loadRooms, rooms, byId, makeHighlight, placeHighlight, standFor } from './rooms.js';
 import { Post } from './post.js';
 import { Hud } from './hud.js';
@@ -118,8 +120,8 @@ async function boot() {
   steps.push(['Hanging the signs', () => buildLandmarks(W, decals, fontFamily)]);
   steps.push(['Setting down the portables', () => buildPortables(W, decals)]);
   steps.push(['Planting the cedar', () => buildQuad(W, decals)]);
-  steps.push(['Raising the island', () => { buildProps(W, scene, quality, M); island = HERO ? both(buildIsland(scene), buildSolidIsland(scene)) : buildFlat(scene); }]);
-  let island = null;
+  steps.push(['Raising the island', () => { buildProps(W, scene, quality, M); water = buildWater(scene); island = HERO ? both(buildIsland(scene), buildSolidIsland(scene)) : buildFlat(scene); }]);
+  let island = null, water = null;
   let sky, clouds, birds, flags, leaves, rain, ripples, pools, cones;
   steps.push(['Letting the clouds in', () => {
     sky = makeSky(); scene.add(sky);
@@ -134,7 +136,7 @@ async function boot() {
   }]);
   const roomsGroup = new THREE.Group(); scene.add(roomsGroup);
   steps.push(['Numbering the rooms', async () => { try { await loadRooms(`${ROOT}data/map.json`, roomsGroup); } catch (e) { console.warn('rooms', e); } }]);
-  steps.push(['Merging it all', () => { const g = new THREE.Group(); W.build(M, g); scene.add(g); }]);
+  steps.push(['Merging it all', () => { const g = new THREE.Group(); W.build(M, g); scene.add(g); queueFloors(g.children); }]);
 
   try {
     for (let i = 0; i < steps.length; i++) {
@@ -229,6 +231,11 @@ async function boot() {
   controls.onModeChange = (m) => {
     hud.setMode(m); if (m !== 'walk') hud.tip(null);
     if (entered && m === 'walk') document.body.classList.remove('hero', 'entering');   // landed: the controls come back
+  };
+  controls.onHint = () => hud.toast('Press Space to climb.', 2600);
+  controls.onFall = () => {
+    canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
+    hud.toast('You fell off the island.', 2600);
   };
   hud.setMode('fly');
 
@@ -335,8 +342,9 @@ async function boot() {
     else controls.landAt(s[1], s[2], Math.atan2(-(s[3] - s[1]), -(s[4] - s[2])));
   };
   // the key bar: just the essentials (everything else is in View and the ? sheet)
-  document.getElementById('keys').innerHTML = [['WASD', 'Walk'], ['Shift', 'Run'], ['F', 'Fly'], ['M', 'Map'], ['1–6', 'Places'], ['H', 'Hide UI']]
+  document.getElementById('keys').innerHTML = [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump, climb'], ['F', 'Fly'], ['M', 'Map'], ['1–6', 'Places'], ['H', 'Hide UI']]
     .map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join('');
+  document.getElementById('h-jump').textContent = 'Jump, or climb what’s in front of you: a fence, a wall, a roof. You can wade in the creek and swim in the pool.';
   hud.bind({
     onFly: toggleFly, onMap: toggleMap, onQuality: (q) => applyQuality(q),
     onStyle: (s) => api.setStyle(s), onTime: (t) => api.setTime(t), onRain: (on) => api.setRain(on),
@@ -386,6 +394,11 @@ async function boot() {
     t += dt;
     controls.update(dt);
     island?.update(dt);
+    if (camera.layers.isEnabled(0)) {
+      if (controls.mode !== 'fly') indexFloors(4);          // what you can stand on, a little each frame on the way in
+      const q = controls.pos, on = controls.mode === 'walk', sf = on ? waterAt(q.x, q.z, q.y) : null, wet = sf != null && q.y < sf + 0.05;
+      water.update(dt, { sun: SUN, fog: scene.fog, x: q.x, z: q.z, splash: wet ? (controls.moving ? 1 : 0.25) : 0 });
+    }
     PT.uScale.value = post.h * post.dpr / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
     // the air the particles sit in: the cursor stirs it, then it settles
     if (cur.on && controls.mode !== 'walk' && cur.at.distanceToSquared(cur.last) > 1e-7) cur.moved = true;
@@ -429,7 +442,7 @@ async function boot() {
     } else lamps.forEach((l) => { l.intensity = 0; });
     leaves.userData.update(dt, t, camera.position, walking && !env.rain);
     rain.userData.update(dt, camera.position, env.rain, !walking);
-    sound.update(dt, { rain: env.rain, walking, height: camera.position.y, night: env.night });
+    sound.update(dt, { rain: env.rain, walking, height: camera.position.y, night: env.night, water: walking ? waterNear(controls.pos.x, controls.pos.z, controls.pos.y) : null });
     ripples.userData.update(dt, walking ? controls.pos : camera.position, env.rain && walking);
     const dens = (env.night ? NIGHT : DAY).density * (env.rain ? 1.3 : 1);
     // from the air the land stays clear however far you zoom out (Ethan): thinner fog the
@@ -523,6 +536,7 @@ async function boot() {
     // the whole island as particles: only the hero's camera (layer 1) sees them; the sky, clouds and birds are on
     // both layers, and so are the island's own particles
     hp = heroPoints(scene);
+    scene.getObjectByName('creek-swatch')?.removeFromParent();   // (only for the particles to sample: the real water is water.js)
     for (const o of [sky, clouds, birds]) o.traverse((c) => c.layers.enable(1));
     camera.layers.set(1);
     const tell = (wk) => { if (parent !== window) parent.postMessage({ wk }, location.origin); };

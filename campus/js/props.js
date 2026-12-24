@@ -28,7 +28,7 @@ export function fence(W, pts, h = 1.8, { collide = true } = {}) {
       const x = ax + ((bx - ax) * k) / n, z = az + ((bz - az) * k) / n;
       W.cyl('flat', x, 0, z, 0.035, 0.035, h + 0.05, 5, post);
     }
-    if (collide) addSegment(ax, az, bx, bz, 0.15);
+    if (collide) addSegment(ax, az, bx, bz, 0.15, h);
   }
 }
 
@@ -54,7 +54,7 @@ export function buildProps(W, scene, q, M) {
       const z = b.z + s * (b.w / 2 - 0.08);
       for (const y of [0.5, 1.05]) W.beam('flat', x0, z, x1, z, y, y + 0.05, 0.05, rail);
       for (let x = x0; x <= x1; x += 2.2) W.cyl('flat', x, 0, z, 0.03, 0.03, 1.1, 5, rail);
-      addSegment(x0, z, x1, z, 0.1);
+      addSegment(x0, z, x1, z, 0.1, 1.1, 0);
     }
   }
 
@@ -76,7 +76,7 @@ export function buildProps(W, scene, q, M) {
     conifer(W, x, z, R, { h: 15 + R() * 6 });
   }
   // street trees along Monroe on the campus side
-  for (const { x, z } of alongLine(MONROE_PTS, -12.4, 19, (x, z) => x > -170 && x < 200 && !(x > -30 && x < -14))) {
+  for (const { x, z } of alongLine(MONROE_PTS, -12.4, 19, (x, z) => x > -170 && x < 200 && Math.abs(x - CREEK.x) > CREEK.top + 1.5 && !(x > -30 && x < -14))) {
     youngTree(W, x, z, R, { h: 6 + R() * 1.5, stake: false });   // (a gap keeps the view of the front office clear)
     addCircle(x, z, 0.3);
   }
@@ -121,7 +121,7 @@ function bleachers(W, x0, z0, x1, z1, facing, rows, { press = false } = {}) {
   }
   const back = facing > 0 ? x0 : x1;
   W.slab('flat', back - 0.1, z0, back + 0.1, z1, 0, 0.45 + rows * 0.4 + 1.1, color('#8d9297'));
-  addBox(Math.min(x0, x1), z0, Math.max(x0, x1), z1);
+  addBox(back - 0.1, z0, back + 0.1, z1, 0.45 + rows * 0.4 + 1.1);   // only the back wall: the rows are steps you can climb
   if (press) {
     const px = facing > 0 ? x0 - 1.5 : x1 + 1.5, y = 0.45 + rows * 0.4;
     W.slab('flat', px - 2, z0 + len * 0.35, px + 2, z0 + len * 0.65, y, y + 3.2, color('#e8e3d6'));

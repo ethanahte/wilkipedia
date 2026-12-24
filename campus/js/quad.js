@@ -109,7 +109,7 @@ function stage(W, R) {
     const x = cx + s * (r - 0.6), z = cz - 1.8;
     W.cyl('flat', x, 0, z, 0.3, 0.32, 0.9, 12, galv);
     W.cyl('flat', x, 0.9, z, 0.33, 0.33, 0.05, 12, galv);
-    addCircle(x, z, 0.36);
+    addCircle(x, z, 0.36, 0.95);
   }
 
   // the ramp round the east half, with a low lip wall along its outside; its top
@@ -345,13 +345,13 @@ function hydrant(W, x, z) {
   for (const a of [0, Math.PI / 2]) W.cyl('flat', x + Math.cos(a) * 0.14, 0.42, z + Math.sin(a) * 0.14, 0.06, 0.06, 0.1, 6, red);
   for (let k = 0; k < 3; k++) { const a = (k * Math.PI * 2) / 3; W.cyl('flat', x + Math.cos(a) * 0.55, 0, z + Math.sin(a) * 0.55, 0.035, 0.035, 0.85, 6, galv); }
   for (const y of [0.3, 0.8]) W.ring('flat', x, z, 0.52, 0.58, y, y + 0.06, galv, 18);
-  addCircle(x, z, 0.62);
+  addCircle(x, z, 0.62, 0.86);
 }
 
 function can(W, x, z) {
   W.cyl('flat', x, 0, z, 0.3, 0.32, 0.9, 12, galv);
   W.cyl('flat', x, 0.9, z, 0.33, 0.33, 0.05, 12, galv);
-  addCircle(x, z, 0.36);
+  addCircle(x, z, 0.36, 0.95);
 }
 
 function trash(W, x, z, R) {
@@ -359,7 +359,7 @@ function trash(W, x, z, R) {
   W.cyl('flat', x, 0, z, 0.3, 0.32, 0.9, 12, col);
   W.cyl('flat', x, 0.9, z, 0.33, 0.33, 0.05, 12, col);
   W.blob('flat', x, 0.95, z, 0.32, 0.14, 0.32, col);
-  addCircle(x, z, 0.36);
+  addCircle(x, z, 0.36, 0.95);
 }
 
 // Used by the ground painter: where the plaza should show mulch rings.

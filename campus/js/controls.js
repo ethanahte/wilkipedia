@@ -1,5 +1,6 @@
 // Moving around.
-//   walk  — first person. WASD / arrows, Shift to run, mouse to look (the
+//   walk  — first person. WASD / arrows, Shift to run, Space to jump, or to climb whatever is in
+//           front of you (any wall, fence or roof); you wade, swim, and fall off the edge. Mouse to look (the
 //           pointer locks on click; if it can't, drag to look). On a phone:
 //           the left thumb steers, the right thumb looks.
 //   fly   — an aerial camera orbiting a point on the ground: drag to turn,
@@ -8,7 +9,9 @@
 // Switching between the two is a smooth camera flight, never a cut.
 
 import * as THREE from 'three';
-import { resolve, heightAt, STEP } from './collide.js';
+import { resolve, heightAt, lowTop, climbTop, waterAt, indexFloors, STEP } from './collide.js';
+import { onLand, channel, inTunnel } from './water.js';
+import { ISLAND_C } from './layout.js';
 
 const EYE = 1.62, RADIUS = 0.34;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -20,6 +23,11 @@ export class Controls {
     this.pos = new THREE.Vector3(0, 0, 0);   // feet
     this.yaw = 0; this.pitch = 0;
     this.vy = 0;
+    this.climb = null;             // { x, z, y }: on your way up onto something
+    this.push = 0;                 // how long you've been pushing against something
+    this.depth = 0; this.swimming = false; this.moving = 0;
+    this.safe = { x: 0, z: 0 };    // the last firm ground, where you come back to if you fall off
+    this.onHint = () => {}; this.onFall = () => {};
     this.keys = new Set();
     this.orbit = { tx: 0, tz: 0, dist: 260, az: 0.6, el: 0.95 };
     // From the air the camera looks through a long lens from further back, so
@@ -169,13 +177,39 @@ export class Controls {
   // ── teleports and flights ──
   setWalk(x, z, yaw = this.yaw, pitch = 0) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
-    const p = { x, z }; resolve(p, RADIUS);
-    this.pos.set(p.x, heightAt(p.x, p.z), p.z);
+    this._place(x, z);
     this.yaw = yaw; this.pitch = pitch;
   }
 
+  // stand at (x, z), on the island and clear of anything solid
+  _place(x, z) {
+    for (let i = 0; i < 60 && !onLand(x, z); i++) { x += (ISLAND_C.x - x) * 0.04; z += (ISLAND_C.z - z) * 0.04; }
+    const p = { x, z }; resolve(p, RADIUS);
+    this.pos.set(p.x, heightAt(p.x, p.z), p.z);
+    this.vy = 0; this.climb = null; this.safe = { ...p };
+    return this.pos;
+  }
+
   jump() {
-    if (this.pos.y - heightAt(this.pos.x, this.pos.z) < 0.05) this.vy = 4.6;
+    if (this.climb || this.tryClimb()) return;
+    if (inTunnel(this.pos.x, this.pos.z, this.pos.y)) return;       // (no headroom)
+    if (this.swimming || this.pos.y - heightAt(this.pos.x, this.pos.z, this.pos.y) < 0.05) this.vy = this.swimming ? 2.2 : 4.6;
+  }
+
+  // Something in front of you to climb? Start, and say so. (dx, dz: which way; else the way you face)
+  _climbable(dx = -Math.sin(this.yaw), dz = -Math.cos(this.yaw)) {
+    const { x, y, z } = this.pos;
+    if (inTunnel(x, z, y)) return null;
+    for (const d of [0.45, 0.7, 0.95]) {
+      const top = climbTop(x + dx * d, z + dz * d, y);
+      if (top != null) return top < 500 && top > -500 ? { x: x + dx * (d + 0.35), z: z + dz * (d + 0.35), y: top } : null;
+    }
+    return null;
+  }
+  tryClimb(dx, dz) {
+    const c = this._climbable(dx, dz);
+    if (c) { this.climb = { ...c, tall: c.y - this.pos.y > 2.6 }; this.vy = 0; this.push = 0; }
+    return !!c;
   }
 
   flyUp() {
@@ -188,8 +222,7 @@ export class Controls {
 
   landAt(x, z, yaw) {
     const from = this.cam.clone();
-    const p = { x, z }; resolve(p, RADIUS);
-    this.pos.set(p.x, heightAt(p.x, p.z), p.z);
+    const p = this._place(x, z);
     if (yaw == null) {
       const dx = p.x - this.cam.position.x, dz = p.z - this.cam.position.z;
       yaw = Math.atan2(-dx, -dz);
@@ -261,33 +294,77 @@ export class Controls {
       cam.updateProjectionMatrix();
       return;
     }
-    // walk
-    const k = this.keys;
-    let f = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
-    let s = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
-    if (this.stick.id != null) { f = -this.stick.y; s = this.stick.x; }
-    const run = k.has('ShiftLeft') || k.has('ShiftRight') || Math.hypot(f, s) > 0.95 && this.stick.id != null;
-    const speed = (run ? 8.5 : 4.4) * dt;
-    const len = Math.hypot(f, s);
-    if (len > 0.01 && this.enabled) {
-      const n = Math.min(1, len);
-      const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
-      const mx = ((fx * f + rx * s) / len) * speed * n, mz = ((fz * f + rz * s) / len) * speed * n;
-      this._step(mx, mz);
-    }
-    // settle onto the ground (steps up instantly-ish, falls smoothly)
-    const g = heightAt(this.pos.x, this.pos.z);
-    if (g > this.pos.y && this.vy <= 0) this.pos.y = Math.min(g, this.pos.y + dt * 6);
-    else { this.vy -= 14 * dt; this.pos.y = Math.max(g, this.pos.y + this.vy * dt); if (this.pos.y === g) this.vy = 0; }
+    this._walk(dt);
     this._walkPose(cam);
     cam.updateProjectionMatrix();
   }
 
+  _walk(dt) {
+    indexFloors();                                             // (whatever's left; nothing after the first time)
+    const k = this.keys, pos = this.pos;
+    let f = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+    let s = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+    if (this.stick.id != null) { f = -this.stick.y; s = this.stick.x; }
+    if (!this.enabled) f = s = 0;
+    const len = Math.hypot(f, s);
+
+    if (this.climb) {                                          // up the wall, then over its top
+      const c = this.climb;
+      if (c.tall && len < 0.01 && !k.has('Space')) { this.climb = null; return; }      // let go
+      if (pos.y < c.y + 0.03) { pos.y = Math.min(c.y + 0.03, pos.y + dt * (c.tall ? 4.5 : 3.4)); return; }
+      const dx = c.x - pos.x, dz = c.z - pos.z, d = Math.hypot(dx, dz), m = dt * 3.4;
+      if (d > m) { pos.x += (dx / d) * m; pos.z += (dz / d) * m; } else { pos.x = c.x; pos.z = c.z; this.climb = null; }
+      return;
+    }
+
+    // the water: up to your shins you're slower; out of your depth you swim
+    const surf = waterAt(pos.x, pos.z, pos.y), g0 = heightAt(pos.x, pos.z, pos.y);
+    this.depth = surf == null ? 0 : Math.max(0, surf - pos.y);
+    this.swimming = surf != null && surf - g0 > 1.2 && pos.y < surf - 0.9;
+    const run = k.has('ShiftLeft') || k.has('ShiftRight') || Math.hypot(f, s) > 0.95 && this.stick.id != null;
+    const speed = (run ? 8.5 : 4.4) * (this.swimming ? 0.5 : this.depth > 0.1 ? 0.65 : 1) * dt;
+    this.moving = len > 0.01 ? 1 : 0;
+    if (len > 0.01) {
+      const n = Math.min(1, len);
+      const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
+      const ux = (fx * f + rx * s) / len, uz = (fz * f + rz * s) / len, bx = pos.x, bz = pos.z;
+      this._step(ux * speed * n, uz * speed * n);
+      // stopped by something? Space climbs it; on a phone (no Space) and out of the water, pushing is enough
+      const went = (pos.x - bx) * ux + (pos.z - bz) * uz;
+      this.push = went < speed * n * 0.35 ? this.push + dt : 0;
+      if (this.push > 0.12 && (k.has('Space') || this.swimming || this.touch && this.push > 0.4)) { if (this.tryClimb(ux, uz)) return; }
+      else if (this.push > 0.6 && !this.hinted && this._climbable(ux, uz)) { this.hinted = true; this.onHint(); }
+    } else this.push = 0;
+
+    if (this.swimming) {                                       // afloat, bobbing
+      this.bob = (this.bob || 0) + dt;
+      const want = surf - 1.38 + Math.sin(this.bob * 1.7) * 0.04;
+      this.vy += ((want - pos.y) * 9 - this.vy * 4) * dt;
+      pos.y = Math.max(g0, pos.y + this.vy * dt);
+      return;
+    }
+    // settle onto the ground: up a step quickly, down a slope without leaving it, else fall
+    const g = heightAt(pos.x, pos.z, pos.y);
+    if (g > pos.y && this.vy <= 0) { pos.y = Math.min(g, pos.y + dt * 6); this.vy = 0; }
+    else if (this.vy <= 0 && this.grounded && pos.y - g < 0.5) { pos.y = Math.max(g, pos.y - dt * 7); this.vy = 0; }
+    else { this.vy -= 14 * dt; pos.y = Math.max(g, pos.y + this.vy * dt); if (pos.y === g) this.vy = 0; }
+    this.grounded = pos.y - g < 0.5 && this.vy <= 0;
+    if (g < -500) {                                            // over the edge: clear of the rock, and down
+      const dx = pos.x - ISLAND_C.x, dz = pos.z - ISLAND_C.z, l = Math.hypot(dx, dz) || 1;
+      if (pos.y < 0) { pos.x += (dx / l) * dt * 5; pos.z += (dz / l) * dt * 5; }
+      if (pos.y < -150) { const { x, z } = this.safe; this.onFall(); this._place(x, z); this.yaw = Math.atan2(x - ISLAND_C.x, z - ISLAND_C.z); this.pitch = 0; }
+    } else if (this.grounded && pos.y > -0.5 && !channel(pos.x, pos.z) && [[4, 0], [-4, 0], [0, 4], [0, -4]].every(([a, b]) => onLand(pos.x + a, pos.z + b))) this.safe = { x: pos.x, z: pos.z };
+  }
+
   _step(mx, mz) {
+    const { x, y, z } = this.pos;
     const try1 = (dx, dz) => {
-      const p = { x: this.pos.x + dx, z: this.pos.z + dz };
-      resolve(p, RADIUS);
-      if (heightAt(p.x, p.z) - this.pos.y > STEP + Math.max(0, this.vy) * 0.05) return false;
+      const p = { x: x + dx, z: z + dz }, l = Math.hypot(dx, dz);
+      if (l < 1e-6) return false;
+      resolve(p, RADIUS, y);
+      if (heightAt(p.x, p.z, y) - y > STEP) return false;
+      // (a table, a wall or a roof unit with no collider of its own; not when you're already in one)
+      if (lowTop(p.x + (dx / l) * RADIUS, p.z + (dz / l) * RADIUS, y) != null && lowTop(x, z, y) == null) return false;
       this.pos.x = p.x; this.pos.z = p.z;
       return true;
     };

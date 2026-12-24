@@ -8,11 +8,11 @@
 // Plus the creek: a concrete channel with sloped banks and water at the bottom.
 
 import * as THREE from 'three';
-import { color, distToLine, offsetLine, clipLineZ, bankLine } from './geo.js';
+import { color, offsetLine, clipLineZ, bankLine } from './geo.js';
 import { gbuffer, groundDetail, TOON, maxAniso } from './toon.js';
 import {
   WORLD, CAMPUS, LOTS, ROADS, BUILDINGS, FIELDS, TRACK, QUAD, STAGE,
-  LAWN_W, LAWN_E, lawnHeight, CEDAR, CREEK, creekAt, LAWN_TREES, BRIDGES,
+  LAWN_W, LAWN_E, lawnHeight, CEDAR, CREEK, LAWN_TREES,
 } from './layout.js';
 import { treeSpots } from './quad.js';
 import { addHeight } from './collide.js';
@@ -424,38 +424,30 @@ function creek(scene) {
     strip(z0, z1, [top, 0], [bottom, -depth], conc);                    // west bank
     strip(z0, z1, [bottom, -depth], [-bottom, -depth], wet);            // bottom
     strip(z0, z1, [-bottom, -depth], [-top, 0], conc);                  // east bank
-    strip(z0, z1, [bottom + 0.35, -depth + 0.28], [-bottom - 0.35, -depth + 0.28], water);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  const m = new THREE.Mesh(g, gbuffer(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })));
-  m.receiveShadow = true;
-  scene.add(m);
-  // concrete headwalls where it dives under the Georgetown Place corner, each with a dark mouth
+  const land = pos.length;
+  for (const [z0, z1, { bottom, depth }] of [[WORLD.z0, c0, CREEK], [c1, WORLD.z1, CREEK.south]])
+    strip(z0, z1, [bottom + 0.6, -depth + 0.45], [-bottom - 0.6, -depth + 0.45], water);
+  const mt = gbuffer(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }));
+  const part = (a, b) => {
+    const g = new THREE.BufferGeometry(), put = (k, arr, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(arr.slice((a / 3) * n, (b / 3) * n), n));
+    put('position', pos, 3); put('normal', nor, 3); put('color', col, 3); put('uv', uv, 2);
+    const m = new THREE.Mesh(g, mt); m.receiveShadow = true; scene.add(m); return m;
+  };
+  part(0, land);
+  // flat colour for the home page's particles to sample; the real water is water.js (main.js takes this away)
+  part(land, pos.length).name = 'creek-swatch';
+  // concrete headwalls where it dives under the Georgetown Place corner, open in the middle: the culvert (water.js)
+  // runs on behind
   for (const [z, s, { top, bottom, depth }] of [[c0, 1, CREEK], [c1, -1, CREEK.south]]) {
-    const W = clipLineZ(offsetLine(CREEK.pts, top), z - 0.01, z + 0.01)[0], E = clipLineZ(offsetLine(CREEK.pts, -top), z - 0.01, z + 0.01)[0];
-    const hw = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(E[0] - W[0], E[1] - W[1]), depth + 0.6, 0.6),
-      gbuffer(new THREE.MeshToonMaterial({ color: conc, gradientMap: TOON })));
-    hw.position.set((W[0] + E[0]) / 2, -depth / 2 + 0.3, z + s * 0.3);
-    hw.rotation.y = -Math.atan2(E[1] - W[1], E[0] - W[0]);
-    const mouth = new THREE.Mesh(new THREE.PlaneGeometry(bottom * 2, depth - 0.6), gbuffer(new THREE.MeshToonMaterial({ color: '#1d2226', gradientMap: TOON })));
-    mouth.position.set(0, -0.2, -s * 0.31);
-    mouth.rotation.y = s > 0 ? Math.PI : 0;                   // face the open channel
-    hw.add(mouth);
-    hw.receiveShadow = hw.castShadow = true;
-    scene.add(hw);
+    const x = CREEK.x, mt = gbuffer(new THREE.MeshToonMaterial({ color: conc, gradientMap: TOON }));
+    const piece = (xa, xb, ya, yb) => {
+      const hw = new THREE.Mesh(new THREE.BoxGeometry(xb - xa, yb - ya, 0.6), mt);
+      hw.position.set((xa + xb) / 2, (ya + yb) / 2, z + s * 0.3); hw.receiveShadow = hw.castShadow = true; scene.add(hw);
+    };
+    piece(x - top, x + top, -0.5, 0.3);
+    piece(x - top, x - bottom, -depth - 0.3, -0.5); piece(x + bottom, x + top, -depth - 0.3, -0.5);
   }
-  // you can't walk into it (the fences stop you anyway), except over the bridges
-  addHeight((x, z) => {
-    if (Math.abs(x - CREEK.x) > 50) return null;              // cheap reject: the creek never strays far east or west
-    if (z > c0 && z < c1) return null;                         // over the culvert
-    if (distToLine(x, z, CREEK.pts) >= creekAt(z).top) return null;
-    if (BRIDGES.some((b) => Math.abs(z - b.z) < b.w / 2)) return null;
-    return 50;
-  });
 }
 
 // The whole world sits on a thick slab, like a model on a table: layered

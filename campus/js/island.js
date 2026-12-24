@@ -12,11 +12,11 @@
 // shows. Materials that must not be cut set the define NO_ISLAND_CLIP.
 
 import * as THREE from 'three';
-import { ISLAND, ISLAND_C, CREEK } from './layout.js';
+import { ISLAND, ISLAND_C, CREEK, FIELDS } from './layout.js';
 import { rng } from './geo.js';
 import { gbuffer, groundDetail, DAY, TOON } from './toon.js';
-import { addSegment } from './collide.js';
 import { LIGHTS } from './lights.js';
+import { SPOUTS } from './spouts.js';
 import { S as SEASONAL, SEASON, WINTER, SNOW, snowAt } from './season.js';
 
 export { ISLAND };
@@ -27,10 +27,21 @@ export function clipToIsland() {
   const C = THREE.ShaderChunk;
   const pts = ISLAND.map(([x, z]) => `vec2(${x.toFixed(1)}, ${z.toFixed(1)})`).join(', ');
   const N = ISLAND.length;
+  const [[px0, pz0], , [px1, pz1]] = FIELDS.pool.water.map((p) => p.map((v) => v.toFixed(2)));
   C.clipping_planes_pars_vertex += '\nvarying vec3 vIslandW;\n';
   C.clipping_planes_vertex += '\nvIslandW = (inverse(viewMatrix) * mvPosition).xyz;\n';
   C.clipping_planes_pars_fragment += `
 varying vec3 vIslandW;
+// the painted pool is a hole in the ground: its basin and water are water.js
+bool inPool(vec2 p) { return p.x > ${px0} && p.x < ${px1} && p.y > ${pz0} && p.y < ${pz1}; }
+#ifdef SPOUT_CUT
+// inside the creek's channel where it runs out over the rim: the rim's grass and rock leave it open
+bool inSpout(vec3 p) {
+${SPOUTS.map((s) => `  { vec2 q = p.xz - vec2(${s.x.toFixed(2)}, ${s.z.toFixed(2)}); float v = abs(dot(q, vec2(${(-s.dz).toFixed(4)}, ${s.dx.toFixed(4)}))), y = p.y + ${s.C.depth.toFixed(2)};
+    if (abs(dot(q, vec2(${s.dx.toFixed(4)}, ${s.dz.toFixed(4)}))) < 14.0 && y > -0.03 && v < ${s.C.bottom.toFixed(2)} + y * ${((s.C.top - s.C.bottom) / s.C.depth).toFixed(4)}) return true; }`).join('\n')}
+  return false;
+}
+#endif
 bool onIsland(vec2 p) {
   const vec2 P[${N}] = vec2[${N}](${pts});
   bool c = false;
@@ -40,30 +51,12 @@ bool onIsland(vec2 p) {
   return c;
 }
 `;
-  C.clipping_planes_fragment += '\n#ifndef NO_ISLAND_CLIP\nif (vIslandW.y > -6.0 && !onIsland(vIslandW.xz)) discard;\n#endif\n';
+  C.clipping_planes_fragment += '\n#ifdef SPOUT_CUT\nif (inSpout(vIslandW)) discard;\n#endif\n#ifndef NO_ISLAND_CLIP\nif (vIslandW.y > -6.0 && !onIsland(vIslandW.xz)) discard;\nif (abs(vIslandW.y) < 0.012 && inPool(vIslandW.xz)) discard;\n#endif\n';
 }
 
-const unclipped = (m, opts = { paint: false }) => { m.defines = { ...(m.defines || {}), NO_ISLAND_CLIP: '' }; return gbuffer(m, opts); };
+const unclipped = (m, opts = { paint: false }) => { m.defines = { ...(m.defines || {}), NO_ISLAND_CLIP: '', SPOUT_CUT: '' }; return gbuffer(m, opts); };
 
 // Where the creek's centre line crosses the rim: the point and the way out.
-function creekExits() {
-  const out = [];
-  const P = CREEK.pts;
-  for (let i = 0; i < ISLAND.length; i++) {
-    const [ax, az] = ISLAND[i], [bx, bz] = ISLAND[(i + 1) % ISLAND.length];
-    for (let k = 0; k < P.length - 1; k++) {
-      const [cx, cz] = P[k], [dx, dz] = P[k + 1];
-      const den = (bx - ax) * (dz - cz) - (bz - az) * (dx - cx);
-      if (Math.abs(den) < 1e-9) continue;
-      const t = ((cx - ax) * (dz - cz) - (cz - az) * (dx - cx)) / den, u = ((cx - ax) * (bz - az) - (cz - az) * (bx - ax)) / den;
-      if (t < 0 || t > 1 || u < 0 || u > 1) continue;
-      const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-      let nx = x - ISLAND_C.x, nz = z - ISLAND_C.z; const l = Math.hypot(nx, nz); nx /= l; nz /= l;
-      out.push({ x, z, nx, nz, south: z > ISLAND_C.z });
-    }
-  }
-  return out;
-}
 
 // ── the particles ──
 // One material for every kind: soft round points sized in metres, a slow shimmer, a twinkle now and then, and a
@@ -327,7 +320,7 @@ export function buildIsland(scene) {
   }
 
   // ── waterfalls where the creek runs off the edge: streams of falling points ──
-  for (const e of creekExits()) {
+  for (const e of SPOUTS) {
     const Cr = e.south ? CREEK.south : CREEK;
     const P = [], C = [], S = [];
     const teal = lin('#4db3b6'), light = lin('#9fe3dc');
@@ -403,12 +396,6 @@ export function buildIsland(scene) {
       air(leaf ? 6000 : 5000, 0, 1, cols, { defines: AIR, size: leaf ? 1.6 : 1.4, fall: 16, speed: 2, wind: 22 });
       air(leaf ? 3600 : 2600, 0.94, 1.03, cols, { defines: AIR, size: leaf ? 1.7 : 1.5, fall: 90, speed: 4, base: -78, wind: 55 });
     } else air(1100, 0, 0.97, [lin('#ffe08a')], { defines: { FIREFLY: '' }, size: 2.2, drift: 5 }, 3);
-  }
-
-  // walking stops at the edge
-  for (let i = 0; i < N; i++) {
-    const [x0, z0] = ISLAND[i], [x1, z1] = ISLAND[(i + 1) % N];
-    addSegment(x0, z0, x1, z1, 1);
   }
 
   let t = 0;
@@ -574,40 +561,7 @@ export function buildFlat(scene) {
 
 
 // ── The home page's island once you're in it (Ethan 2026-12-13: no particles once you're in): solid, toon-shaded
-// sandstone in diamond facets, cartoon waterfalls and floating rocks, on layer 0 only.
-// The falling water, painted like a cartoon (Ethan's reference, 2026-12-12): flat teal with long lighter and darker
-// streaks, scrolling down. The crest (a ragged white band where it tips over) and the white edges are separate.
-function waterTex() {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 512;
-  const g = c.getContext('2d');
-  g.fillStyle = '#4db3b6'; g.fillRect(0, 0, 128, 512);
-  const R = rng(5);
-  const streak = (x, y, w, h) => { for (const dy of [0, -512, 512]) { g.beginPath(); g.roundRect(x, y + dy, w, h, w / 2); g.fill(); } };
-  for (let i = 0; i < 26; i++) { g.fillStyle = 'rgba(126, 214, 208, 0.85)'; streak(R() * 128, R() * 512, 3 + R() * 9, 80 + R() * 220); }
-  for (let i = 0; i < 18; i++) { g.fillStyle = 'rgba(46, 140, 152, 0.7)'; streak(R() * 128, R() * 512, 1.5 + R() * 3, 60 + R() * 160); }
-  for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(235, 252, 250, 0.8)'; streak(R() * 128, R() * 512, 1 + R() * 2, 30 + R() * 70); }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-// The crest: solid white at the top, breaking into ragged drips below (cut out with alphaTest).
-function crestTex() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
-  const g = c.getContext('2d');
-  const R = rng(9);
-  g.fillStyle = '#fbfffe';
-  g.fillRect(0, 0, 256, 14);
-  for (let x = 0; x < 256;) {
-    const w = 5 + R() * 16, h = 14 + R() * 42;
-    g.beginPath(); g.roundRect(x, 0, w, h, Math.min(w / 2, 6)); g.fill();
-    if (R() < 0.4) { const r = 2 + R() * 3; g.beginPath(); g.arc(x + w / 2, h + 4 + r, r, 0, 7); g.fill(); }   // a drop just below
-    x += w + R() * 7;
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
+// sandstone in diamond facets and floating rocks (its water is water.js), on layer 0 only.
 // The rock's painted texture (Ethan 2026-12-12, from an anime sea-stack picture: "just the texture, not the shape"):
 // warm sandstone broken into tall blocks, each lit on top and shaded below, with dark ink cracks between them and a
 // few hairline cracks inside. A Voronoi pattern stretched upright, tiling both ways.
@@ -675,14 +629,12 @@ export function buildSolidIsland(root) {
     return [x - dx * k + (dx / l) * out, y, z - dz * k + (dz / l) * out];
   };
 
-  // the creek's exits: the grass lip dips to the water there, so the falls pour over a notch
-  const exits = creekExits();
-  const near = ISLAND.map(([x, z]) => exits.reduce((m, e) => Math.min(m, Math.hypot(x - e.x, z - e.z)), 1e9));
-  const dip = (i) => (near[i] < 14 ? 2.8 : 0);
+  // near the creek's exits, where its channel runs out over the rim (water.js), no bushes
+  const near = ISLAND.map(([x, z]) => SPOUTS.reduce((m, e) => Math.min(m, Math.hypot(x - e.x, z - e.z)), 1e9));
 
   // ── the grass lip, then the rock right under it, all the way round ──
-  const top = ISLAND.map((p, i) => at(p, 0, -dip(i) * 0.9));
-  const lip = ISLAND.map((p, i) => at(p, 0, -2.2 - dip(i), 2.4 + R() * 0.8));
+  const top = ISLAND.map((p, i) => at(p, 0, 0));
+  const lip = ISLAND.map((p, i) => at(p, 0, -2.2, 2.4 + R() * 0.8));
   const soil = ISLAND.map((p) => at(p, 0.008, -5.5 - R() * 1.2, 0.6));
   const band = ISLAND.map((p) => at(p, 0.02, -9, -0.5));
   for (let i = 0; i < N; i++) {
@@ -754,55 +706,6 @@ export function buildSolidIsland(root) {
   bushes.castShadow = true; bushes.frustumCulled = false;
   scene.add(bushes);
 
-  // ── waterfalls where the creek runs off the edge ──
-  const tex = waterTex();
-  const fallMat = unclipped(new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
-  const crestMat = unclipped(new THREE.MeshBasicMaterial({ map: crestTex(), alphaTest: 0.5, transparent: false, side: THREE.DoubleSide }));
-  const white = unclipped(new THREE.MeshBasicMaterial({ color: '#f2fffd', side: THREE.DoubleSide }));
-  const ribbon = (pts, mat) => {   // pts: [[left, right, v]…]
-    const P = [], U = [], idx = [];
-    pts.forEach(([a, b, v], k) => { P.push(...a, ...b); U.push(0, v, 1, v); if (k) { const o = (k - 1) * 2; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } });
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-    geo.setIndex(idx);
-    const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; scene.add(mesh);
-  };
-  for (const e of exits) {
-    const C = e.south ? CREEK.south : CREEK;
-    const hw = (C.bottom + 0.6) * 2.6, wy = 0.35;   // it tips over the grass lip
-    const sx = -e.nz, sz = e.nx;           // across the fall
-    const S = 30, len = 215;
-    // the fall's centre line: a short run over the lip, then an arc out and down
-    const at = (s, lift = 0) => {
-      const out = -2 + s * 6 + Math.pow(s, 0.4) * 22 + lift;
-      return [e.x + e.nx * out, wy - Math.pow(s, 1.7) * len, e.z + e.nz * out, hw * (1 + s * 0.9)];
-    };
-    const side = ([x, y, z, w], a, b) => [[x + sx * w * a, y, z + sz * w * a], [x + sx * w * b, y, z + sz * w * b]];
-    const body = [], crest = [], edgeL = [], edgeR = [];
-    for (let k = 0; k <= S; k++) {
-      const s = k / S, c = at(s), [l, r] = side(c, -1, 1);
-      body.push([l, r, s * 4]);
-      const o = at(s, 0.25);   // the white bits sit just in front of the water
-      const [l1, l0] = side(o, -1, -0.93), [r0, r1] = side(o, 0.93, 1);
-      edgeL.push([l1, l0, 0]); edgeR.push([r0, r1, 0]);
-    }
-    // the crest covers the first stretch, from the lip to where it has fallen ~25 m
-    const CS = 8, cEnd = Math.pow(14 / len, 1 / 1.7);
-    for (let k = 0; k <= CS; k++) {
-      const s = (k / CS) * cEnd, [l, r] = side(at(s, 0.3), -1.02, 1.02);
-      crest.push([l, r, 1 - k / CS]);   // (canvas top = v 1)
-    }
-    ribbon(body, fallMat); ribbon(edgeL, white); ribbon(edgeR, white); ribbon(crest, crestMat);
-    // white water puffs where it tips over
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 5 - 0.5) * 2 * hw, f = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), white);
-      f.position.set(e.x - e.nx * 0.5 + sx * a, wy + 0.1, e.z - e.nz * 0.5 + sz * a);
-      f.scale.setScalar(0.9 + R() * 0.9);
-      scene.add(f);
-    }
-  }
-
   // ── loose rocks floating beside it: faceted, with a grass top ──
   const grass = unclipped(new THREE.MeshToonMaterial({ color: SEASONAL.lip, gradientMap: TOON, flatShading: true }));
   const stone = stoneMat();
@@ -823,11 +726,5 @@ export function buildSolidIsland(root) {
     scene.add(body, cap);
   }
 
-  // walking stops at the edge
-  for (let i = 0; i < N; i++) {
-    const [x0, z0] = ISLAND[i], [x1, z1] = ISLAND[(i + 1) % N];
-    addSegment(x0, z0, x1, z1, 1);
-  }
-
-  return { update(dt) { tex.offset.y -= dt * 0.3; } };
+  return { update() {} };
 }

@@ -1199,7 +1199,7 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     its path stays parted a moment and closes up behind it like water (`PT.uWake`, `WAKE` points fading over ~0.45 s,
     the channel narrowing as it closes)) goes through
     `gbuffer` with ink 'add' and normal blending, so points never touch the normal/depth target: no outlines, mist or
-    tilt blur on them. The rim is walled for walking.
+    tilt blur on them. The rim is open: see **Free roam**.
   - **?hero=day|night** is the home page's background (`hero()` in main.js). There the WHOLE island, campus included, is
     particles: `heroPoints()` samples every surface on the island by area (colour = material × vertex colour × texture)
     into ~300k points on camera layer 1 (sky, clouds, birds and the island's own particles are on both layers; the
@@ -1212,7 +1212,7 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     together; Ethan).
     **Particles are only the hero's view** (Ethan 2026-12-13): every particle is on layer 1 only (`cloud()`), and the
     home page also builds `buildSolidIsland()` (the same upside-down mountain, `underDepth`, as small toon facets
-    with darker strata going down, plus waterfalls and floating rocks; its own group with
+    with darker strata going down, plus floating rocks; its waterfalls are in water.js; its own group with
     `noHero`) on layer 0, so walking, flying and the zoom out have no particles at all. body.hero hides every control, no keys,
     no wheel or pan, a drag only turns it (resuming the slow turn 2.5 s after), medium quality, the island drawn low
     (a view offset that eases away), and its night follows the page's theme. A click (not a drag) ON THE ISLAND posts `enter` to
@@ -1235,6 +1235,19 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     the particles sampled off it. What's in the air is `AIR` / `FIREFLY` points in island.js, and `makeLeaves` on foot.
     New broad-leaved trees must go through `treeCols`; new random draws must not depend on the season (positions would
     shift). The Settings tile's still (`pv-island-*`) shows summer. Phones' line drawing has no seasons.
+  - **Free roam and real water** (Ethan 2026-12-24: "like the early gta, not style… you cant go into the creek… the river
+    and the waterfall is just a 贴图"). `?hero` only; `js/classic` is untouched. You can go anywhere on foot: `collide.js` gives every
+    collider a `top` (and `edge`, the height to climb; `foot` when you can pass under it, like a bridge railing), and
+    floors are indexed from the merged meshes a few per frame (`queueFloors` / `indexFloors`), so roofs and canopies can be stood on.
+    Buildings are solid (no interiors yet). Space climbs whatever is in front of you, else jumps (on touch, keep pushing).
+    The creek is waded, its culvert is a tunnel you can walk through, the pool is swum. Walking off the rim falls, then
+    puts you back at the last safe spot. New solid things need a collider with a real `top`, never a "wall" to keep
+    people out.
+    - `water.js`: creek and pool surfaces (flowing ripples, sky and bank reflections, foam, sun glints, rings round you),
+      two waterfalls (three sheets and spray), the pool basin, the tunnel. `spouts.js`: where the channel runs out over
+      the rim; `SPOUT_CUT` in island.js cuts the rim's grass and rock out of the channel. The home page's particles still
+      sample a flat strip (`creek-swatch` in ground.js), removed after sampling. The creek and falls sound with the Sound toggle.
+    - Check after moving things: from random spots, walking 8 ways should always get you out (2,500 spots, 0 stuck on 2026-12-24).
   - **Hero performance** (Ethan 2026-12-13: slow on Chromebooks; "优化… not get rid of any features"). Nothing is
     removed. While the camera sees only the particles (`lean` in post.render: layer mask 2), the composite skips the
     outlines, haze, mist and sunbeam passes: measured by day and night from all round, they change no pixel there.

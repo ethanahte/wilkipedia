@@ -449,9 +449,9 @@ function steelFence(W, ax, az, bx, bz, gates = [], h = 2.0) {
   for (const [d, w, open] of gates) {
     for (const g of [d - w / 2, d + w / 2]) { const [x, , z] = P(g, 0); W.box('flat', x, (h + 0.15) / 2, z, 0.11, h + 0.15, 0.11, ink); }
     const [lx, , lz] = P(d + w / 2 - 0.12, 0); W.box('flat', lx, 1.1, lz, 0.14, 0.22, 0.14, color('#3a3d41'));
-    if (open) { if (d - w / 2 > from) addSegment(...P(from, 0).filter((_, i) => i !== 1), ...P(d - w / 2, 0).filter((_, i) => i !== 1), 0.1); from = d + w / 2; }
+    if (open) { if (d - w / 2 > from) addSegment(...P(from, 0).filter((_, i) => i !== 1), ...P(d - w / 2, 0).filter((_, i) => i !== 1), 0.1, h); from = d + w / 2; }
   }
-  addSegment(...P(from, 0).filter((_, i) => i !== 1), ...P(L, 0).filter((_, i) => i !== 1), 0.1);
+  addSegment(...P(from, 0).filter((_, i) => i !== 1), ...P(L, 0).filter((_, i) => i !== 1), 0.1, h);
 }
 // A rose bush: a leafy mound dotted with blooms.
 function roseBush(W, x, z, R, bloom, y = 0) {

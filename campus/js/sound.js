@@ -3,6 +3,7 @@
 //
 //   Rain   layered filtered noise (a hiss and a low rumble) plus scattered droplets. It follows the
 //          Weather toggle, and is quieter the higher you fly.
+//   Water  the creek and its waterfalls, louder the nearer you are (same toggle).
 //   Music  an original generative piece: sparse, soft piano-like notes over a long reverb, with a
 //          low note under each phrase and long rests between. A brighter key by day, a lower and
 //          slower one at night. Nothing is copied: the notes are picked at random from a scale.
@@ -22,7 +23,7 @@ export function makeSound() {
   const prefs = { sfx: false, music: false };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { /* defaults */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* ok */ } };
-  let ctx = null, master, rainGain, musicBus, hiss, rumble;
+  let ctx = null, master, rainGain, waterGain, musicBus, hiss, rumble;
   let nextNote = 0, nextDrop = 0, idx = 4, count = 0, rest = 0, lastNight = null;
 
   function noise(seconds, brown) {
@@ -58,15 +59,17 @@ export function makeSound() {
     musicBus.connect(verb).connect(wet).connect(master);
     // rain: a bright hiss and a low rumble, looping
     rainGain = ctx.createGain(); rainGain.gain.value = 0; rainGain.connect(master);
-    const loop = (buf, type, freq, q, level) => {
+    waterGain = ctx.createGain(); waterGain.gain.value = 0; waterGain.connect(master);
+    const loop = (buf, type, freq, q, level, to = rainGain) => {
       const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
       const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
       const g = ctx.createGain(); g.gain.value = level;
-      s.connect(f).connect(g).connect(rainGain); s.start();
+      s.connect(f).connect(g).connect(to); s.start();
       return f;
     };
     hiss = loop(noise(3, false), 'bandpass', 2600, 0.5, 0.16);
     rumble = loop(noise(4, true), 'lowpass', 420, 0.7, 0.55);
+    loop(noise(5, false), 'bandpass', 900, 0.4, 0.1, waterGain); loop(noise(4, true), 'lowpass', 700, 0.5, 0.5, waterGain);
     nextNote = ctx.currentTime + 1.2;
     apply();
   }
@@ -74,7 +77,7 @@ export function makeSound() {
     if (!ctx) return;
     const t = ctx.currentTime;
     musicBus.gain.setTargetAtTime(prefs.music ? 0.5 : 0, t, 0.8);
-    if (!prefs.sfx) rainGain.gain.setTargetAtTime(0, t, 0.4);
+    if (!prefs.sfx) { rainGain.gain.setTargetAtTime(0, t, 0.4); waterGain.gain.setTargetAtTime(0, t, 0.4); }
     if (!prefs.sfx && !prefs.music) setTimeout(() => { if (!prefs.sfx && !prefs.music) ctx.suspend(); }, 1500);
     else if (!document.hidden) ctx.resume();
   }
@@ -112,11 +115,12 @@ export function makeSound() {
   }
 
   // called every frame by main.js
-  function update(dt, { rain, walking, height, night }) {
+  function update(dt, { rain, walking, height, night, water }) {
     if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime;
     const rainLevel = prefs.sfx && rain ? (walking ? 1 : Math.max(0.22, Math.min(0.8, 1 - height / 600))) : 0;
     rainGain.gain.setTargetAtTime(rainLevel, t, 0.6);
+    waterGain.gain.setTargetAtTime(prefs.sfx && water ? Math.min(1, water.creek * 0.35 + water.fall * 0.9) : 0, t, 0.3);
     hiss.frequency.setTargetAtTime(walking ? 2600 : 1700, t, 0.5);           // from high up, softer and duller
     rumble.frequency.setTargetAtTime(walking ? 420 : 300, t, 0.5);
     if (rainLevel > 0.05) {

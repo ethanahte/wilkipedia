@@ -1703,7 +1703,7 @@ def build_campus():
     <dl>
       <dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Walk (arrow keys work too). Hold <kbd>Shift</kbd> to run.</dd>
       <dt>Mouse</dt><dd>Click the view, then move the mouse to look. <kbd>Esc</kbd> gives the cursor back.</dd>
-      <dt><kbd>Space</kbd></dt><dd>Jump.</dd>
+      <dt><kbd>Space</kbd></dt><dd id="h-jump">Jump.</dd>
       <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Jump to a viewpoint: the quad, the front, Building B, the gym, the stadium, the creek.</dd>
       <dt><kbd>P</kbd></dt><dd>Switch style: the soft peach diorama, or pixel art.</dd>
       <dt><kbd>N</kbd> <kbd>R</kbd></dt><dd>Day or night, rain or dry.</dd>

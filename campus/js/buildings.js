@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { color, rng, ensureCCW } from './geo.js';
 import { BUILDINGS, YARD, COURT } from './layout.js';
 import { LIGHTS } from './lights.js';
-import { addBox } from './collide.js';
+import { addBox, addPoly } from './collide.js';
 
 const C = {
   cream: color('#f0e5cc'), tan: color('#e0cca2'), panel: color('#f5eedf'), frame: color('#5f6368'),
@@ -957,6 +957,7 @@ export function buildBuildings(W) {
   for (const b of BUILDINGS) {
     const wall = WALL[b.style] || C.cream;
     const roofY = b.h - 0.5;
+    if (b.style !== 'portable') addPoly(b.poly, b.style === 'theatre-lobby' ? b.h : roofY, b.h + 0.1);   // solid, and its roof can be climbed onto
     if (b.style === 'theatre-lobby') { lobbyGlass(W, b); continue; }
     if (b.style === 'portable') continue;           // portables.js
     W.prism('stucco', b.poly, 0, roofY, wall, { top: true, topMat: 'roof', topCol: C.roof });
