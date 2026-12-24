@@ -1211,8 +1211,7 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     others barely move, each point flies its own distance and some go a moment later; the way back takes 3.8 s and is pulled in like a magnet (ease-in, k^2.2 on a squared distance: slow, then faster, then
     together; Ethan).
     **Particles are only the hero's view** (Ethan 2026-12-13): every particle is on layer 1 only (`cloud()`), and the
-    home page also builds `buildSolidIsland()` (the same upside-down mountain, `underDepth`, as small toon facets
-    with darker strata going down, plus floating rocks; its waterfalls are in water.js; its own group with
+    home page also builds `buildSolidIsland()` (the same upside-down mountain, `underDepth`, carved: see **Feel and solidity**; plus floating rocks; its waterfalls are in water.js; its own group with
     `noHero`) on layer 0, so walking, flying and the zoom out have no particles at all. body.hero hides every control, no keys,
     no wheel or pan, a drag only turns it (resuming the slow turn 2.5 s after), medium quality, the island drawn low
     (a view offset that eases away), and its night follows the page's theme. A click (not a drag) ON THE ISLAND posts `enter` to
@@ -1243,6 +1242,20 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     The creek is waded, its culvert is a tunnel you can walk through, the pool is swum. Walking off the rim falls, then
     puts you back at the last safe spot. New solid things need a collider with a real `top`, never a "wall" to keep
     people out.
+  - **Feel and solidity** (Ethan 2026-12-24: the fly-up fog was "生硬", the jump "怪怪的", things looked thin, "太像贴图"). `?hero` only.
+    - `controls.air` (0 on foot, 1 flying, eased between both ways) drives the fog, tilt blur, haze, shadow box and clouds
+      (which thin out by dither, `uFade`). Never switch any of these on `mode === 'fly'`: that was the jump he saw.
+    - Movement has weight: speed builds up and dies down, momentum in the air, a jump of ~1 m (a tap is a hop), a press just
+      before landing or just after an edge still counts, low things are vaulted in one swing. The camera bobs, dips on
+      landing and widens at a run (`_eye`); off with reduced motion. Physics runs in steps of 1/60 s (`_tick`).
+    - Plants have bodies: V-folded blades, lobed hearts behind the leaves (`heart`, `shrub`, `crownGeometry`), never a single
+      smooth ball. Shrubs are solid (hop over, not climb); flax and grasses only slow you (`addBrush`). Extra leaves use `own(x, z)`,
+      a random stream of their own, so later plants don't move. Tables, chairs and benches are built of parts with their own
+      colliders at their real heights.
+    - `lawn.js`: short, even 3D grass round your feet, coloured by the painted ground under it. Not clumps (his earlier rule
+      stands). None in winter or on Low.
+    - `buildSolidIsland`: the rock is carved geometry (beds, ledges, gullies, boulders) with its colour worked out in world space
+      (`rockMat`), no picture of rock. It's hidden while you stand on the ground (`under()`).
     - `water.js`: creek and pool surfaces (flowing ripples, sky and bank reflections, foam, sun glints, rings round you),
       two waterfalls (three sheets and spray), the pool basin, the tunnel. `spouts.js`: where the channel runs out over
       the rim; `SPOUT_CUT` in island.js cuts the rim's grass and rock out of the channel. The home page's particles still

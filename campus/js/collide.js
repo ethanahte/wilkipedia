@@ -22,7 +22,8 @@ function insert(c, x0, z0, x1, z1) {
   cells(x0, z0, x1, z1, (k) => { let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(c); });
 }
 
-export function addCircle(x, z, r, top = Infinity) { insert({ t: 'c', x, z, r, top, edge: top }, x - r, z - r, x + r, z + r); }
+// (climb: false for something you can hop over but not climb onto, like a bush)
+export function addCircle(x, z, r, top = Infinity, { climb = true, foot = -Infinity } = {}) { insert({ t: 'c', x, z, r, top, foot, edge: climb ? top : Infinity }, x - r, z - r, x + r, z + r); }
 // top: how high it is (left out: read off the geometry the first time it matters). edge: what you climb over to get
 // on it, when that's higher (a roof's parapet).
 export function addPoly(pts, top, edge = top, foot = -Infinity) {
@@ -40,6 +41,13 @@ export function addOBB(cx, cz, w, d, rot, top) {
 export function addSegment(x0, z0, x1, z1, t = 0.2, top, foot) {
   const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, nx = (-dz / l) * t / 2, nz = (dx / l) * t / 2;
   addPoly([[x0 + nx, z0 + nz], [x1 + nx, z1 + nz], [x1 - nx, z1 - nz], [x0 - nx, z0 - nz]], top, top, foot);
+}
+// Tall grass and flax: nothing you bump into, but wading through it slows you (controls.js).
+const brush = new Map();
+export function addBrush(x, z, r, y0, y1) { const c = { x, z, r, y0, y1 }; cells(x - r, z - r, x + r, z + r, (k) => { let a = brush.get(k); if (!a) brush.set(k, (a = [])); a.push(c); }); }
+export function brushAt(x, z, y) {
+  for (const c of brush.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || []) if (y < c.y1 - 0.2 && y > c.y0 - 1 && Math.hypot(x - c.x, z - c.z) < c.r) return 1;
+  return 0;
 }
 export function addHeight(fn) { heights.push(fn); }
 

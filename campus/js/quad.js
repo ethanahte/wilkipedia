@@ -196,48 +196,98 @@ function stage(W, R) {
 // A low mound of California poppies: blue-green leaves dotted with orange cups.
 export function poppies(W, x, z, R) {
   const s = 0.35 + R() * 0.25;
-  W.blob('flat', x, 0.1, z, s, s * 0.45, s, color('#7f9a6a'));
+  shrub(W, x, z, rng(Math.abs(Math.round(x * 131 + z * 977)) + 1), { s: s * 0.95, y: -s * 0.25, cols: [color('#7f9a6a')], solid: false });
   for (let k = 0; k < 7; k++) {
     const a = R() * Math.PI * 2, d = R() * s * 0.85;
     W.blob('flat', x + Math.cos(a) * d, 0.12 + s * 0.35 * (1 - d / s), z + Math.sin(a) * d, 0.06, 0.04, 0.06, POPPY[k % 2]);
   }
 }
 
-export function umbrellaTable(W, x, z, R) {
-  const rot = R() * Math.PI;
-  W.cyl('flat', x, 0, z, 0.06, 0.06, 0.74, 6, black);
-  W.cyl('flat', x, 0.72, z, 0.62, 0.62, 0.05, 16, black);
-  // four black mesh chairs with backs, joined to the table's frame (IMG_2334, IMG_2339)
-  for (let i = 0; i < 4; i++) {
-    const a = rot + (i * Math.PI) / 2, sx = x + Math.cos(a) * 0.95, sz = z + Math.sin(a) * 0.95;
-    W.beam('flat', x, z, sx, sz, 0.1, 0.16, 0.05, black);
-    W.cyl('flat', sx, 0.1, sz, 0.03, 0.03, 0.34, 5, black);
-    W.with(sx, 0, sz, -a, () => {
-      W.box('flat', 0.02, 0.45, 0, 0.44, 0.04, 0.44, black);                      // seat
-      W.box('flat', 0.25, 0.7, 0, 0.04, 0.44, 0.44, black);                       // back, on the outside
-      W.box('flat', 0.25, 0.47, 0, 0.03, 0.08, 0.03, black);
-    });
+// Where things written under a transform really stand (the P building's terrace is 0.45 m up), for their colliders.
+const lift = (W) => (W.matrix ? W.matrix.elements[13] : 0);
+
+// A steel tube round the edge of a seat or a back, [w, d] about its middle: what gives a mesh chair its thickness.
+function frame(W, y, w, d, t, col) {
+  for (const s of [-1, 1]) { W.box('flat', 0, y, s * d / 2, w + t, t, t, col); W.box('flat', s * w / 2, y, 0, t, t, d - t, col); }
+}
+// A seat with a rolled front, a leaning back in its own frame, arms and four legs. It faces -x; `w` along z.
+function chair(W, w, { arms = true, seat = 0.45, d = 0.46, back = 0.46 } = {}) {
+  const mesh = black.clone().multiplyScalar(1.7);
+  W.box('flat', 0, seat - 0.015, 0, d, 0.045, w, mesh);
+  W.with(0, 0, 0, 0, () => frame(W, seat, d, w, 0.05, black));
+  W.box('flat', -d / 2 - 0.015, seat - 0.045, 0, 0.035, 0.07, w, black);
+  for (let k = 1, n = Math.max(3, Math.round(w / 0.16)); k < n; k++) W.box('flat', 0, seat + 0.012, -w / 2 + (w * k) / n, d - 0.05, 0.014, 0.022, black);   // its ribs
+  const m = new THREE.Matrix4().makeTranslation(d / 2 - 0.01, seat + 0.05, 0).multiply(new THREE.Matrix4().makeRotationZ(-0.2 - Math.PI / 2));
+  W.withM(m, () => W.with(-back / 2, 0, 0, 0, () => {
+    W.box('flat', 0, 0, 0, back, 0.03, w, mesh); frame(W, 0, back, w, 0.05, black);
+    for (let k = 1, n = Math.max(3, Math.round(w / 0.16)); k < n; k++) W.box('flat', 0, 0, -w / 2 + (w * k) / n, back - 0.05, 0.05, 0.02, black);
+  }));
+  for (const s of [-1, 1]) {
+    const z = s * (w / 2 - 0.03);
+    W.rod('flat', [-d / 2 + 0.03, 0, z], [-d / 2 + 0.05, seat, z], 0.045, black);
+    W.rod('flat', [d / 2 + 0.03, 0, z], [d / 2 - 0.02, seat, z], 0.045, black);
+    W.rod('flat', [-d / 2 + 0.03, 0.12, z], [d / 2 + 0.02, 0.12, z], 0.03, black);
+    if (arms) { W.rod('flat', [-d / 2 + 0.05, seat, z], [-d / 2 + 0.05, seat + 0.22, z], 0.04, black); W.box('flat', 0.02, seat + 0.23, z, d + 0.02, 0.04, 0.06, black); }
   }
-  // the umbrella: dark on top, white underneath, as in the photos
-  W.cyl('flat', x, 0.74, z, 0.03, 0.03, 1.7, 6, black);
-  W.cyl('flat', x, 2.28, z, 1.35, 0.08, 0.32, 10, color('#34373b'), { bottom: false });
-  W.cyl('flat', x, 2.265, z, 1.33, 0.02, 0.012, 10, color('#ecebe7'), { top: false, bottom: true });
-  addCircle(x, z, 1.05);
 }
 
+export function umbrellaTable(W, x, z, R) {
+  const rot = R() * Math.PI, y0 = lift(W);
+  W.cyl('flat', x, 0, z, 0.3, 0.26, 0.06, 14, black);                                       // the foot
+  W.cyl('flat', x, 0.06, z, 0.07, 0.06, 0.68, 8, black);
+  W.cyl('flat', x, 0.685, z, 0.6, 0.65, 0.05, 20, black, { bottom: true });                  // a dished top with a rolled rim
+  W.cyl('flat', x, 0.735, z, 0.65, 0.63, 0.035, 20, black.clone().multiplyScalar(1.7));
+  for (let i = 0; i < 4; i++) { const a = rot + Math.PI / 4 + (i * Math.PI) / 2; W.rod('flat', [x, 0.4, z], [x + Math.cos(a) * 0.5, 0.68, z + Math.sin(a) * 0.5], 0.035, black); }
+  // four black mesh chairs with backs, joined to the table's frame (IMG_2334, IMG_2339)
+  for (let i = 0; i < 4; i++) {
+    const a = rot + (i * Math.PI) / 2, sx = x + Math.cos(a) * 0.98, sz = z + Math.sin(a) * 0.98;
+    W.rod('flat', [x, 0.12, z], [sx, 0.12, sz], 0.05, black);
+    W.with(sx, 0, sz, -a, () => chair(W, 0.46, { arms: false, d: 0.42 }));
+    addOBB(sx, sz, 0.5, 0.52, -a, y0 + 0.475);                                            // each one its own thing to bump into, or climb on
+  }
+  // the umbrella: a dark canopy with a hanging valance on eight ribs, white underneath, as in the photos
+  W.cyl('flat', x, 0.76, z, 0.035, 0.03, 1.95, 8, black);
+  const dark = color('#34373b'), white = color('#ecebe7');
+  W.cyl('flat', x, 2.28, z, 1.38, 0.62, 0.24, 8, dark, { top: false, flat: true });
+  W.cyl('flat', x, 2.52, z, 0.62, 0.06, 0.13, 8, dark, { flat: true });
+  W.cyl('flat', x, 2.63, z, 0.05, 0.02, 0.1, 6, black);
+  W.cyl('flat', x, 2.14, z, 1.37, 1.38, 0.14, 8, dark, { top: false, flat: true });
+  W.cyl('flat', x, 2.255, z, 1.34, 0.1, 0.02, 8, white, { top: false, bottom: true });
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4, c = Math.cos(a), s = Math.sin(a);
+    W.rod('flat', [x + c * 0.05, 2.22, z + s * 0.05], [x + c * 1.33, 2.24, z + s * 1.33], 0.025, black);
+    W.rod('flat', [x + c * 0.04, 1.86, z + s * 0.04], [x + c * 0.7, 2.21, z + s * 0.7], 0.018, black);
+  }
+  const ring = Array.from({ length: 10 }, (_, i) => [x + Math.cos(i * 0.6283) * 0.64, z + Math.sin(i * 0.6283) * 0.64]);
+  addPoly(ring, y0 + 0.77);
+  addCircle(x, z, 0.05);
+}
+
+// A picnic table: a top and two benches of planks with their edges turned down, on A-frames of square tube.
 function picnic(W, x, z, rot, top, benchA, benchB, frame = greenDark, len = 1.85) {
+  const planks = (y, z0, z1, n, t, col) => {
+    const w = (z1 - z0) / n, under = col.clone().multiplyScalar(0.7);
+    W.box('flat', 0, y - t / 2 - 0.012, (z0 + z1) / 2, len - 0.02, t - 0.02, z1 - z0 - 0.02, under);              // what shows in the gaps
+    for (let i = 0; i < n; i++) W.box('flat', 0, y - t / 2, z0 + w * (i + 0.5), len, t, w - 0.014, col.clone().multiplyScalar(0.95 + ((i * 7) % 3) * 0.05));
+    for (const s of [-1, 1]) W.box('flat', 0, y - t - 0.02, s > 0 ? z1 - 0.02 : z0 + 0.02, len, 0.06, 0.03, under);
+  };
   W.with(x, 0, z, rot, () => {
-    W.box('flat', 0, 0.76, 0, len, 0.05, 0.78, top);
-    W.box('flat', 0, 0.45, 0.66, len, 0.04, 0.3, benchA);
-    W.box('flat', 0, 0.45, -0.66, len, 0.04, 0.3, benchB);
-    for (const sx of len > 2.2 ? [-len / 2 + 0.2, 0, len / 2 - 0.2] : [-0.72, 0.72]) {
-      W.box('flat', sx, 0.38, 0, 0.05, 0.05, 1.7, frame);
+    planks(0.785, -0.39, 0.39, 5, 0.05, top);
+    planks(0.47, 0.51, 0.81, 2, 0.05, benchA);
+    planks(0.47, -0.81, -0.51, 2, 0.05, benchB);
+    for (const sx of len > 2.2 ? [-len / 2 + 0.25, 0, len / 2 - 0.25] : [-0.68, 0.68]) {
+      W.box('flat', sx, 0.385, 0, 0.07, 0.07, 1.6, frame);
+      W.box('flat', sx, 0.7, 0, 0.07, 0.06, 0.72, frame);
       for (const s of [-1, 1]) {
-        W.with(sx, 0.38, s * 0.42, 0, () => W.box('flat', 0, 0, 0, 0.05, 0.8, 0.05, frame));
+        W.rod('flat', [sx, 0.7, s * 0.28], [sx, 0.02, s * 0.62], 0.07, frame);
+        W.box('flat', sx, 0.02, s * 0.62, 0.12, 0.04, 0.2, frame);
       }
     }
+    W.rod('flat', [-len / 2 + 0.3, 0.36, 0], [len / 2 - 0.3, 0.36, 0], 0.05, frame);
   });
-  addOBB(x, z, len + 0.15, 1.9, rot);
+  const y0 = lift(W), c = Math.cos(rot), s = Math.sin(rot);
+  addOBB(x, z, len, 0.8, rot, y0 + 0.785);                                               // the top, and each bench on its own
+  for (const k of [-0.66, 0.66]) addOBB(x + s * k, z + c * k, len, 0.3, rot, y0 + 0.47);
 }
 
 // A quad lamp (IMG_2332, IMG_2335): a black pole on a round concrete base, a
@@ -326,15 +376,8 @@ function frontOfR(W, R) {
 
 // A black mesh bench with a back (IMG_2349). Unrotated it faces -x, its back to +x.
 export function bench(W, x, z, rot = 0) {
-  W.with(x, 0, z, rot, () => {
-    W.box('flat', 0, 0.45, 0, 0.42, 0.04, 1.8, black);
-    W.box('flat', 0.23, 0.72, 0, 0.04, 0.42, 1.8, black);
-    for (const s of [-1, 1]) {
-      W.box('flat', 0, 0.22, s * 0.75, 0.36, 0.45, 0.05, black);
-      W.box('flat', 0.23, 0.5, s * 0.75, 0.04, 0.5, 0.05, black);
-    }
-  });
-  addOBB(x + 0.02, z, 0.5, 1.85, rot);
+  W.with(x, 0, z, rot, () => chair(W, 1.8));
+  addOBB(x, z, 0.52, 1.85, rot, lift(W) + 0.475);
 }
 
 // A red fire hydrant inside a galvanised guard: two rings on three posts (IMG_2365).

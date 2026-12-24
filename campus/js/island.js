@@ -13,7 +13,9 @@
 
 import * as THREE from 'three';
 import { ISLAND, ISLAND_C, CREEK, FIELDS } from './layout.js';
-import { rng } from './geo.js';
+import { rng, World } from './geo.js';
+import { cards } from './nature.js';
+import { crownGeometry } from './props.js';
 import { gbuffer, groundDetail, DAY, TOON } from './toon.js';
 import { LIGHTS } from './lights.js';
 import { SPOUTS } from './spouts.js';
@@ -560,171 +562,208 @@ export function buildFlat(scene) {
 }
 
 
-// ── The home page's island once you're in it (Ethan 2026-12-13: no particles once you're in): solid, toon-shaded
-// sandstone in diamond facets and floating rocks (its water is water.js), on layer 0 only.
-// The rock's painted texture (Ethan 2026-12-12, from an anime sea-stack picture: "just the texture, not the shape"):
-// warm sandstone broken into tall blocks, each lit on top and shaded below, with dark ink cracks between them and a
-// few hairline cracks inside. A Voronoi pattern stretched upright, tiling both ways.
-function rockTex() {
-  const W = 512, H = 512, R = rng(31);
-  const sites = Array.from({ length: 38 }, () => [R() * W, R() * H, Math.floor(R() * 5), 0.92 + R() * 0.16]);
-  const tones = ['#f0cc92', '#e6bb7c', '#dcad6c', '#ecc488', '#d5a263'].map((h) => new THREE.Color(h));
-  const ink = new THREE.Color('#5a3a28');
-  const img = new ImageData(W, H), d = img.data;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    let d1 = 1e9, d2 = 1e9, best = null, bdy = 0;
-    for (const s of sites) {
-      let dx = Math.abs(x - s[0]); dx = Math.min(dx, W - dx);
-      let dy = y - s[1]; if (dy > H / 2) dy -= H; else if (dy < -H / 2) dy += H;
-      const dd = Math.sqrt(dx * dx + dy * dy * 0.3);   // taller than wide
-      if (dd < d1) { d2 = d1; d1 = dd; best = s; bdy = dy; } else if (dd < d2) d2 = dd;
-    }
-    const edge = d2 - d1, c = tones[best[2]];
-    let k = best[3] * (1 - Math.max(-1, Math.min(1, bdy / 70)) * 0.13);   // lit on top, shaded below
-    if (edge < 7) k *= 0.82 + (edge / 7) * 0.18;                         // a soft shadow along each crack
-    const n = ((x * 73856093) ^ (y * 19349663)) & 255;
-    k *= 0.96 + (n / 255) * 0.08;                                         // grain
-    let r = c.r * k, g = c.g * k, b = c.b * k;
-    if (edge < 3) { r = ink.r; g = ink.g; b = ink.b; }                  // the ink line
-    const o = (y * W + x) * 4;
-    d[o] = Math.min(255, r * 255); d[o + 1] = Math.min(255, g * 255); d[o + 2] = Math.min(255, b * 255); d[o + 3] = 255;
+// ── The home page's island once you're in it (Ethan 2026-12-13: no particles once you're in): a solid one on layer 0
+// (its water is water.js). Its rock is SHAPE, not a picture of rock (Ethan 2026-12-24: the old painted cracks looked
+// like a sticker): the same upside-down mountain as the particles, carved into cliffs and ledges, split by gullies,
+// with boulders in the ledges, foliage and vines over the rim. The stone's colour is worked out from where it is in
+// the world (beds of sandstone, damp streaks, dark in the hollows, green on top), so nothing is stretched or tiled.
+
+// value noise in 3D, 0–1
+const h3 = (x, y, z) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177); n = Math.imul(n ^ (n >>> 13), 1103515245); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+function n3(x, y, z) {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = (t) => t * t * (3 - 2 * t), u = f(x - i), v = f(y - j), w = f(z - k), L = (a, b, t) => a + (b - a) * t;
+  return L(L(L(h3(i, j, k), h3(i + 1, j, k), u), L(h3(i, j + 1, k), h3(i + 1, j + 1, k), u), v),
+    L(L(h3(i, j, k + 1), h3(i + 1, j, k + 1), u), L(h3(i, j + 1, k + 1), h3(i + 1, j + 1, k + 1), u), v), w);
+}
+const sm = (a, b, t) => THREE.MathUtils.smoothstep(t, a, b);
+
+function rockMat() {
+  const m = unclipped(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, side: THREE.DoubleSide }), { detail: false });
+  const prev = m.onBeforeCompile, moss = new THREE.Color(SEASONAL.lip);
+  m.onBeforeCompile = (s, r) => {
+    prev(s, r);
+    s.uniforms.uMoss = { value: moss }; s.uniforms.uRockDay = DAY;
+    // (the hollow-ness of each spot comes in as the vertex colour: r = how sheltered, g = its own shade)
+    const fns = `uniform vec3 uMoss; uniform float uRockDay;
+float tri3(vec3 p, vec3 an) { return (texture2D(tPaint, p.xz).r * an.y + texture2D(tPaint, p.xy).r * an.z + texture2D(tPaint, p.zy).r * an.x) / (an.x + an.y + an.z); }
+float rockH(vec3 p, vec3 an) { return tri3(p * vec3(0.05, 0.11, 0.05), an) * 1.5 + tri3(p * vec3(0.17, 0.4, 0.17) + 3.1, an) * 0.7; }
+`;
+    s.fragmentShader = s.fragmentShader.replace('void main() {', fns + 'void main() {').replace('#include <alphamap_fragment>', `{
+    vec3 p = vPaintPos, nn = normalize(vPaintNrm), an = abs(nn) + 1e-3;
+    float big = tri3(p * 0.011, an), mid = tri3(p * 0.04 + 0.4, an), fine = tri3(p * 0.16, an);
+    // beds of stone: their edges wander, and no two neighbours are quite the same
+    float y = p.y + (big - 0.5) * 16.0 + (mid - 0.5) * 3.0, b = y / 5.2, i0 = floor(b), t = fract(b);
+    float s0 = fract(sin(i0 * 12.9898) * 43758.5453), s1 = fract(sin((i0 + 1.0) * 12.9898) * 43758.5453);
+    float bed = mix(s0, s1, smoothstep(0.7, 1.0, t));
+    vec3 c = mix(vec3(0.40, 0.23, 0.14), vec3(0.74, 0.50, 0.30), bed);
+    c = mix(c, vec3(0.62, 0.33, 0.19), smoothstep(0.62, 0.9, s0 * 0.6 + big * 0.5) * 0.6);          // a rusty bed here and there
+    c *= 0.72 + 0.62 * fine * (0.55 + mid);                                                       // grain
+    c *= 1.0 - 0.16 * smoothstep(0.86, 0.97, t) * (1.0 - smoothstep(0.97, 1.0, t)) * step(0.4, mid + fine * 0.4);   // a seam between beds, broken
+    float wall = 1.0 - smoothstep(0.35, 0.8, abs(nn.y));
+    float streak = texture2D(tPaint, vec2((p.x + p.z) * 0.045, p.y * 0.006)).r;
+    c *= 1.0 - 0.3 * wall * smoothstep(0.52, 0.7, streak);                                          // water stains down the cliffs
+    c *= mix(1.12, 0.3, smoothstep(0.18, 0.85, vColor.r)) * (0.86 + 0.28 * vColor.g);               // hollows dark, edges light
+    c *= mix(vec3(1.0), vec3(0.66, 0.62, 0.74), smoothstep(-10.0, -150.0, p.y));                    // cooler and deeper toward the tip
+    float green = smoothstep(0.42, 0.72, nn.y + (mid - 0.5) * 0.9) + smoothstep(-13.0, -4.0, p.y + (big - 0.5) * 14.0) * smoothstep(0.5, 0.62, mid) * 0.75;
+    c = mix(c, uMoss * (0.62 + 0.7 * fine), clamp(green, 0.0, 1.0));
+    diffuseColor.rgb = c;
   }
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d');
-  g.putImageData(img, 0, 0);
-  // hairline cracks inside the blocks
-  g.strokeStyle = 'rgba(74, 46, 32, 0.75)'; g.lineWidth = 1.4; g.lineCap = 'round';
-  for (let i = 0; i < 30; i++) {
-    let x = R() * W, y = R() * H;
-    g.beginPath(); g.moveTo(x, y);
-    for (let k = 0; k < 3; k++) { x += (R() - 0.5) * 18; y += 8 + R() * 16; g.lineTo(x, y); }
-    g.stroke();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
+  #include <alphamap_fragment>`)
+      // chips and pits in the light, finer than the shape itself
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  {
+    vec3 an = abs(normalize(vPaintNrm)) + 1e-3, vp = -vViewPosition, dx = dFdx(vp), dy = dFdy(vp);
+    float px = length(fwidth(vPaintPos)), h0 = rockH(vPaintPos, an);
+    float hx = dFdx(h0), hy = dFdy(h0), k = 1.5 * (1.0 - smoothstep(0.4, 2.5, px));
+    vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
+    normal = normalize(mix(normal, normalize(cross(dx, dy)) * sign(dot(cross(dx, dy), normal)), 0.45));   // broken faces, not draped cloth
+    normal = normalize(abs(det) * normal - k * sign(det) * (hx * r1 + hy * r2));
+  }`)
+      // the underside never sees the sun: light bounced off the clouds keeps it warm and readable
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(0.10, 0.11, 0.2), vec3(0.34, 0.26, 0.25) * (0.75 + 0.45 * clamp(-normalize(vPaintNrm).y, 0.0, 1.0)), uRockDay);`);
+  };
+  const key = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => 'rock1|' + key();
+  return m;
 }
 
-export function buildSolidIsland(root) {
+export function buildSolidIsland(root, M) {
   // (in its own group, which the home page's particles skip: they have their own body)
   const scene = new THREE.Group(); scene.userData.noHero = true; root.add(scene);
-  const R = rng(2026);
-  const N = ISLAND.length;
-  const cx = ISLAND_C.x, cz = ISLAND_C.z;
-  const grassB = { pos: [], col: [] }, stoneB = { pos: [], col: [], uv: [] };
-  // the rock is mapped round the island like a label on a can: across by angle, down by height
-  const U = 18, VH = 95;
-  const tri = (B, a, b, d, c) => {
-    B.pos.push(...a, ...b, ...d);
-    for (let k = 0; k < 3; k++) B.col.push(c.r, c.g, c.b);
-    if (B.uv) {
-      const us = [a, b, d].map(([x, , z]) => ((Math.atan2(z - cz, x - cx) / (Math.PI * 2)) + 1) % 1 * U);
-      const mx = Math.max(...us);
-      [a, b, d].forEach((p, k) => B.uv.push(mx - us[k] > U / 2 ? us[k] + U : us[k], -p[1] / VH));
-    }
-  };
-  const shade = (hex, k = 0.1) => new THREE.Color(hex).multiplyScalar(1 - k + R() * k * 1.6);
-  const at = ([x, z], k, y, out = 0) => {   // a point toward the middle by k, at height y, pushed out by `out` metres
-    const dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz) || 1;
-    return [x - dx * k + (dx / l) * out, y, z - dz * k + (dz / l) * out];
-  };
+  const below = new THREE.Group(); scene.add(below);       // what you can only see from outside or underneath
+  const R = rng(2026), N = ISLAND.length, cx = ISLAND_C.x, cz = ISLAND_C.z;
+  const stone = rockMat();
+  // (the campus's leaves are cut off at the rim; these hang over it)
+  const leaves = unclipped(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, map: M.foliage.map, alphaTest: 0.5, side: THREE.DoubleSide }), { ink: 'soft' });
+  const leavesDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: M.foliage.map, alphaTest: 0.5, side: THREE.DoubleSide });
+  leavesDepth.defines = { NO_ISLAND_CLIP: '', SPOUT_CUT: '' };
+  const at = ([x, z], y, out) => { const dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz) || 1; return [x + (dx / l) * out, y, z + (dz / l) * out]; };
+  // the rim at any angle, as evenly as the outline's points
+  const rim = (f) => { const q = ((f % 1) + 1) % 1 * N, i = Math.floor(q), t = q - i, [x0, z0] = ISLAND[i], [x1, z1] = ISLAND[(i + 1) % N]; return [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t]; };
+  const nearCreek = (x, z) => SPOUTS.reduce((m, e) => Math.min(m, Math.hypot(x - e.x, z - e.z)), 1e9);
 
-  // near the creek's exits, where its channel runs out over the rim (water.js), no bushes
-  const near = ISLAND.map(([x, z]) => SPOUTS.reduce((m, e) => Math.min(m, Math.hypot(x - e.x, z - e.z)), 1e9));
-
-  // ── the grass lip, then the rock right under it, all the way round ──
-  const top = ISLAND.map((p, i) => at(p, 0, 0));
-  const lip = ISLAND.map((p, i) => at(p, 0, -2.2, 2.4 + R() * 0.8));
-  const soil = ISLAND.map((p) => at(p, 0.008, -5.5 - R() * 1.2, 0.6));
-  const band = ISLAND.map((p) => at(p, 0.02, -9, -0.5));
-  for (let i = 0; i < N; i++) {
-    const j = (i + 1) % N;
-    const gr = shade(SEASONAL.lip, 0.08), gd = gr.clone().multiplyScalar(0.86), st = shade('#ffffff', 0.06);
-    tri(grassB, top[i], lip[i], lip[j], gr); tri(grassB, top[i], lip[j], top[j], gr);
-    tri(grassB, lip[i], soil[i], soil[j], gd); tri(grassB, lip[i], soil[j], lip[j], gd);
-    tri(stoneB, soil[i], band[i], band[j], st); tri(stoneB, soil[i], band[j], soil[j], st);
-  }
-
-  // ── the rock: the same upside-down mountain as the particles (`underDepth`), as many small facets: a ring at
-  // every rim point, rings closer together near the rim, each point nudged a little so the facets catch the light
-  // unevenly, and darker strata as it goes down ──
-  const FR = [0.985, 0.96, 0.93, 0.89, 0.84, 0.78, 0.71, 0.63, 0.55, 0.47, 0.39, 0.31, 0.24, 0.17, 0.11, 0.065, 0.03, 0.01, 0];
-  const strata = ['#ffffff', '#f6eee6', '#ece0d4', '#e0d0c2', '#d3c0b0', '#c4ae9e', '#b39c8c', '#a28a7b'].map((h) => new THREE.Color(h));
-  const ringPts = FR.map((f, ri) => Array.from({ length: N }, (_, i) => {
-    const a = (i / N) * Math.PI * 2, jf = ri && f > 0 ? (R() - 0.5) * 0.02 : 0;
-    const [x, z] = ISLAND[i], ff = Math.max(0, f + jf);
-    return [cx + (x - cx) * ff, -3 - underDepth(a, f) + (ri ? (R() - 0.5) * 3 : 0), cz + (z - cz) * ff];
-  }));
-  const colAt = (y) => { const k = Math.min(1, Math.max(0, (-y - 9) / 160)) * (strata.length - 1), i = Math.floor(k);
-    return strata[i].clone().lerp(strata[Math.min(strata.length - 1, i + 1)], k - i).multiplyScalar(0.95 + R() * 0.1); };
-  for (let i = 0; i < N; i++) {   // from the soil band down to the first ring
-    const j = (i + 1) % N, A = ringPts[0];
-    tri(stoneB, band[i], A[i], A[j], colAt(A[i][1])); tri(stoneB, band[i], A[j], band[j], colAt(band[i][1]));
-  }
-  for (let ri = 0; ri < FR.length - 1; ri++) {
-    const A = ringPts[ri], B = ringPts[ri + 1];
-    for (let i = 0; i < N; i++) {
-      const j = (i + 1) % N;
-      if ((i + ri) % 2) { tri(stoneB, A[i], B[i], B[j], colAt(B[i][1])); tri(stoneB, A[i], B[j], A[j], colAt(A[i][1])); }
-      else { tri(stoneB, A[i], B[i], A[j], colAt(B[i][1])); tri(stoneB, A[j], B[i], B[j], colAt(A[j][1])); }
-    }
-  }
-
-  const mesh = (B, mat) => {
+  // a closed surface from rings of points (each ring A long), in slices so what's out of sight is skipped
+  const skin = (rings, A, col, mat, slices, parent) => {
+    const K = rings.length, P = new Float32Array(K * (A + 1) * 3), C = new Float32Array(K * (A + 1) * 3), id = (r, i) => r * (A + 1) + i;
+    for (let r = 0; r < K; r++) for (let i = 0; i <= A; i++) { P.set(rings[r][i % A], id(r, i) * 3); C.set(col(r, i % A, rings[r][i % A]), id(r, i) * 3); }
+    const idx = [];
+    for (let r = 0; r < K - 1; r++) for (let i = 0; i < A; i++) { const a = id(r, i), b = id(r, i + 1), c = id(r + 1, i), d = id(r + 1, i + 1); (i + r) % 2 ? idx.push(a, b, d, a, d, c) : idx.push(a, b, c, b, d, c); }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(B.col, 3));
-    if (B.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2));
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(idx);
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, mat);
-    m.receiveShadow = true; m.castShadow = true; m.frustumCulled = false;
-    scene.add(m);
+    // the seam where the ring closes: one normal for both ends
+    const n = g.attributes.normal, v = new THREE.Vector3(), w = new THREE.Vector3();
+    for (let r = 0; r < K; r++) { v.fromBufferAttribute(n, id(r, 0)).add(w.fromBufferAttribute(n, id(r, A))).normalize(); n.setXYZ(id(r, 0), v.x, v.y, v.z); n.setXYZ(id(r, A), v.x, v.y, v.z); }
+    for (let q = 0; q < slices; q++) {
+      const i0 = Math.floor((q * A) / slices), i1 = Math.floor(((q + 1) * A) / slices), sub = [];
+      for (let r = 0; r < K - 1; r++) for (let i = i0; i < i1; i++) sub.push(...idx.slice((r * A + i) * 6, (r * A + i) * 6 + 6));
+      const sg = new THREE.BufferGeometry();
+      for (const k of ['position', 'color', 'normal']) sg.setAttribute(k, g.attributes[k]);
+      sg.setIndex(sub);
+      const box = new THREE.Box3(), e = new THREE.Vector3(); for (const k of sub) box.expandByPoint(e.fromArray(P, k * 3));
+      sg.boundingBox = box; sg.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      const m = new THREE.Mesh(sg, mat); m.receiveShadow = true; parent.add(m);
+    }
   };
-  mesh(grassB, unclipped(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON, flatShading: true, side: THREE.DoubleSide })));
-  // (the underside faces away from the sun, so a little of the texture glows on its own, keeping the sandstone warm
-  // and readable in shadow, as in a painting)
-  const rt = rockTex();
-  const stoneMat = (extra = {}) => unclipped(new THREE.MeshToonMaterial({ map: rt, emissiveMap: rt, emissive: '#7a5a3e', gradientMap: TOON, flatShading: true, ...extra }));
-  mesh(stoneB, stoneMat({ vertexColors: true, side: THREE.DoubleSide }));
 
-  // ── greenery spilling over the edge: low bushes hanging just under the grass lip ──
-  const bushGeo = new THREE.IcosahedronGeometry(1, 0);
-  const bushes = new THREE.InstancedMesh(bushGeo, unclipped(new THREE.MeshToonMaterial({ gradientMap: TOON, flatShading: true })), N * 3);
-  const greens = SEASONAL.bushes;
-  const mm = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler();
-  let nb = 0;
-  for (let i = 0; i < N; i++) for (let k = 0; k < 3; k++) {
-    if (R() < 0.35 || near[i] < 20) continue;
-    const [x0, z0] = ISLAND[i], [x1, z1] = ISLAND[(i + 1) % N], t = R();
-    const p = at([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t], 0, -1.5 - R() * 4.5, 1.6 + R() * 1.6);
-    const sz = 1.6 + R() * 2.6;
-    mm.compose(new THREE.Vector3(...p), q.setFromEuler(e3.set(R(), R() * 6, R())), new THREE.Vector3(sz, sz * (0.7 + R() * 0.5), sz));
-    bushes.setMatrixAt(nb, mm); bushes.setColorAt(nb, greens[Math.floor(R() * greens.length)]);
-    nb++;
+  // ── the turf: a thick mat of grass that rolls over the edge and hangs in uneven tongues ──
+  const TA = 720, lip = new THREE.Color(SEASONAL.lip);
+  const hang = Array.from({ length: TA }, (_, i) => { const [x, z] = rim(i / TA); return 1.6 + 2.6 * n3(x * 0.07, 3, z * 0.07) + 2.2 * Math.pow(n3(x * 0.3, 9, z * 0.3), 2); });
+  const turf = [[0, 0], [0.02, 0.9], [0.14, 1.75], [0.4, 2.25], [0.72, 2.2], [1, 1.5], [1.02, 0.2], [0.9, -1.2]].map(([d, o], r) =>
+    Array.from({ length: TA }, (_, i) => { const p = rim(i / TA), k = 0.75 + 0.6 * n3(p[0] * 0.16, r * 0.5, p[1] * 0.16); return at(p, -hang[i] * d - (r ? 0.02 : 0), o * (r ? k : 1)); }));
+  const turfMat = unclipped(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON, side: THREE.DoubleSide }), {});
+  skin(turf, TA, (r, i, [x, , z]) => { const k = [1, 1.02, 1, 0.92, 0.8, 0.62, 0.45, 0.35][r] * (0.86 + 0.28 * n3(x * 0.4, r, z * 0.4)); return [lip.r * k, lip.g * k, lip.b * k]; }, turfMat, 12, scene);
+
+  // ── the rock ──
+  // From just under the turf down to the tip. The mountain's height is cut into beds: in each the rock falls away as
+  // a cliff, then runs in as a ledge's underside; gullies split it from top to bottom, deeper lower down.
+  const A = 460, F = [];
+  for (let f = 1; f > 0.004;) { F.push(f); f -= f > 0.9 ? 0.0085 : f > 0.5 ? 0.0115 : 0.0125; } F.push(0);
+  const raw = [Array.from({ length: A }, (_, i) => at(rim(i / A), -1.0, -0.6))];
+  for (const f of F) raw.push(Array.from({ length: A }, (_, i) => {
+    const a = (i / A) * Math.PI * 2, [x, z] = rim(i / A), X = (x - cx) * f, Z = (z - cz) * f;
+    const gully = Math.pow(1 - Math.abs(2 * n3(Math.cos(a) * 9 + 20, f * 1.4, Math.sin(a) * 9 + 20) - 1), 5);
+    let d = underDepth(a, f) + (n3(X * 0.02 + 40, 1, Z * 0.02 + 40) - 0.5) * 22 * sm(1, 0.85, f);
+    const H = 9 + 9 * n3(X * 0.008 + 9, 5, Z * 0.008 + 9), q = d / H + n3(X * 0.035, 7, Z * 0.035) * 0.7, w = Math.floor(q), t = q - w;
+    d = (w + 0.12 * t + 0.88 * sm(0.62, 0.95, t) - n3(X * 0.035, 7, Z * 0.035) * 0.7) * H;
+    d -= gully * (5 + 12 * (1 - f)) * sm(0, 0.12, f);
+    d += (n3(X * 0.11, 2, Z * 0.11) - 0.5) * 7 + (n3(X * 0.3, 4, Z * 0.3) - 0.5) * 2.6;                  // knobs and chips
+    const o = (n3(x * 0.05, f * 9, z * 0.05) - 0.5) * 7 + (n3(X * 0.2 + 7, f * 30, Z * 0.2) - 0.5) * 2.2 - 0.5;
+    const [px, , pz] = at([cx + X, cz + Z], 0, o * Math.min(1, f * 4) * (f > 0.995 ? 0.25 : 1));
+    return [px, Math.min(-4.2, -3 - Math.max(1, d) - (1 - f) * 2), pz];
+  }));
+  // how sheltered each spot is: how much further down the rock round it hangs
+  const hollow = raw.map((ring, r) => ring.map((p, i) => {
+    let s = 0, n = 0;
+    for (const [dr, di] of [[-2, 0], [2, 0], [0, 2], [0, -2], [-4, 2], [4, -2], [2, 4], [-2, -4]]) { const q = raw[r + dr]?.[(i + di + A) % A]; if (q) { s += p[1] - q[1]; n++; } }
+    return THREE.MathUtils.clamp((s / Math.max(1, n)) / 6 + 0.25, 0, 1);
+  }));
+  skin(raw, A, (r, i, [x, y, z]) => [r ? hollow[r][i] : 0.8, n3(x * 0.25, y * 0.25, z * 0.25), 0], stone, 10, below);
+
+  // ── boulders lodged in the rock, and rocks floating beside it ──
+  const rock = (seed, det, squash = 1) => {
+    const g = new THREE.IcosahedronGeometry(1, det), p = g.attributes.position, c = new Float32Array(p.count * 3), n = new Float32Array(p.count * 3);
+    const shape = (v) => {   // cut by a few planes, like broken stone, then roughened
+      let k = 1.15;
+      for (let j = 0; j < 9; j++) { const u = 1 - (2 * (j + 0.5)) / 9, q = Math.sqrt(1 - u * u), a = j * 2.4 + seed; const dd = v.x * Math.cos(a) * q + v.y * u + v.z * Math.sin(a) * q; if (dd > 0.05) k = Math.min(k, (0.7 + 0.28 * h3(j, seed, 3)) / dd); }
+      k *= 0.93 + 0.14 * n3(v.x * 4 + seed * 9, v.y * 4 + 5, v.z * 4 + 5);
+      const o = v.clone().multiplyScalar(k);
+      if (squash !== 1) o.y = o.y > 0 ? Math.min(0.28, o.y * 0.5) + 0.03 * n3(o.x * 5, 1, o.z * 5) : o.y * squash * (1 + 0.5 * n3(o.x * 3 + seed, 2, o.z * 3));
+      return o;
+    };
+    const v = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), e = 0.02;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).normalize();
+      t1.set(-v.z, 0, v.x); if (t1.lengthSq() < 1e-4) t1.set(1, 0, 0); t1.normalize(); t2.crossVectors(v, t1);
+      const o = shape(v), ax = shape(v.clone().addScaledVector(t1, e).normalize()).sub(o), bx = shape(v.clone().addScaledVector(t2, e).normalize()).sub(o);
+      const nn = ax.cross(bx).normalize(); if (nn.dot(v) < 0) nn.negate();
+      p.setXYZ(i, o.x, o.y, o.z); n.set([nn.x, nn.y, nn.z], i * 3); c.set([0.25 + 0.3 * sm(0.2, -0.8, v.y), n3(o.x * 3, o.y * 3, o.z * 3), 0], i * 3);
+    }
+    g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    return g;
+  };
+  const mm = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), V = (a) => new THREE.Vector3(...a);
+  for (let k = 0; k < 4; k++) {
+    const n = 60, im = new THREE.InstancedMesh(rock(k + 1, 2), stone, n);
+    for (let j = 0; j < n; j++) {
+      const r = 2 + Math.floor(Math.pow(R(), 1.5) * (raw.length * 0.72)), p = raw[r][Math.floor(R() * A)], s = (2 + R() * R() * 7) * (0.7 + 0.5 * Math.min(1, -p[1] / 60));
+      mm.compose(new THREE.Vector3(p[0], p[1] + s * 0.25, p[2]), q.setFromEuler(e3.set(R() * 0.6, R() * 6, R() * 0.6)), new THREE.Vector3(s, s * (0.8 + R() * 0.7), s));
+      im.setMatrixAt(j, mm);
+    }
+    im.computeBoundingSphere(); im.receiveShadow = true; below.add(im);
   }
-  bushes.count = nb;
-  bushes.castShadow = true; bushes.frustumCulled = false;
-  scene.add(bushes);
-
-  // ── loose rocks floating beside it: faceted, with a grass top ──
-  const grass = unclipped(new THREE.MeshToonMaterial({ color: SEASONAL.lip, gradientMap: TOON, flatShading: true }));
-  const stone = stoneMat();
-  for (let n = 0; n < 8; n++) {
-    const [x, z] = ISLAND[Math.floor(R() * N)];
-    const dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz) || 1;
-    const out = 40 + R() * 90, s = 6 + R() * 10;
-    const px = x + (dx / l) * out, pz = z + (dz / l) * out, py = 10 - R() * 45;
-    const geo = new THREE.OctahedronGeometry(1, 0);
-    const v = geo.attributes.position;
-    for (let k = 0; k < v.count; k++) v.setY(k, v.getY(k) > 0 ? v.getY(k) * 0.2 : v.getY(k) * (1.5 + R() * 0.6));
-    geo.computeVertexNormals();
-    const body = new THREE.Mesh(geo, stone);
-    body.scale.set(s, s, s); body.position.set(px, py, pz); body.rotation.y = R() * 6;
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.78, s * 0.74, s * 0.16, 6), grass);
-    cap.position.set(px, py + s * 0.2, pz); cap.rotation.y = body.rotation.y + 0.5;
-    body.castShadow = cap.castShadow = true;
-    scene.add(body, cap);
+  for (let n = 0; n < 9; n++) {
+    const [x, z] = rim(R()), out = 34 + R() * 95, s = 6 + R() * 11, [px, , pz] = at([x, z], 0, out), py = 6 - R() * 48;
+    const b = new THREE.Mesh(rock(n + 11, 4, 1.7), stone);
+    b.scale.setScalar(s); b.position.set(px, py, pz); b.rotation.y = R() * 6; b.castShadow = true;
+    scene.add(b);
+    const c = new THREE.InstancedMesh(crown(), leaves, 4); c.customDepthMaterial = leavesDepth;
+    for (let j = 0; j < 4; j++) { const a = R() * 6.283, d = s * 0.5 * Math.sqrt(R()), k = s * (0.12 + R() * 0.13); mm.compose(new THREE.Vector3(px + Math.cos(a) * d, py + s * 0.27 + k * 0.4, pz + Math.sin(a) * d), q.setFromEuler(e3.set(0, a, 0)), new THREE.Vector3(k, k * 0.8, k)); c.setMatrixAt(j, mm); c.setColorAt(j, SEASONAL.bushes[j % SEASONAL.bushes.length]); }
+    c.computeBoundingSphere(); c.castShadow = true; scene.add(c);
   }
 
-  return { update() {} };
+  // ── greenery over the edge: leafy bushes tucked under the turf, and vines hanging down the first cliff ──
+  function crown() { return crown.g ??= WINTER ? rock(77, 2) : crownGeometry(rng(9)); }
+  const put = (geo, mat, n, place, cols) => {
+    const parts = 10, lists = Array.from({ length: parts }, () => []);
+    for (let j = 0; j < n; j++) { const f = R(), [x, z] = rim(f), g = place([x, z]); if (nearCreek(x, z) > 20) lists[Math.floor(f * parts)].push([g, cols[Math.floor(R() * cols.length)]]); }
+    for (const L of lists) {
+      if (!L.length) continue;
+      const im = new THREE.InstancedMesh(geo, mat, L.length); if (mat === leaves) im.customDepthMaterial = leavesDepth;
+      L.forEach(([g, c], j) => { im.setMatrixAt(j, g); im.setColorAt(j, c); });
+      im.computeBoundingSphere(); im.castShadow = im.receiveShadow = true; scene.add(im);
+    }
+  };
+  const bushMat = WINTER ? unclipped(new THREE.MeshToonMaterial({ gradientMap: TOON }), {}) : leaves;
+  put(crown(), bushMat, 330, (p) => { const s = 0.9 + R() * R() * 2.4; return new THREE.Matrix4().compose(V(at(p, -1.2 - R() * 5, 0.9 + R() * 1.2)), q.setFromEuler(e3.set(R() - 0.5, R() * 6, R() - 0.5)), new THREE.Vector3(s, s * 0.85, s)); }, SEASONAL.bushes);
+  if (!WINTER) {
+    const W = new World({ chunk: 1e5 }), r = rng(5);
+    for (let k = 0; k < 11; k++) cards(W, Math.sin(k * 0.9) * 0.12, -k / 10, Math.cos(k * 1.3) * 0.1, 0.2 * (1 - k * 0.05), 0.07, 0.2 * (1 - k * 0.05), new THREE.Color(1, 1, 1), r, 4, 0.26, { variant: k % 2 });
+    const b = [...W.buckets.values()][0], g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
+    put(g, leaves, 170, (p) => { const L = 5 + R() * R() * 16, w = 2.4 + R() * 2; return new THREE.Matrix4().compose(V(at(p, -2.2 - R() * 1.5, 1.1 + R() * 0.9)), q.setFromEuler(e3.set(0, R() * 6, 0)), new THREE.Vector3(w, L, w)); }, SEASONAL.bushes);
+  }
+  return { update() {}, under(on) { below.visible = on; } };
 }

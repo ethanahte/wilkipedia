@@ -154,6 +154,7 @@ function cloudMaterial() {
       tBrush: { value: strokeTex() }, uSunView: SUN_VIEW, uDay: DAY,
       lit: { value: color('#fff4ec') }, mid: { value: color('#f0d0c8') }, deep: { value: color('#dcb0b0') },
       nLit: { value: color('#474d7c') }, nMid: { value: color('#2d3259') }, nDeep: { value: color('#1f2344') },   // moonlit
+      uFade: { value: 1 },   // thinned out, grain by grain, as you climb past them
     },
     vertexShader: `attribute float hgt; varying vec3 vN, vNW, vW, vV; varying float vH;
       void main(){
@@ -163,9 +164,10 @@ function cloudMaterial() {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `layout(location = 1) out highp vec4 gNormalDepth;
-      uniform sampler2D tBrush; uniform vec3 uSunView, lit, mid, deep, nLit, nMid, nDeep; uniform float uDay;
+      uniform sampler2D tBrush; uniform vec3 uSunView, lit, mid, deep, nLit, nMid, nDeep; uniform float uDay, uFade;
       varying vec3 vN, vNW, vW, vV; varying float vH;
       void main(){
+        if (uFade < 0.999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > uFade) discard;
         vec3 N = normalize(vN);
         // brush strokes painted on from three sides, so they never stretch
         vec3 an = abs(normalize(vNW)) + 1e-3;
@@ -238,6 +240,7 @@ export function makeClouds(n = 16) {
     Object.assign(g.userData, { low, a, d });
     group.add(g);
   }
+  group.userData.fade = mat.uniforms.uFade;
   group.userData.update = (dt) => {
     for (const c of group.children) {
       if (c.userData.low) {                                   // the low ones circle slowly instead of crossing the model

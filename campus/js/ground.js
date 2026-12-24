@@ -18,6 +18,7 @@ import { treeSpots } from './quad.js';
 import { addHeight } from './collide.js';
 import { seasonMeadow, seasonGround } from './season.js';
 
+export const MAPS = {};        // the painted maps, { tex, b: [x0, z0, x1, z1] }, for the grass that grows out of them (lawn.js)
 export const STREETS = [];     // every street in the world ({ name, pts, w, center }), filled by planStreets()
 
 function painter(g, x0, z0, x1, z1, W, H) {
@@ -203,6 +204,7 @@ export function buildGround(scene, q = 1) {
   seasonGround(g, WW, WH, p.sx);
   const worldTex = texFrom(wc);
   const WB = [WORLD.x0, WORLD.z0, WORLD.x1, WORLD.z1];
+  MAPS.world = { tex: worldTex, b: WB };
   // two pieces of ground, west and east of the creek's channel (narrower south of the culvert)
   const bank = (s) => bankLine(CREEK.pts, s * CREEK.top, s * CREEK.south.top, c0, WORLD.z0, WORLD.z1);
   scene.add(groundPoly([[WORLD.x0, WORLD.z0], ...bank(1), [WORLD.x0, WORLD.z1]], 0, worldTex, WB));
@@ -218,7 +220,8 @@ export function buildGround(scene, q = 1) {
   const qp = painter(qg, Q.x0, Q.z0, Q.x1, Q.z1, QW, QH);
   quadPaint(qp, qg, QW, QH, Q);
   seasonGround(qg, QW, QH, qp.sx);
-  scene.add(hillPlane(Q.x0, Q.z0, Q.x1, Q.z1, 0.02, texFrom(qc), [Q.x0, Q.z0, Q.x1, Q.z1], lawnHeight, 0.5, [Q.x0, Q.z0, 3.05, 4.5]));
+  MAPS.quad = { tex: texFrom(qc), b: [Q.x0, Q.z0, Q.x1, Q.z1] };
+  scene.add(hillPlane(Q.x0, Q.z0, Q.x1, Q.z1, 0.02, MAPS.quad.tex, [Q.x0, Q.z0, Q.x1, Q.z1], lawnHeight, 0.5, [Q.x0, Q.z0, 3.05, 4.5]));
   addHeight((x, z) => { const h = lawnHeight(x, z); return h > 0.005 ? h + 0.02 : null; });
 
   // ── stadium detail ──
@@ -227,7 +230,8 @@ export function buildGround(scene, q = 1) {
   const sc = makeCanvas(SW, SH), sg = sc.getContext('2d');
   stadiumPaint(painter(sg, S.x0, S.z0, S.x1, S.z1, SW, SH), sg, SW, SH);
   seasonGround(sg, SW, SH, SW / (S.x1 - S.x0));
-  scene.add(plane(S.x0, S.z0, S.x1, S.z1, 0.02, texFrom(sc), [S.x0, S.z0, S.x1, S.z1]));
+  MAPS.stadium = { tex: texFrom(sc), b: [S.x0, S.z0, S.x1, S.z1] };
+  scene.add(plane(S.x0, S.z0, S.x1, S.z1, 0.02, MAPS.stadium.tex, [S.x0, S.z0, S.x1, S.z1]));
 
   creek(scene);
   return { worldCanvas: wc };

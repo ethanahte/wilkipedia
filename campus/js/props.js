@@ -247,18 +247,23 @@ function meadow(scene, R, M) {
   }
   const mat = () => gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON }));
   const m = new THREE.Matrix4(), qn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.25, 1, 5).translate(0, 0.5, 0), mat(), trees.length);
-  const crown = new THREE.InstancedMesh(crownGeometry(R), M.foliage, trees.length);
-  crown.customDepthMaterial = M.foliage.userData.depthMat;
-  trees.forEach((t, i) => {
-    const h = 7 * t.s;
-    m.compose(new THREE.Vector3(t.x, 0, t.z), qn.identity(), new THREE.Vector3(1, h * 0.45, 1));
-    trunk.setMatrixAt(i, m); trunk.setColorAt(i, G.barkDark);
-    m.compose(new THREE.Vector3(t.x, h * 0.62, t.z), qn.setFromAxisAngle(up, R() * 6), new THREE.Vector3(h * 0.4, h * 0.36, h * 0.4));
-    crown.setMatrixAt(i, m); crown.setColorAt(i, SEASONAL.meadow ? SEASONAL.meadow[(i * 5 + (i >> 3)) % SEASONAL.meadow.length] : G.dark[i % 3]);
-    addCircle(t.x, t.z, 0.3);
-  });
-  for (const im of [trunk, crown]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); }
+  // by the patch, so what's behind you isn't drawn
+  const patches = new Map(), tint = new THREE.Color();
+  trees.forEach((t, i) => { const k = `${Math.floor(t.x / 130)},${Math.floor(t.z / 130)}`; if (!patches.has(k)) patches.set(k, []); patches.get(k).push([t, i]); });
+  const trunkG = new THREE.CylinderGeometry(0.16, 0.3, 1, 7).translate(0, 0.5, 0), crownG = crownGeometry(R), trunkM = mat();
+  for (const list of patches.values()) {
+    const trunk = new THREE.InstancedMesh(trunkG, trunkM, list.length), crown = new THREE.InstancedMesh(crownG, M.foliage, list.length);
+    crown.customDepthMaterial = M.foliage.userData.depthMat;
+    list.forEach(([t, i], j) => {
+      const h = 7 * t.s;
+      m.compose(new THREE.Vector3(t.x, 0, t.z), qn.identity(), new THREE.Vector3(1, h * 0.45, 1));
+      trunk.setMatrixAt(j, m); trunk.setColorAt(j, G.barkDark);
+      m.compose(new THREE.Vector3(t.x, h * 0.62, t.z), qn.setFromAxisAngle(up, (i * 2.4) % 6.283), new THREE.Vector3(h * 0.4, h * 0.36, h * 0.4));
+      crown.setMatrixAt(j, m); crown.setColorAt(j, tint.copy(SEASONAL.meadow ? SEASONAL.meadow[(i * 5 + (i >> 3)) % SEASONAL.meadow.length] : G.dark[i % 3]).multiplyScalar((SEASONAL.meadow ? 1.15 : 1.85) + ((i * 0.618) % 1) * 0.3));
+      addCircle(t.x, t.z, 0.3);
+    });
+    for (const im of [trunk, crown]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); }
+  }
 }
 
 // In winter: branches only, painted with the leaf atlas's solid patch (it shares the leaves' material).
@@ -275,17 +280,23 @@ function bareCrown() {
 }
 
 // One reusable crown for the meadow's trees: a solid core wrapped in leaf cards.
-function crownGeometry(R) {
+export function crownGeometry(R) {
   const W = new World();
   if (WINTER) return bareCrown();
   cards(W, 0, 0, 0, 1, 0.85, 1, new THREE.Color(1, 1, 1), R, 70, 0.9);
+  cards(W, 0, 0, 0, 0.98, 0.84, 0.98, new THREE.Color(1, 1, 1), R, 70, 0.62);
   const b = [...W.buckets.values()][0];
-  const core = new THREE.IcosahedronGeometry(0.66, 1);
-  const cp = core.attributes.position.array, cn = core.attributes.normal.array;
   const P = [...b.p], N = [...b.n], U = [...b.u], C = [...b.c];
-  for (let i = 0; i < cp.length; i += 3) {
-    P.push(cp[i], cp[i + 1] * 0.85, cp[i + 2]); N.push(cn[i], cn[i + 1], cn[i + 2]); U.push(...SOLID_UV); C.push(0.6, 0.6, 0.6);
-  }
+  // the heart: lobes of shade, darker underneath, so what shows between the leaves is foliage and not a ball
+  const lobe = (x, y, z, r, k, det) => {
+    const core = new THREE.IcosahedronGeometry(r, det), cp = core.attributes.position.array, cn = core.attributes.normal.array;
+    for (let i = 0; i < cp.length; i += 3) {
+      const c = k * (0.8 + 0.3 * cn[i + 1]);
+      P.push(x + cp[i], y + cp[i + 1] * 0.85, z + cp[i + 2]); N.push(cn[i], cn[i + 1], cn[i + 2]); U.push(...SOLID_UV); C.push(c, c, c);
+    }
+  };
+  lobe(0, 0, 0, 0.6, 0.5, 1);
+  for (let i = 0; i < 7; i++) { const u = 1 - (2 * (i + 0.5)) / 7, q = Math.sqrt(1 - u * u), a = i * 2.4; lobe(Math.cos(a) * q * 0.46, u * 0.4, Math.sin(a) * q * 0.46, 0.32 + ((i * 0.37) % 1) * 0.1, 0.56, 1); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));

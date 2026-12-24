@@ -3,7 +3,8 @@
 // (tall, tiered, drooping) and is built tier by tier.
 
 import * as THREE from 'three';
-import { color } from './geo.js';
+import { color, rng } from './geo.js';
+import { addCircle, addBrush } from './collide.js';
 import { S as SEASONAL, WINTER, treeCols } from './season.js';
 
 export const G = {
@@ -16,6 +17,8 @@ export const G = {
   grass: ['#b9a86b', '#a39a5c', '#8fa05a', '#c7b981'].map(color),
   pink: ['#e38aae', '#d9739c', '#eea3c0'].map(color),
 };
+// A plant's own random numbers, from where it stands: extra leaves never move the plants after it.
+const own = (x, z) => rng(Math.abs(Math.round(x * 1310 + z * 9770)) % 999983 + 7);
 const pick = (arr, R) => arr[Math.floor(R() * arr.length) % arr.length];
 
 // ── leaf cards ──
@@ -72,6 +75,17 @@ export function branches(W, x, y0, z, cy, rx, ry, th, col, n = 9) {
 }
 const darker = (col, k = 0.72) => col.clone().multiplyScalar(k);
 
+// The heart of a crown: lobes of shade heaped together, so what shows between the leaves is more foliage in
+// shadow and not a smooth ball.
+function heart(W, x, y, z, rx, ry, rz, col) {
+  const r = own(x, z);
+  W.blob('flat', x, y, z, rx * 0.86, ry * 0.86, rz * 0.86, darker(col, 0.5), 2);
+  for (let i = 0; i < 9; i++) {
+    const u = 1 - (2 * (i + 0.5)) / 9, q = Math.sqrt(1 - u * u), a = i * 2.4 + r(), k = 0.4 + r() * 0.16;
+    W.blob('flat', x + Math.cos(a) * q * rx * 0.62, y + u * ry * 0.62, z + Math.sin(a) * q * rz * 0.62, rx * k, ry * k, rz * k, darker(col, 0.5 + 0.12 * (u + 1) / 2 + r() * 0.1));
+  }
+}
+
 // Young street/quad tree (the ornamental pears): thin trunk, upright oval crown, a stake.
 export function youngTree(W, x, z, R, { h = 4.4, stake = true, y = 0, cols = G.leaf, rx = 0.95 } = {}) {
   const trunkH = h * 0.4;
@@ -80,8 +94,9 @@ export function youngTree(W, x, z, R, { h = 4.4, stake = true, y = 0, cols = G.l
   const cy = y + trunkH + (h - trunkH) * 0.5, ry = (h - trunkH) * 0.55;
   const col = pick(treeCols(cols, 'young'), R);
   if (WINTER) branches(W, x, y + trunkH * 0.9, z, cy, rx * 1.1, ry, 0.035, G.bark);
-  else W.blob('flat', x, cy, z, rx * 0.62, ry * 0.66, rx * 0.62, darker(col, 0.62));
+  else heart(W, x, cy, z, rx * 0.72, ry * 0.76, rx * 0.72, col);
   cards(W, x, cy, z, rx, ry, rx, col, R, 80, 1.3, { keep: BARE });
+  if (!WINTER) cards(W, x, cy, z, rx, ry, rx, col, own(x, z), 50, 0.8);
 }
 
 // A full-grown shade tree: fat trunk, limbs, and a crown of two or three lobes.
@@ -96,10 +111,10 @@ export function shadeTree(W, x, z, R, { h = 9, y = 0, cols = G.dark } = {}) {
     const a = (i / lobes) * Math.PI * 2 + R(), d = cr * 0.45;
     const lx = x + Math.cos(a) * d, lz = z + Math.sin(a) * d, ly = cy + (R() - 0.3) * cr * 0.5, s = cr * (0.85 + R() * 0.25);
     W.rod('flat', [x, y + trunkH, z], [lx, ly - s * 0.3, lz], 0.16, G.barkDark);
-    if (!WINTER) W.blob('flat', lx, ly, lz, s * 0.66, s * 0.56, s * 0.66, darker(col, 0.6));
+    if (!WINTER) { heart(W, lx, ly, lz, s * 0.72, s * 0.62, s * 0.72, col); cards(W, lx, ly, lz, s, s * 0.85, s, col, own(lx, lz), Math.round(26 * s), 1.3); }
     cards(W, lx, ly, lz, s, s * 0.85, s, col, R, Math.round(52 * s), 2.1 + s * 0.15, { keep: BARE });
   }
-  if (!WINTER) W.blob('flat', x, cy + cr * 0.45, z, cr * 0.58, cr * 0.46, cr * 0.58, darker(col, 0.6));
+  if (!WINTER) { heart(W, x, cy + cr * 0.42, z, cr * 0.6, cr * 0.48, cr * 0.6, col); cards(W, x, cy + cr * 0.42, z, cr * 0.78, cr * 0.62, cr * 0.78, col, own(x, z), Math.round(24 * cr), 1.3); }
   cards(W, x, cy + cr * 0.45, z, cr * 0.9, cr * 0.7, cr * 0.9, col, R, Math.round(40 * cr), 2.1, { keep: BARE });
 }
 
@@ -118,18 +133,27 @@ export function crapeMyrtle(W, x, z, R, { h = 4, y = 0 } = {}) {
   for (let i = 0; i < 3; i++) W.beam('flat', x, z, x + (R() - 0.5) * 0.7, z + (R() - 0.5) * 0.7, y, y + h * 0.55, 0.08, G.bark);
   const cy = y + h * 0.72, pink = pick(G.pink, R), my = SEASONAL.myrtle;   // (it flowers in summer)
   if (WINTER) branches(W, x, y + h * 0.5, z, cy, 1.2, 0.95, 0.03, G.bark);
-  else W.blob('flat', x, cy, z, 0.85, 0.6, 0.85, darker(my ? my[0] : G.leaf[2], 0.62));
-  cards(W, x, cy, z, 1.3, 0.95, 1.3, my ? my[0] : G.leaf[0], R, 22, 1.1, { keep: BARE });
+  else heart(W, x, cy, z, 0.95, 0.68, 0.95, my ? my[0] : pink);
+  cards(W, x, cy, z, 1.3, 0.95, 1.3, my ? my[0] : G.leaf[0], R, 22, 0.7, { keep: BARE });
   cards(W, x, cy + 0.15, z, 1.35, 1.0, 1.35, my ? my[1] : pink, R, 60, 1.15, { keep: BARE });
 }
 
-export function shrub(W, x, z, R, { s = 0.8, y = 0, cols = G.dark } = {}) {
-  const col = pick(cols, R);
-  W.blob('flat', x, y + s * 0.38, z, s * 0.5, s * 0.34, s * 0.5, darker(col, 0.55));
+// A shrub has a body: a heap of dark lobes you can't see through, leaves all over them, and it's solid (you go
+// round it, or hop over).
+export function shrub(W, x, z, R, { s = 0.8, y = 0, cols = G.dark, solid = s >= 0.55 } = {}) {
+  const col = pick(cols, R), r = own(x, z), a0 = r() * 6.283;
+  W.blob('flat', x, y + s * 0.34, z, s * 0.66, s * 0.42, s * 0.66, darker(col, 0.5), 2);
+  for (let i = 0; i < 5; i++) {
+    const a = a0 + i * 1.257 + r() * 0.5, d = s * (0.34 + r() * 0.14), k = s * (0.36 + r() * 0.12);
+    W.blob('flat', x + Math.cos(a) * d, y + s * (0.26 + r() * 0.3), z + Math.sin(a) * d, k, k * 0.82, k, darker(col, 0.5 + r() * 0.14));
+  }
   cards(W, x, y + s * 0.45, z, s, s * 0.6, s, col, R, 40, 0.9);
+  cards(W, x, y + s * 0.42, z, s * 0.96, s * 0.58, s * 0.96, col, r, Math.round(26 + s * 26), 0.55 + s * 0.12);
+  if (solid && !W.matrix) addCircle(x, z, s * 0.5, y + s * 0.8, { climb: false });
 }
 
-// One arching blade: flax, grasses, palm leaflets.
+// One arching blade: flax, grasses, palm leaflets. Folded down its midrib like a real leaf, so each half
+// catches the light its own way and it has a body from every side, never a paper strip.
 export function blade(W, x, y, z, ang, lean, len, width, col, curve = 0.8, seg = 3) {
   const ux = Math.cos(ang), uz = Math.sin(ang), px = -uz, pz = ux;
   let prev = null;
@@ -137,24 +161,38 @@ export function blade(W, x, y, z, ang, lean, len, width, col, curve = 0.8, seg =
     const s = i / seg, a = lean + curve * s * s;
     // integrate a curved path: position along the blade
     const r = len * s, py = y + Math.cos(a) * r * (1 - 0.25 * s), out = Math.sin(a) * r;
-    const cx = x + ux * out, cz = z + uz * out, w = width * (1 - s * 0.85);
+    const cx = x + ux * out, cz = z + uz * out, w = width * (0.75 + 0.5 * s) * (1 - s * s * 0.95), k = w * 0.42;
     const L = [cx - px * w / 2, py, cz - pz * w / 2], Rr = [cx + px * w / 2, py, cz + pz * w / 2];
-    if (prev) W.quad('leaf', prev[0], prev[1], Rr, L, col.clone().multiplyScalar(0.7 + 0.42 * s));   // darker at the base
-    prev = [L, Rr];
+    const mid = [cx + ux * k * Math.cos(a), py - k * Math.sin(a), cz + uz * k * Math.cos(a)];
+    if (prev) {
+      const c = col.clone().multiplyScalar(0.62 + 0.5 * s);                          // darker at the base
+      W.quad('leaf', prev[0], prev[1], mid, L, c); W.quad('leaf', prev[1], prev[2], Rr, mid, c);
+    }
+    prev = [L, mid, Rr];
   }
 }
 
 export function flax(W, x, z, R, { y = 0, h = 1.5 } = {}) {
-  const col = pick(G.flax, R);
+  const col = pick(G.flax, R), r = own(x, z);
   const n = 9 + Math.floor(R() * 6);
   for (let i = 0; i < n; i++) {
-    blade(W, x + (R() - 0.5) * 0.2, y, z + (R() - 0.5) * 0.2, R() * Math.PI * 2, 0.15 + R() * 0.35, h * (0.7 + R() * 0.5), 0.11, R() < 0.8 ? col : pick(G.flax, R), 0.9);
+    blade(W, x + (R() - 0.5) * 0.2, y, z + (R() - 0.5) * 0.2, R() * Math.PI * 2, 0.15 + R() * 0.35, h * (0.7 + R() * 0.5), 0.12, R() < 0.8 ? col : pick(G.flax, R), 0.9);
   }
+  // the thick of it: a root clump, and shorter blades standing close round the middle
+  W.blob('flat', x, y + h * 0.05, z, h * 0.2, h * 0.16, h * 0.2, darker(col, 0.5));
+  for (let i = 0; i < 12; i++) blade(W, x + (r() - 0.5) * 0.34, y, z + (r() - 0.5) * 0.34, r() * 6.283, 0.08 + r() * 0.4, h * (0.4 + r() * 0.45), 0.1, darker(col, 0.8 + r() * 0.3), 0.7);
+  if (!W.matrix) addBrush(x, z, h * 0.42, y, y + h);
 }
 
 export function grassTuft(W, x, z, R, { y = 0, h = 0.8, cols = G.grass } = {}) {
-  const col = pick(cols, R);
-  for (let i = 0; i < 7; i++) blade(W, x, y, z, R() * Math.PI * 2, 0.1 + R() * 0.35, h * (0.6 + R() * 0.5), 0.07, col, 0.6, 2);
+  const col = pick(cols, R), r = own(x, z);
+  for (let i = 0; i < 7; i++) blade(W, x, y, z, R() * Math.PI * 2, 0.1 + R() * 0.35, h * (0.6 + R() * 0.5), 0.075, col, 0.6, 2);
+  W.blob('flat', x, y + h * 0.06, z, h * 0.24, h * 0.2, h * 0.24, darker(col, 0.55));
+  for (let i = 0; i < 16; i++) {
+    const a = r() * 6.283, d = r() * h * 0.2;
+    blade(W, x + Math.cos(a) * d, y, z + Math.sin(a) * d, a + (r() - 0.5), 0.1 + r() * 0.5, h * (0.45 + r() * 0.5), 0.06, darker(col, 0.82 + r() * 0.32), 0.75, 2);
+  }
+  if (!W.matrix) addBrush(x, z, h * 0.45, y, y + h);
 }
 
 // Mexican fan palm: tall slim trunk, a brown skirt of dead fronds, a round head of fans.

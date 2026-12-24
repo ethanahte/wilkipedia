@@ -25,13 +25,14 @@ import { LIGHTS } from './lights.js';
 import { Controls } from './controls.js';
 import { queueFloors, indexFloors, waterAt } from './collide.js';
 import { buildWater, waterNear } from './water.js';
+import { buildLawn } from './lawn.js';
 import { loadRooms, rooms, byId, makeHighlight, placeHighlight, standFor } from './rooms.js';
 import { Post } from './post.js';
 import { Hud } from './hud.js';
 import { clipToIsland, buildIsland, buildSolidIsland, buildFlat, heroPoints, PT, WAKE } from './island.js';
 // on the home page the island is two: its particles for the hero's camera (layer 1) and a solid island for flying
 // and walking (layer 0), so once you're in there are no particles at all (Ethan)
-const both = (a, b) => ({ mats: a.mats, update(dt) { a.update(dt); b.update(dt); } });
+const both = (a, b) => ({ mats: a.mats, under: b.under, update(dt) { a.update(dt); b.update(dt); } });
 import { makeFlow } from './flow.js';
 import { SEASON, WINTER } from './season.js';
 import { FRONT, BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS, ISLAND, ISLAND_C } from './layout.js';
@@ -95,6 +96,7 @@ async function boot() {
     sun.castShadow = SHADOW[q] > 0;
     if (SHADOW[q]) { sun.shadow.mapSize.set(SHADOW[q], SHADOW[q]); sun.shadow.map?.dispose(); sun.shadow.map = null; }
     post.quality = q;
+    lawn?.count(q);
     post.setSize(Math.max(1, innerWidth), Math.max(1, innerHeight), dpr);
     scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
     hud.setQuality(q);
@@ -120,8 +122,8 @@ async function boot() {
   steps.push(['Hanging the signs', () => buildLandmarks(W, decals, fontFamily)]);
   steps.push(['Setting down the portables', () => buildPortables(W, decals)]);
   steps.push(['Planting the cedar', () => buildQuad(W, decals)]);
-  steps.push(['Raising the island', () => { buildProps(W, scene, quality, M); water = buildWater(scene); island = HERO ? both(buildIsland(scene), buildSolidIsland(scene)) : buildFlat(scene); }]);
-  let island = null, water = null;
+  steps.push(['Raising the island', () => { buildProps(W, scene, quality, M); water = buildWater(scene); lawn = buildLawn(scene); island = HERO ? both(buildIsland(scene), buildSolidIsland(scene, M)) : buildFlat(scene); }]);
+  let island = null, water = null, lawn = null;
   let sky, clouds, birds, flags, leaves, rain, ripples, pools, cones;
   steps.push(['Letting the clouds in', () => {
     sky = makeSky(); scene.add(sky);
@@ -291,7 +293,7 @@ async function boot() {
     else if (e.code === 'KeyN') toggleNight();
     else if (e.code === 'KeyR') toggleRain();
     else if (e.code === 'KeyP') toggleStyle();
-    else if (e.code === 'Space' && controls.mode === 'walk') controls.jump();
+    else if (e.code === 'Space' && !e.repeat && controls.mode === 'walk') controls.jump();
     else if (/^Digit[1-6]$/.test(e.code)) goToSpot(+e.code.slice(5) - 1);
     else if (e.code === 'KeyM') toggleMap();
     else if ((e.code === 'KeyE' || e.code === 'Enter') && hover) selectRoom(hover);
@@ -385,11 +387,12 @@ async function boot() {
     cur.on = true;
   });
   canvas.addEventListener('pointerleave', () => { cur.on = false; });
-  let t = 0, pickT = 0, mapT = 0, slow = 0, running = 0, tilt = 1, paused = false, heroShift = HERO ? 1 : 0, idle = 0;
+  let t = 0, pickT = 0, mapT = 0, slow = 0, running = 0, tilt = 0, paused = false, heroShift = HERO ? 1 : 0, idle = 0;
   const HERO_DPR = [1.25, 1, 0.85, 0.75];
   let heroDt = 0.016, heroT = 0;
   const _focus = new THREE.Vector3();
   const lightRight = new THREE.Vector3(), lightUp = new THREE.Vector3();
+  const smooth = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp;
   function frame(dt) {
     t += dt;
     controls.update(dt);
@@ -448,12 +451,18 @@ async function boot() {
     // from the air the land stays clear however far you zoom out (Ethan): thinner fog the
     // further the camera is, and no clouds once you're up above them
     const camFar = camera.position.length();
-    scene.fog.density = (walking ? dens : dens * 0.11 * THREE.MathUtils.clamp(420 / Math.max(camFar, 1), 0.08, 1)) * (post.capture ? 0.3 : 1);
-    clouds.visible = !env.rain && (walking || camera.position.y < 240);
+    // (`air`: 0 on foot, 1 in the air, and everything in between on the way. The haze, the lens blur, the outlines'
+    // reach and the shadows all follow it, so nothing switches at either end of the flight: Ethan 2026-12-24)
+    const air = controls.air;
+    scene.fog.density = dens * Math.pow(0.11 * THREE.MathUtils.clamp(420 / Math.max(camFar, 1), 0.08, 1), air) * (post.capture ? 0.3 : 1);
+    const cl = 1 - smooth(camera.position.y, 150, 250) * smooth(air, 0, 0.3);
+    clouds.userData.fade.value = cl; clouds.visible = !env.rain && cl > 0.01;
+    lawn.update(dt, camera.layers.isEnabled(0) && controls.mode !== 'fly' && camera.position.y < 14, camera.position, controls.pos, controls.yaw);
+    island?.under?.(controls.mode !== 'walk' || !controls.grounded || camera.position.y < -0.5);   // the rock can't be seen from on top of it
     // the sun's shadow box follows what you're looking at, snapped to its texels so edges don't crawl
-    const focus = controls.mode === 'fly' ? new THREE.Vector3(controls.orbit.tx, 0, controls.orbit.tz) : controls.pos.clone();
-    if (controls.mode !== 'fly') focus.addScaledVector(new THREE.Vector3(-Math.sin(controls.yaw), 0, -Math.cos(controls.yaw)), 30);
-    const span = controls.mode === 'fly' ? Math.min(260, controls.orbit.dist * 0.9) : 75;
+    const focus = controls.pos.clone().addScaledVector(new THREE.Vector3(-Math.sin(controls.yaw), 0, -Math.cos(controls.yaw)), 30)
+      .lerp(new THREE.Vector3(controls.orbit.tx, 0, controls.orbit.tz), air);
+    const span = lerp(75, Math.min(260, controls.orbit.dist * 0.9), air);
     if (sc.right !== span) { sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.updateProjectionMatrix(); }
     lightRight.crossVectors(SUN, new THREE.Vector3(0, 1, 0)).normalize(); lightUp.crossVectors(lightRight, SUN).normalize();
     const texel = (span * 2) / (sun.shadow.mapSize.x || 1024);
@@ -483,11 +492,12 @@ async function boot() {
     // everything is at least (height - 35) away.
     const nearWant = Math.min(40, Math.max(0.15, (camera.position.y - 35) * 0.5));
     if (Math.abs(camera.near - nearWant) > 0.05) { camera.near = nearWant; camera.updateProjectionMatrix(); }
-    const fade = controls.mode === 'fly' ? Math.max(420, controls.orbit.dist * controls.lensK * 1.5) : 420;
+    const fade = lerp(420, Math.max(420, controls.orbit.dist * controls.lensK * 1.5), air);
     // tilt-shift (the miniature look) only from the air
     // (and it fades out as you zoom out, so the whole campus stays sharp: Ethan)
-    const tiltWant = controls.mode === 'fly' ? 1 - THREE.MathUtils.smoothstep(controls.orbit.dist, 200, 480) : 0;
-    tilt += (tiltWant - tilt) * Math.min(1, dt * 3);
+    // it comes in slowly, over the last part of the climb and a moment after, never all at once
+    const tiltWant = smooth(air, 0.5, 1) * (1 - smooth(controls.orbit.dist, 200, 480));
+    tilt += (tiltWant - tilt) * Math.min(1, dt * (tiltWant > tilt ? 1.6 : 5));
     // on the home page the island sits low, under the title; the shift eases away as you fly in
     heroShift += ((controls.hero ? 1 : 0) - heroShift) * Math.min(1, dt * 2.5);
     if (heroShift > 0.002) camera.setViewOffset(innerWidth, innerHeight, 0, -innerHeight * 0.17 * heroShift, innerWidth, innerHeight);
@@ -500,7 +510,7 @@ async function boot() {
     SUN_VIEW.value.copy(SUN).transformDirection(camera.matrixWorldInverse);
     const focusZ = camera.position.distanceTo(_focus.set(controls.orbit.tx, 0, controls.orbit.tz));   // where the lens is sharp
     post.render(scene, camera, fade, { night: env.night ? 1 : 0, wet: env.rain ? 1 : 0, sun: SUN, day: DAYLIGHT.value,
-      fog: scene.fog.color, tilt, focus: focusZ, hazeFrom: controls.mode === 'fly' ? focusZ * 0.9 : 0,
+      fog: scene.fog.color, tilt, focus: focusZ, hazeFrom: focusZ * 0.9 * air,
       lean: camera.layers.mask === 2 });   // (only layer 1: the particles)
   }
   function loop() {
@@ -586,10 +596,9 @@ async function boot() {
         document.exitPointerLock?.(); hud.closeBig(); hud.roomCard(null);
         document.body.classList.add('hero');
         if (quality === 'high') applyQuality('medium', { save: false });
-        if (controls.mode === 'walk') { controls.mode = 'fly'; }
-        const from = camera.clone();
+        const air = controls.air, from = camera.clone();
         Object.assign(controls.orbit, HERO_ORBIT, { az: controls.yaw });
-        controls.trans = { t: 0, dur: 2.2, from, to: 'fly' }; controls.mode = 'transition';
+        controls.trans = { t: 0, dur: 2.2, from, to: 'fly', air }; controls.mode = 'transition';
         // the way out (Ethan 2026-12-12): the solid campus zooms out with nothing changed; up there it suddenly
         // explodes into its particles, every one of them (the island's own too), flung far past the edges of the
         // screen, and then they slowly come back together into the particle island (PT.uBoom, no fading)

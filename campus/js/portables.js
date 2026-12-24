@@ -175,7 +175,6 @@ function beds(W, row, R) {
     for (let i = 0; i < 4; i++) {
       const x = outer - 0.75, z = (Z[i] + Z[i + 1]) / 2 - 2.1 + (R() - 0.5) * 0.5;
       shrub(W, x, z, R, { s: 1.15 + R() * 0.25 });
-      addCircle(x, z, 0.5);
     }
     tree(outer - 1.3, Z[0] + 0.6);
     tree(outer - 1.6, Z[1] + 1.2);
@@ -183,7 +182,6 @@ function beds(W, row, R) {
     W.slab('flat', outer - 2.2, zE, row.x1 - 0.6, zE + 1.4, 0, 0.05, C.mulch);
     for (const [x, sz] of [[outer + 2.0, 1.3], [row.x1 - 0.9, 1.1]]) {
       shrub(W, x, zE + 0.7, R, { s: sz });
-      addCircle(x, zE + 0.7, sz * 0.45);
     }
     return;
   }
@@ -361,13 +359,16 @@ function guard(W, pts) {
 
 // A long, low green bench along z: one plank on two posts (IMG_2309).
 function bench(W, x, z0, z1) {
-  const y = 0.45;
-  W.slab('flat', x - 0.14, z0, x + 0.14, z1, y - 0.06, y, C.bench);
+  const y = 0.46, under = C.bench.clone().multiplyScalar(0.72);
+  W.slab('flat', x - 0.17, z0, x + 0.17, z1, y - 0.07, y, C.bench);
+  for (const s of [-1, 1]) W.slab('flat', x + s * 0.155 - 0.018, z0, x + s * 0.155 + 0.018, z1, y - 0.13, y - 0.07, C.bench);   // its turned-down edges
+  W.slab('flat', x - 0.05, z0 + 0.2, x + 0.05, z1 - 0.2, y - 0.15, y - 0.07, under);
   for (const z of [z0 + 0.55, z1 - 0.55]) {
-    W.slab('flat', x - 0.035, z - 0.05, x + 0.035, z + 0.05, 0, y - 0.06, C.bench);
-    W.slab('flat', x - 0.12, z - 0.07, x + 0.12, z + 0.07, 0, 0.03, C.bench);          // its foot
+    W.slab('flat', x - 0.055, z - 0.055, x + 0.055, z + 0.055, 0, y - 0.07, C.bench);
+    W.slab('flat', x - 0.15, z - 0.05, x + 0.15, z + 0.05, y - 0.14, y - 0.07, under);
+    W.slab('flat', x - 0.16, z - 0.1, x + 0.16, z + 0.1, 0, 0.035, C.bench);          // its foot
   }
-  addBox(x - 0.16, z0, x + 0.16, z1);
+  addBox(x - 0.18, z0, x + 0.18, z1, 0.46);
 }
 
 // A clipped hedge along a straight line: a dark core boxed by leaf cards, flat-topped
