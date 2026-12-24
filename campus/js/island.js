@@ -17,6 +17,7 @@ import { rng } from './geo.js';
 import { gbuffer, groundDetail, DAY, TOON } from './toon.js';
 import { addSegment } from './collide.js';
 import { LIGHTS } from './lights.js';
+import { S as SEASONAL, SEASON, WINTER, SNOW, snowAt } from './season.js';
 
 export { ISLAND };
 
@@ -84,13 +85,13 @@ function pointsMat({ size = 1, alpha = 1, drift = 0.12, defines = {}, uniforms =
     defines: { NO_ISLAND_CLIP: '', ...defines },
     uniforms: {
       uTime: PT.uTime, uScale: PT.uScale, uFlow: PT.uFlow, uFlowN: PT.uFlowN, uCur: PT.uCur, uCurK: PT.uCurK, uAspect: PT.uAspect, uWake: PT.uWake, uFlowOn: PT.uFlowOn, uWakeOn: PT.uWakeOn, uDay: DAY, uSize: { value: size }, uAlpha: { value: alpha },
-      uDrift: { value: drift }, uSpread: { value: 0 }, uBoom: PT.uBoom, uFall: { value: 150 }, uFallK: { value: 1 }, uC: { value: new THREE.Vector2(ISLAND_C.x, ISLAND_C.z) }, ...uniforms,
+      uDrift: { value: drift }, uSpread: { value: 0 }, uBoom: PT.uBoom, uFall: { value: 150 }, uFallK: { value: 1 }, uBase: { value: 0 }, uWind: { value: 0 }, uC: { value: new THREE.Vector2(ISLAND_C.x, ISLAND_C.z) }, ...uniforms,
     },
     vertexShader: `
 attribute vec3 color;
 attribute float seed;
 attribute float glow;   // (0 for most grains; lit windows and lamps glow at night; 2 + k: a grain that exists only at night)
-uniform float uTime, uScale, uSize, uAlpha, uDrift, uSpread, uBoom, uCurK, uAspect, uFall, uFallK, uFlowOn, uWakeOn;
+uniform float uTime, uScale, uSize, uAlpha, uDrift, uSpread, uBoom, uCurK, uAspect, uFall, uFallK, uBase, uWind, uFlowOn, uWakeOn;
 uniform vec2 uC, uFlowN, uCur;
 uniform vec3 uWake[${WAKE}];
 uniform sampler2D uFlow;
@@ -124,6 +125,17 @@ void main() {
   p.x += sin(uTime * 0.5 + seed * 40.0) * f * 0.05 + r.x * f * 0.06;   // swaying as it falls, like snow
   p.z += cos(uTime * 0.43 + seed * 23.0) * f * 0.05 + r.z * f * 0.06;
   a *= pow(1.0 - u, 1.3) * smoothstep(0.0, 0.03, u);
+#endif
+#ifdef AIR
+  // the season's air: falling at an even pace from uBase + uFall to uBase, swaying, carried a little by the wind
+  float v = fract(uTime * uFallK * (0.75 + 0.5 * fract(seed * 3.7)) / uFall + seed * 997.0);
+  p.y += uBase + uFall * (1.0 - v);
+  p.x += uWind * v + sin(uTime * 0.7 + seed * 40.0) * 2.2;
+  p.z += uWind * 0.45 * v + cos(uTime * 0.55 + seed * 23.0) * 2.2;
+  a *= smoothstep(0.0, 0.12, v) * (1.0 - smoothstep(0.86, 1.0, v));
+#endif
+#ifdef FIREFLY
+  a *= smoothstep(0.35, 0.9, sin(uTime * (0.6 + fract(seed * 7.7)) + seed * 90.0));
 #endif
   p += r * uDrift * sin(uTime * 0.8 + seed * 6.2831);
   // the burst: out from the middle, and up
@@ -276,7 +288,7 @@ export function buildIsland(scene) {
   // ── the body: not a pyramid (Ethan) but a shallow, uneven, rounded underside, filled with points ──
   const P = [], C = [], S = [];
   const add = (x, y, z, c, k = 1) => { P.push(x, y, z); C.push(c.r * k, c.g * k, c.b * k); S.push(R()); };
-  const top = lin('#e9c690'), mid = lin('#cf9460'), deep = lin('#8c5a48'), soil = lin('#7a5238'), grass = lin('#7fae57'), grass2 = lin('#5f8f40');
+  const top = lin('#e9c690'), mid = lin('#cf9460'), deep = lin('#8c5a48'), soil = lin('#7a5238'), [grass, grass2] = SEASONAL.rim;
   const tmp = new THREE.Color();
   const depthAt = underDepth;
   const rockCol = (d) => tmp.copy(d < 3 ? soil : d < 24 ? top : mid).lerp(d < 24 ? mid : deep, d < 3 ? 0 : d < 24 ? (d - 3) / 21 : Math.min(1, (d - 24) / 36));
@@ -369,6 +381,30 @@ export function buildIsland(scene) {
     }
   }
 
+  // ── the season in the air (season.js): petals, leaves or snow over the island and blowing off its edge; in
+  // summer, fireflies at night ──
+  {
+    const air = (n, f0, f1, cols, opts, glow = 0) => {
+      const P = [], C = [], S = [], G = [];
+      for (let i = 0; i < n; i++) {
+        const [x, z] = place(R() * Math.PI * 2, Math.sqrt(f0 * f0 + R() * (f1 * f1 - f0 * f0))), c = cols[Math.floor(R() * cols.length)];
+        P.push(x, R() * 2, z); C.push(c.r, c.g, c.b); S.push(R()); G.push(glow);
+      }
+      const { fall = 1, speed = 1, base = 0, wind = 0, ...o } = opts;
+      mats.push(pointsMat({ solid: false, ...o, uniforms: { uFall: { value: fall }, uFallK: { value: speed }, uBase: { value: base }, uWind: { value: wind } } }));
+      cloud(scene, P, C, S, mats[mats.length - 1], [1], G);
+    };
+    const AIR = { AIR: '' }, cols = SEASONAL.air;
+    if (WINTER) {
+      air(15000, 0, 1, cols, { defines: AIR, size: 1.25, alpha: 0.95, fall: 70, speed: 5, wind: 10 });
+      air(7000, 0.97, 1.12, cols, { defines: AIR, size: 1.25, alpha: 0.9, fall: 150, speed: 5, base: -85, wind: 10 });
+    } else if (cols) {
+      const leaf = SEASON === 'autumn';
+      air(leaf ? 6000 : 5000, 0, 1, cols, { defines: AIR, size: leaf ? 1.6 : 1.4, fall: 16, speed: 2, wind: 22 });
+      air(leaf ? 3600 : 2600, 0.94, 1.03, cols, { defines: AIR, size: leaf ? 1.7 : 1.5, fall: 90, speed: 4, base: -78, wind: 55 });
+    } else air(1100, 0, 0.97, [lin('#ffe08a')], { defines: { FIREFLY: '' }, size: 2.2, drift: 5 }, 3);
+  }
+
   // walking stops at the edge
   for (let i = 0; i < N; i++) {
     const [x0, z0] = ISLAND[i], [x1, z1] = ISLAND[(i + 1) % N];
@@ -454,10 +490,10 @@ export function heroPoints(scene, budget = 460000) {
 
   const P = [], C = [], S = [], G = [];
   const col = new THREE.Color(), vc = new THREE.Color(), ic = new THREE.Color();
-  const uv = new THREE.Vector2(), u0 = new THREE.Vector2(), u1 = new THREE.Vector2(), u2 = new THREE.Vector2();
+  const nv = new THREE.Vector3(), uv = new THREE.Vector2(), u0 = new THREE.Vector2(), u1 = new THREE.Vector2(), u2 = new THREE.Vector2();
   for (const o of meshes) {
     const g = o.geometry, mats = Array.isArray(o.material) ? o.material : null;
-    const colA = g.attributes.color, uvA = g.attributes.uv;
+    const colA = g.attributes.color, uvA = g.attributes.uv, nrA = g.attributes.normal;
     const matOf = (i) => {
       if (!mats) return o.material;
       for (const gr of g.groups) if (i >= gr.start && i < gr.start + gr.count) return mats[gr.materialIndex];
@@ -492,6 +528,11 @@ export function heroPoints(scene, budget = 460000) {
           if (m.alphaTest && px.d[o4 + 3] < m.alphaTest * 255) continue;
           const f = px.srgb ? toLin : (v) => v;
           col.r *= f(px.d[o4] / 255); col.g *= f(px.d[o4 + 1] / 255); col.b *= f(px.d[o4 + 2] / 255);
+        }
+        if (WINTER && m.userData.snow && nrA) {   // the same snow as the solid campus, grain by grain
+          nv.set(nrA.getX(a) * r0 + nrA.getX(b) * r1 + nrA.getX(c) * r2, nrA.getY(a) * r0 + nrA.getY(b) * r1 + nrA.getY(c) * r2,
+            nrA.getZ(a) * r0 + nrA.getZ(b) * r1 + nrA.getZ(c) * r2).transformDirection(W4);
+          if (R() < snowAt(nv.y, y)) col.copy(SNOW).multiplyScalar(0.92 + R() * 0.1);
         }
         let gl = lamp ? 1 : 0;
         if (pane && colA && vc.r >= 0.9) gl = R() < 0.8 ? 0.6 + 0.4 * R() : 0;   // (most rooms lit, a few dark)
@@ -646,7 +687,7 @@ export function buildSolidIsland(root) {
   const band = ISLAND.map((p) => at(p, 0.02, -9, -0.5));
   for (let i = 0; i < N; i++) {
     const j = (i + 1) % N;
-    const gr = shade('#86b25c', 0.08), gd = gr.clone().multiplyScalar(0.86), st = shade('#ffffff', 0.06);
+    const gr = shade(SEASONAL.lip, 0.08), gd = gr.clone().multiplyScalar(0.86), st = shade('#ffffff', 0.06);
     tri(grassB, top[i], lip[i], lip[j], gr); tri(grassB, top[i], lip[j], top[j], gr);
     tri(grassB, lip[i], soil[i], soil[j], gd); tri(grassB, lip[i], soil[j], lip[j], gd);
     tri(stoneB, soil[i], band[i], band[j], st); tri(stoneB, soil[i], band[j], soil[j], st);
@@ -697,7 +738,7 @@ export function buildSolidIsland(root) {
   // ── greenery spilling over the edge: low bushes hanging just under the grass lip ──
   const bushGeo = new THREE.IcosahedronGeometry(1, 0);
   const bushes = new THREE.InstancedMesh(bushGeo, unclipped(new THREE.MeshToonMaterial({ gradientMap: TOON, flatShading: true })), N * 3);
-  const greens = ['#6f9a45', '#5d8a3c', '#84ad55', '#4f7a35'].map((h) => new THREE.Color(h));
+  const greens = SEASONAL.bushes;
   const mm = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler();
   let nb = 0;
   for (let i = 0; i < N; i++) for (let k = 0; k < 3; k++) {
@@ -763,7 +804,7 @@ export function buildSolidIsland(root) {
   }
 
   // ── loose rocks floating beside it: faceted, with a grass top ──
-  const grass = unclipped(new THREE.MeshToonMaterial({ color: '#86b25c', gradientMap: TOON, flatShading: true }));
+  const grass = unclipped(new THREE.MeshToonMaterial({ color: SEASONAL.lip, gradientMap: TOON, flatShading: true }));
   const stone = stoneMat();
   for (let n = 0; n < 8; n++) {
     const [x, z] = ISLAND[Math.floor(R() * N)];

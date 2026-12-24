@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { color } from './geo.js';
+import { S as SEASONAL, WINTER, treeCols } from './season.js';
 
 export const G = {
   leaf: ['#5f9c43', '#6fae4c', '#4f8a3a', '#7bb853'].map(color),
@@ -25,7 +26,7 @@ const pick = (arr, R) => arr[Math.floor(R() * arr.length) % arr.length];
 const UV = [[0, 1 / 3], [1 / 3, 2 / 3]];      // atlas columns: broad leaves, needles
 export const SOLID_UV = [0.844, 0.5];
 const _t = new THREE.Vector3(), _b = new THREE.Vector3(), _n = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
-export function cards(W, cx, cy, cz, rx, ry, rz, col, R, n, size, { variant = 0, droop = 0, shade = 0.22 } = {}) {
+export function cards(W, cx, cy, cz, rx, ry, rz, col, R, n, size, { variant = 0, droop = 0, shade = 0.22, keep = 1 } = {}) {
   const [u0, u1] = UV[variant];
   const c = new THREE.Color();
   for (let i = 0; i < n; i++) {
@@ -43,9 +44,30 @@ export function cards(W, cx, cy, cz, rx, ry, rz, col, R, n, size, { variant = 0,
     const corner = (a, b) => [px + (_t.x * a + _b.x * b) * h, py + (_t.y * a + _b.y * b) * h, pz + (_t.z * a + _b.z * b) * h];
     const A = corner(-1, -1), B = corner(1, -1), C = corner(1, 1), D = corner(-1, 1);
     const nrm = (v) => { const x = (v[0] - cx) / rx, y = (v[1] - cy) / ry, z = (v[2] - cz) / rz, l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
-    c.copy(col).multiplyScalar((0.9 + R() * 0.2) * (1 - shade + shade * (dy * 0.5 + 0.5)));
+    const tone = 0.9 + R() * 0.2;
+    if ((i * 0.618) % 1 >= keep) continue;   // (after every R(), so thinning a crown moves nothing else)
+    c.copy(col).multiplyScalar(tone * (1 - shade + shade * (dy * 0.5 + 0.5)));
     W.tris('foliage', [A, B, C, A, C, D], [nrm(A), nrm(B), nrm(C), nrm(A), nrm(C), nrm(D)],
       [[u0, 0], [u1, 0], [u1, 1], [u0, 0], [u1, 1], [u0, 1]], c);
+  }
+}
+// a leafy crown in winter: bare branches, no leaves
+const BARE = WINTER ? 0 : 1;
+// Branches forking twice, filling a crown of (rx, ry) round (x, cy, z). Its own random numbers, from where it stands,
+// so the trees and plants after it stay where they are in the other seasons.
+export function branches(W, x, y0, z, cy, rx, ry, th, col, n = 9) {
+  let s = (Math.abs(Math.round(x * 131 + z * 977)) % 99991) + 7;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  r();
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.283 + r() * 0.6, up = -0.35 + 1.25 * ((i * 0.618) % 1), out = Math.sqrt(Math.max(0.12, 1 - up * up)) * (0.75 + r() * 0.25);
+    const base = [x, y0 + (cy - y0) * (0.2 + 0.8 * ((i * 0.382) % 1)), z];
+    const tip = [x + Math.cos(a) * rx * out, cy + ry * up, z + Math.sin(a) * rx * out];
+    W.rod('flat', base, tip, th, col);
+    for (let k = 0; k < 4; k++) {
+      const t = 0.35 + k * 0.17, from = base.map((v, q) => v + (tip[q] - v) * t), b = a + (k % 2 ? 1 : -1) * (0.5 + r() * 0.6), L = rx * (0.55 - k * 0.07);
+      W.rod('flat', from, [from[0] + Math.cos(b) * L, from[1] + ry * (0.15 + r() * 0.35), from[2] + Math.sin(b) * L], th * 0.5, col);
+    }
   }
 }
 const darker = (col, k = 0.72) => col.clone().multiplyScalar(k);
@@ -56,9 +78,10 @@ export function youngTree(W, x, z, R, { h = 4.4, stake = true, y = 0, cols = G.l
   W.cyl('flat', x, y, z, 0.09, 0.07, trunkH + 0.6, 6, G.bark);
   if (stake) W.beam('flat', x + 0.28, z, x + 0.3, z + 0.05, y, y + 1.7, 0.06, G.stake);
   const cy = y + trunkH + (h - trunkH) * 0.5, ry = (h - trunkH) * 0.55;
-  const col = pick(cols, R);
-  W.blob('flat', x, cy, z, rx * 0.62, ry * 0.66, rx * 0.62, darker(col, 0.62));
-  cards(W, x, cy, z, rx, ry, rx, col, R, 80, 1.3);
+  const col = pick(treeCols(cols, 'young'), R);
+  if (WINTER) branches(W, x, y + trunkH * 0.9, z, cy, rx * 1.1, ry, 0.035, G.bark);
+  else W.blob('flat', x, cy, z, rx * 0.62, ry * 0.66, rx * 0.62, darker(col, 0.62));
+  cards(W, x, cy, z, rx, ry, rx, col, R, 80, 1.3, { keep: BARE });
 }
 
 // A full-grown shade tree: fat trunk, limbs, and a crown of two or three lobes.
@@ -66,17 +89,18 @@ export function shadeTree(W, x, z, R, { h = 9, y = 0, cols = G.dark } = {}) {
   const trunkH = h * 0.38;
   W.cyl('flat', x, y, z, 0.34, 0.22, trunkH + 1.2, 7, G.barkDark);
   const cr = h * 0.3, cy = y + trunkH + cr;
-  const col = pick(cols, R);
+  const col = pick(treeCols(cols, 'shade'), R);
+  if (WINTER) branches(W, x, y + trunkH, z, cy + cr * 0.3, cr * 1.4, cr * 1.25, 0.09, G.barkDark, 13);
   const lobes = 2 + Math.floor(R() * 2);
   for (let i = 0; i < lobes; i++) {
     const a = (i / lobes) * Math.PI * 2 + R(), d = cr * 0.45;
     const lx = x + Math.cos(a) * d, lz = z + Math.sin(a) * d, ly = cy + (R() - 0.3) * cr * 0.5, s = cr * (0.85 + R() * 0.25);
     W.rod('flat', [x, y + trunkH, z], [lx, ly - s * 0.3, lz], 0.16, G.barkDark);
-    W.blob('flat', lx, ly, lz, s * 0.66, s * 0.56, s * 0.66, darker(col, 0.6));
-    cards(W, lx, ly, lz, s, s * 0.85, s, col, R, Math.round(52 * s), 2.1 + s * 0.15);
+    if (!WINTER) W.blob('flat', lx, ly, lz, s * 0.66, s * 0.56, s * 0.66, darker(col, 0.6));
+    cards(W, lx, ly, lz, s, s * 0.85, s, col, R, Math.round(52 * s), 2.1 + s * 0.15, { keep: BARE });
   }
-  W.blob('flat', x, cy + cr * 0.45, z, cr * 0.58, cr * 0.46, cr * 0.58, darker(col, 0.6));
-  cards(W, x, cy + cr * 0.45, z, cr * 0.9, cr * 0.7, cr * 0.9, col, R, Math.round(40 * cr), 2.1);
+  if (!WINTER) W.blob('flat', x, cy + cr * 0.45, z, cr * 0.58, cr * 0.46, cr * 0.58, darker(col, 0.6));
+  cards(W, x, cy + cr * 0.45, z, cr * 0.9, cr * 0.7, cr * 0.9, col, R, Math.round(40 * cr), 2.1, { keep: BARE });
 }
 
 // Tall conifer (the pines and redwoods along the edges of campus): tiers of needle sprays.
@@ -92,10 +116,11 @@ export function conifer(W, x, z, R, { h = 16, y = 0 } = {}) {
 
 export function crapeMyrtle(W, x, z, R, { h = 4, y = 0 } = {}) {
   for (let i = 0; i < 3; i++) W.beam('flat', x, z, x + (R() - 0.5) * 0.7, z + (R() - 0.5) * 0.7, y, y + h * 0.55, 0.08, G.bark);
-  const cy = y + h * 0.72, pink = pick(G.pink, R);
-  W.blob('flat', x, cy, z, 0.85, 0.6, 0.85, darker(G.leaf[2], 0.62));
-  cards(W, x, cy, z, 1.3, 0.95, 1.3, G.leaf[0], R, 22, 1.1);
-  cards(W, x, cy + 0.15, z, 1.35, 1.0, 1.35, pink, R, 60, 1.15);
+  const cy = y + h * 0.72, pink = pick(G.pink, R), my = SEASONAL.myrtle;   // (it flowers in summer)
+  if (WINTER) branches(W, x, y + h * 0.5, z, cy, 1.2, 0.95, 0.03, G.bark);
+  else W.blob('flat', x, cy, z, 0.85, 0.6, 0.85, darker(my ? my[0] : G.leaf[2], 0.62));
+  cards(W, x, cy, z, 1.3, 0.95, 1.3, my ? my[0] : G.leaf[0], R, 22, 1.1, { keep: BARE });
+  cards(W, x, cy + 0.15, z, 1.35, 1.0, 1.35, my ? my[1] : pink, R, 60, 1.15, { keep: BARE });
 }
 
 export function shrub(W, x, z, R, { s = 0.8, y = 0, cols = G.dark } = {}) {

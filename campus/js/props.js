@@ -8,8 +8,9 @@ import { color, rng, inPoly, ensureCCW, distToLine, offsetLine, clipLineZ, bankL
 import { gbuffer, TOON } from './toon.js';
 import { CREEK, creekAt, BRIDGES, FIELDS, TRACK, CAMPUS, ISLAND, WORLD, MONROE_PTS, CALABAZAS_PTS, BUILDINGS } from './layout.js';
 import { STREETS } from './ground.js';
-import { shadeTree, conifer, youngTree, cards, SOLID_UV, G } from './nature.js';
+import { shadeTree, conifer, youngTree, cards, branches, SOLID_UV, G } from './nature.js';
 import { World } from './geo.js';
+import { S as SEASONAL, WINTER } from './season.js';
 import { LIGHTS } from './lights.js';
 import { addSegment, addCircle, addBox, addPoly } from './collide.js';
 
@@ -254,15 +255,29 @@ function meadow(scene, R, M) {
     m.compose(new THREE.Vector3(t.x, 0, t.z), qn.identity(), new THREE.Vector3(1, h * 0.45, 1));
     trunk.setMatrixAt(i, m); trunk.setColorAt(i, G.barkDark);
     m.compose(new THREE.Vector3(t.x, h * 0.62, t.z), qn.setFromAxisAngle(up, R() * 6), new THREE.Vector3(h * 0.4, h * 0.36, h * 0.4));
-    crown.setMatrixAt(i, m); crown.setColorAt(i, G.dark[i % 3]);
+    crown.setMatrixAt(i, m); crown.setColorAt(i, SEASONAL.meadow ? SEASONAL.meadow[(i * 5 + (i >> 3)) % SEASONAL.meadow.length] : G.dark[i % 3]);
     addCircle(t.x, t.z, 0.3);
   });
   for (const im of [trunk, crown]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); }
 }
 
+// In winter: branches only, painted with the leaf atlas's solid patch (it shares the leaves' material).
+function bareCrown() {
+  const W = new World();
+  branches(W, 0, -0.75, 0, 0, 1, 0.85, 0.045, new THREE.Color(0.5, 0.5, 0.5), 11);
+  const b = [...W.buckets.values()][0], n = b.p.length / 3;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => SOLID_UV).flat(), 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
+  return g;
+}
+
 // One reusable crown for the meadow's trees: a solid core wrapped in leaf cards.
 function crownGeometry(R) {
   const W = new World();
+  if (WINTER) return bareCrown();
   cards(W, 0, 0, 0, 1, 0.85, 1, new THREE.Color(1, 1, 1), R, 70, 0.9);
   const b = [...W.buckets.values()][0];
   const core = new THREE.IcosahedronGeometry(0.66, 1);

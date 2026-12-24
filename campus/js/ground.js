@@ -16,6 +16,7 @@ import {
 } from './layout.js';
 import { treeSpots } from './quad.js';
 import { addHeight } from './collide.js';
+import { seasonMeadow, seasonGround } from './season.js';
 
 export const STREETS = [];     // every street in the world ({ name, pts, w, center }), filled by planStreets()
 
@@ -153,6 +154,7 @@ export function buildGround(scene, q = 1) {
   const p = painter(g, WORLD.x0, WORLD.z0, WORLD.x1, WORLD.z1, WW, WH);
   g.fillStyle = '#b3c38f'; g.fillRect(0, 0, WW, WH);
   blotches(g, WW, WH, 1400, ['#a4b67f', '#c0cd9b', '#9fb27a', '#c9d2a6'], 3, 18);
+  seasonMeadow(g, WW, WH, p.sx);
 
 
   // campus paving and planting
@@ -198,6 +200,7 @@ export function buildGround(scene, q = 1) {
   // building footprints (under the walls)
   for (const b of BUILDINGS) p.poly(b.poly, '#bdb9b1');
 
+  seasonGround(g, WW, WH, p.sx);
   const worldTex = texFrom(wc);
   const WB = [WORLD.x0, WORLD.z0, WORLD.x1, WORLD.z1];
   // two pieces of ground, west and east of the creek's channel (narrower south of the culvert)
@@ -214,6 +217,7 @@ export function buildGround(scene, q = 1) {
   const qc = makeCanvas(QW, QH), qg = qc.getContext('2d');
   const qp = painter(qg, Q.x0, Q.z0, Q.x1, Q.z1, QW, QH);
   quadPaint(qp, qg, QW, QH, Q);
+  seasonGround(qg, QW, QH, qp.sx);
   scene.add(hillPlane(Q.x0, Q.z0, Q.x1, Q.z1, 0.02, texFrom(qc), [Q.x0, Q.z0, Q.x1, Q.z1], lawnHeight, 0.5, [Q.x0, Q.z0, 3.05, 4.5]));
   addHeight((x, z) => { const h = lawnHeight(x, z); return h > 0.005 ? h + 0.02 : null; });
 
@@ -222,6 +226,7 @@ export function buildGround(scene, q = 1) {
   const SW = Math.round(1000 * q), SH = Math.round(SW * 1.84);
   const sc = makeCanvas(SW, SH), sg = sc.getContext('2d');
   stadiumPaint(painter(sg, S.x0, S.z0, S.x1, S.z1, SW, SH), sg, SW, SH);
+  seasonGround(sg, SW, SH, SW / (S.x1 - S.x0));
   scene.add(plane(S.x0, S.z0, S.x1, S.z1, 0.02, texFrom(sc), [S.x0, S.z0, S.x1, S.z1]));
 
   creek(scene);

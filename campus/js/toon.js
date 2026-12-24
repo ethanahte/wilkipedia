@@ -9,6 +9,7 @@
 // Textures are painted on canvases at load, so the whole look downloads as code.
 
 import * as THREE from 'three';
+import { SNOW_GLSL } from './season.js';
 
 export let maxAniso = 4;
 export const setAniso = (n) => { maxAniso = n; };
@@ -119,6 +120,7 @@ const OUT = 'layout(location = 1) out highp vec4 gNormalDepth;\n';
 // cel-animation highlight. streaks: the diagonal white glints anime draws on glass.
 export function gbuffer(mat, { noInk = false, ink = noInk ? 'none' : 'normal', paint = true, emissiveByColor = false,
   rim = ink === 'normal' || ink === 'soft', streaks = false, detail = paint } = {}) {
+  mat.userData.snow = paint && detail;   // (island.js: the particles sampled off it get the same snow)
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (s, r) => {
     prev?.(s, r);
@@ -145,7 +147,7 @@ export function gbuffer(mat, { noInk = false, ink = noInk ? 'none' : 'normal', p
     float pz = texture2D(tPaint, vPaintPos.xz * 0.085).r * an.y + texture2D(tPaint, vPaintPos.xy * 0.085).r * an.z + texture2D(tPaint, vPaintPos.zy * 0.085).r * an.x;
     pz /= an.x + an.y + an.z;
     diffuseColor.rgb *= 1.0 + (pz - 0.5) * 0.17 * (1.0 - uPixel);   // hand-painted, a little weathered
-    ${detail ? SURFACE_DETAIL : ''}
+    ${detail ? SURFACE_DETAIL + SNOW_GLSL : ''}
     float wall = 1.0 - clamp(an.y, 0.0, 1.0);
     float wy = uPixel > 0.5 ? floor(vPaintPos.y * PX_D) / PX_D : vPaintPos.y;   // stepped, in pixel art
     diffuseColor.rgb *= mix(1.0, mix(0.78, 1.0, smoothstep(0.0, 1.5, wy)), wall);

@@ -31,6 +31,7 @@ import { clipToIsland, buildIsland, buildSolidIsland, buildFlat, heroPoints, PT,
 // and walking (layer 0), so once you're in there are no particles at all (Ethan)
 const both = (a, b) => ({ mats: a.mats, update(dt) { a.update(dt); b.update(dt); } });
 import { makeFlow } from './flow.js';
+import { SEASON, WINTER } from './season.js';
 import { FRONT, BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS, ISLAND, ISLAND_C } from './layout.js';
 
 const ROOT = document.body.dataset.root || '../';
@@ -125,7 +126,7 @@ async function boot() {
     clouds = makeClouds(quality === 'low' ? 9 : 16); scene.add(clouds);
     birds = makeBirds(); scene.add(birds);
     flags = makeFlags(); scene.add(flags);
-    leaves = makeLeaves(quality === 'low' ? 50 : 110); scene.add(leaves);
+    leaves = makeLeaves((quality === 'low' ? 50 : 110) * (WINTER ? 6 : SEASON === 'summer' ? 1 : 2)); scene.add(leaves);
     rain = makeRain(quality === 'low' ? 4000 : 9000); scene.add(rain);
     ripples = makeRipples(); scene.add(ripples);
     pools = makeLightPools(LIGHTS); scene.add(pools);
@@ -158,6 +159,7 @@ async function boot() {
   else try { Object.assign(env, JSON.parse(localStorage.getItem(TKEY)) || {}); } catch { /* defaults */ }
   // soft pastel daylight: a peachy-pink sky fill (every shadow goes warm mauve) and a gentle sun
   const DAY = { hemi: ['#f0cfc4', '#e3cdb0', 2.35], sun: ['#fff0dc', 2.05], fog: '#f6dccb', density: 0.0022 };
+  if (WINTER) Object.assign(DAY, { hemi: ['#dfe0f2', '#dfe1ea', 2.45], sun: ['#fff6ea', 2.0] });   // cooler, so the snow reads white
   const NIGHT = { hemi: ['#34457a', '#0f121b', 0.95], sun: ['#aebfff', 0.6], fog: '#0a0f1c', density: 0.0034 };
   // the pixel style's daylight: a clear blue summer day, bright sun, hard shadows
   const PIXEL_DAY = { hemi: ['#d4ddef', '#dccfae', 1.75], sun: ['#fff4dc', 2.7], fog: '#86b1ea', density: 0.0015 };
@@ -608,7 +610,7 @@ async function boot() {
   }
 
   // for testing in a hidden browser tab, where requestAnimationFrame may not run
-  window.__campus = { THREE, renderer, scene, camera, controls, post, frame, rooms, applyQuality };
+  window.__campus = { season: SEASON, THREE, renderer, scene, camera, controls, post, frame, rooms, applyQuality };
 
   if (params.get('room')) goToRoom(params.get('room'));
   if (params.get('view') === 'walk' && !params.get('room')) { controls.mode = 'walk'; controls.autoRotate = false; hud.setMode('walk'); }

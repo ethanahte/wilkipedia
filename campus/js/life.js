@@ -4,6 +4,7 @@
 // and at night the lamps' light cones hanging in the air.
 
 import * as THREE from 'three';
+import { S as SEASONAL, WINTER } from './season.js';
 import { World, color, rng } from './geo.js';
 import { gbuffer, SOFT, TOON, canvasTex, SUN_VIEW, DAY } from './toon.js';
 import { FRONT, STAGE } from './layout.js';
@@ -357,13 +358,14 @@ export function makeFlags() {
 export function makeLeaves(n = 80) {
   let seed = 19; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   // a small leaf shape (a pointed oval), not a square
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute([-0.045, 0, 0, 0, 0.022, 0, 0.045, 0, 0, -0.045, 0, 0, 0.045, 0, 0, 0, -0.022, 0], 3));
+  const geo = WINTER ? new THREE.CircleGeometry(0.016, 6) : new THREE.BufferGeometry();   // (or a snowflake)
+  if (!WINTER) geo.setAttribute('position', new THREE.Float32BufferAttribute([-0.045, 0, 0, 0, 0.022, 0, 0.045, 0, 0, -0.045, 0, 0, 0.045, 0, 0, 0, -0.022, 0], 3));
   geo.computeVertexNormals();
   const mat = gbuffer(new THREE.MeshToonMaterial({ gradientMap: SOFT, side: THREE.DoubleSide }), { ink: 'none', paint: false });
   const im = new THREE.InstancedMesh(geo, mat, n);
   im.frustumCulled = false;
-  const leafCols = ['#8db84f', '#a9c35a', '#c9b562', '#6f9f45'].map(color), pinks = ['#f0a7c3', '#e889ae', '#f6c2d6'].map(color);
+  const leafCols = SEASONAL.air || ['#8db84f', '#a9c35a', '#c9b562', '#6f9f45'].map(color);   // petals, leaves or snow
+  const pinks = SEASONAL.air || ['#f0a7c3', '#e889ae', '#f6c2d6'].map(color);
   const P = [];
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3();
   const spawn = (p, cam, first) => {
@@ -372,7 +374,7 @@ export function makeLeaves(n = 80) {
     p.y = first ? cam.y - 1 + R() * 9 : cam.y + 4 + R() * 7;
     p.vy = 0.5 + R() * 0.5; p.ph = R() * 6; p.spin = 1 + R() * 3;
     const nearStage = Math.hypot(p.x - STAGE.x, p.z - STAGE.z) < 22;
-    im.setColorAt(p.i, nearStage && R() < 0.75 ? pinks[Math.floor(R() * 3)] : leafCols[Math.floor(R() * 4)]);
+    im.setColorAt(p.i, nearStage && R() < 0.75 ? pinks[Math.floor(R() * pinks.length)] : leafCols[Math.floor(R() * leafCols.length)]);
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
   };
   for (let i = 0; i < n; i++) P.push({ i });

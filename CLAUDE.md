@@ -1224,6 +1224,17 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     vertex colour is white, 80% of them) glow warm at night and grow a little, with a faint flicker; each entry in
     `LIGHTS` adds a knot of bright grains at the fitting and a soft pool on the ground under it, which exist only at
     night (glow 2 + k). By day nothing changes. The rest of the island is a touch darker at night so the lights read.
+  - **Four seasons** (`campus/js/season.js`, Ethan 2026-12-24: "make four seasons and change according to actually
+    season"). `?hero` only (the island and the campus you land in from it); the ordinary map (`js/classic`) has none.
+    `SEASON` is read once at boot from the date in Santa Clara, changing on the equinoxes and solstices (Mar 20, Jun 21,
+    Sep 22, Dec 21); `campus/?hero=day&still&season=winter` previews one. Spring: blossom, wildflowers, petals.
+    Summer: the original look, plus fireflies at night. Autumn: turned trees, dry grass, leaves blowing off the edge.
+    Winter: bare trees (`branches()` in nature.js), snow, cooler light inside. All colours are `S` in season.js;
+    `treeCols()` picks a tree's (evergreens and red-leaf trees keep theirs), `seasonGround()` recolours the painted
+    ground's grass, and snow is one rule in two places: `SNOW_GLSL` (toon.js) for the solid campus and `snowAt()` for
+    the particles sampled off it. What's in the air is `AIR` / `FIREFLY` points in island.js, and `makeLeaves` on foot.
+    New broad-leaved trees must go through `treeCols`; new random draws must not depend on the season (positions would
+    shift). The Settings tile's still (`pv-island-*`) shows summer. Phones' line drawing has no seasons.
   - **Hero performance** (Ethan 2026-12-13: slow on Chromebooks; "优化… not get rid of any features"). Nothing is
     removed. While the camera sees only the particles (`lean` in post.render: layer mask 2), the composite skips the
     outlines, haze, mist and sunbeam passes: measured by day and night from all round, they change no pixel there.
