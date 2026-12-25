@@ -66,7 +66,7 @@ export class Hud {
       const told = this._told || (this._told = new Set());
       if (told.has(mode) || document.body.dataset.mode !== mode || document.body.classList.contains('hero')) return;
       told.add(mode);
-      $('#keys').innerHTML = (mode === 'walk' ? [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['F', 'Fly'], ['M', 'Map']] : [['Drag', 'Turn'], ['Scroll', 'Zoom'], ['F', 'Walk'], ['M', 'Map']])
+      $('#keys').innerHTML = (mode === 'walk' ? [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Use'], ['F', 'Fly'], ['M', 'Map']] : [['Drag', 'Turn'], ['Scroll', 'Zoom'], ['F', 'Walk'], ['M', 'Map']])
         .map(([k, v]) => `<span><b>${k}</b>${v}</span>`).join('');
       $('#keys').classList.add('on');
       this._kt = setTimeout(() => $('#keys').classList.remove('on'), 8000);
@@ -100,6 +100,15 @@ export class Hud {
     const t = $('#toast');
     t.textContent = text; t.classList.add('on');
     clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove('on'), ms);
+  }
+
+  // what E would do right here (interact.js)
+  act(a) {
+    const b = $('#act'), w = a?.word || '';
+    if (w === this._act) return; this._act = w;
+    if (!w) { b.classList.remove('on'); b.tabIndex = -1; return; }
+    b.innerHTML = `<b class="keys-only">E</b>${w}`; b.classList.add('on'); b.tabIndex = 0;
+    b.onclick = () => this.onAct?.();
   }
 
   tip(r) {

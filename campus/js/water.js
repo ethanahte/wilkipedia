@@ -127,7 +127,7 @@ void finish(vec3 c, float a){
   gl_FragColor = vec4(mix(c, uFog, f), clamp(a, 0.0, 1.0)); gNormalDepth = vec4(0.0);
 }
 `;
-const mat = (vertexShader, fragmentShader, extra = {}) => new THREE.ShaderMaterial({
+export const mat = (vertexShader, fragmentShader, extra = {}) => new THREE.ShaderMaterial({
   uniforms: U, vertexShader, fragmentShader: HEAD + fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...extra });
 
 // What the water sees round it and through it.

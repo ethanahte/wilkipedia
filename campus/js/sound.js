@@ -114,6 +114,36 @@ export function makeSound() {
     s.start(at);
   }
 
+  // One-off sounds (interact.js, and your feet): all a few milliseconds of shaped noise or a soft low knock. Only with Sound on.
+  const can = () => ctx && ctx.state === 'running' && prefs.sfx;
+  let grit = null;
+  function puff(at, type, freq, q, level, len, to = freq) {
+    grit ??= noise(1.2, false);
+    const s = ctx.createBufferSource(); s.buffer = grit;
+    const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, at); f.frequency.exponentialRampToValueAtTime(to, at + len);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(level, at + Math.min(0.012, len * 0.2)); g.gain.exponentialRampToValueAtTime(0.0004, at + len);
+    s.connect(f).connect(g).connect(master); s.start(at, Math.random() * 0.4, len + 0.05);
+  }
+  function knock(at, freq, level, len) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(freq, at); o.frequency.exponentialRampToValueAtTime(freq * 0.55, at + len);
+    g.gain.setValueAtTime(level, at); g.gain.exponentialRampToValueAtTime(0.0004, at + len); o.connect(g).connect(master); o.start(at); o.stop(at + len + 0.02);
+  }
+  // a latch and the air of the door moving; shut: it meets its frame
+  function latch(gate, open, shut) {
+    if (!can()) return; const t = ctx.currentTime + 0.01;
+    if (shut) { knock(t, gate ? 210 : 92, gate ? 0.12 : 0.3, gate ? 0.3 : 0.16); puff(t, 'bandpass', gate ? 2900 : 950, gate ? 9 : 1, 0.16, 0.09); return; }
+    puff(t, 'bandpass', 2700, 5, 0.16, 0.035); puff(t + 0.07, 'bandpass', 1700, 6, 0.13, 0.045);
+    puff(t + 0.1, 'lowpass', 520, 0.8, 0.05, 0.8, 240);
+    if (gate) for (const [f, l] of [[610, 0.03], [983, 0.018]]) knock(t + 0.05, f, l, 0.5);
+  }
+  function trickle(len) {
+    if (!can()) return; const t = ctx.currentTime + 0.1;
+    for (let k = 0; k < len * 22; k++) puff(t + k / 22 + Math.random() * 0.03, 'bandpass', 1500 + Math.random() * 2600, 8, 0.05 + Math.random() * 0.05, 0.05);
+  }
+  const sit = () => { if (can()) puff(ctx.currentTime + 0.35, 'lowpass', 420, 0.8, 0.12, 0.18); };
+  // a footfall: dull and short; in water, a splash
+  const step = (run, wet) => { if (!can()) return; const t = ctx.currentTime + 0.005; if (wet) puff(t, 'bandpass', 900, 0.8, 0.12, 0.2, 2200); else { puff(t, 'lowpass', 520 + Math.random() * 260, 0.9, run ? 0.13 : 0.075, 0.07); puff(t + 0.012, 'bandpass', 2300 + Math.random() * 900, 1.2, run ? 0.022 : 0.012, 0.05); } };
+
   // called every frame by main.js
   function update(dt, { rain, walking, height, night, water }) {
     if (!ctx || ctx.state !== 'running') return;
@@ -159,6 +189,6 @@ export function makeSound() {
     // call these from a click or key handler, so the browser lets the sound start
     setSfx(on) { prefs.sfx = !!on; save(); if (on) start(); apply(); },
     setMusic(on) { prefs.music = !!on; save(); if (on) start(); apply(); },
-    update,
+    update, latch, trickle, sit, step,
   };
 }

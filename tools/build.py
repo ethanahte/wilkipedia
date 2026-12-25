@@ -1679,6 +1679,7 @@ def build_campus():
 <div id="keys" aria-label="Keyboard controls"></div>
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Streets and houses © OpenStreetMap contributors</a>
 <div id="tip" hidden></div>
+<button type="button" id="act" tabindex="-1"></button>
 <div id="toast" role="status"></div>
 <aside id="room-card" hidden aria-live="polite"></aside>
 
@@ -1703,9 +1704,9 @@ def build_campus():
       <dt class="keys-only">M</dt><dd class="keys-only">The map. Click anywhere on it to go there.</dd>
       <dt class="keys-only">1 to 6</dt><dd class="keys-only">Go to one of the places in the menu.</dd>
       <dt class="keys-only">N, R, P</dt><dd class="keys-only">Night, rain, pixel art.</dd>
-      <dt class="keys-only">E</dt><dd class="keys-only">Open the room number you’re pointing at.</dd>
+      <dt class="keys-only">E</dt><dd class="keys-only">Use what’s in front of you: open a door or a gate, sit down, run a fountain. Also opens the room number you’re pointing at.</dd>
       <dt class="keys-only">H</dt><dd class="keys-only">Hide everything but the view.</dd>
-      <dt>Touch</dt><dd>Left thumb walks, right thumb looks. Tap to bring the buttons back. From the air, double-tap the ground to land.</dd>
+      <dt>Touch</dt><dd>Left thumb walks, right thumb looks. Tap to bring the buttons back, and tap the words at the bottom to open a door, sit down or run a fountain. From the air, double-tap the ground to land.</dd>
     </dl>
     <p class="meta">Streets, houses and creek from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (© OpenStreetMap contributors, ODbL).</p>
   </div>

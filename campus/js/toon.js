@@ -128,7 +128,9 @@ vec3 reliefSlope(vec3 p, vec3 n, float soil, float amt){
   else if (a.x > a.z) { U = vec3(0.0, 0.0, 1.0); V = vec3(0.0, 1.0, 0.0); q = p.zy; }
   else { U = vec3(1.0, 0.0, 0.0); V = vec3(0.0, 1.0, 0.0); q = p.xy; }
   float fw = max(length(dFdx(q)), length(dFdy(q)));
-  vec4 f = texture2D(tRelief, q * mix(1.7, 0.7, soil)) - 0.5, c = texture2D(tRelief, q * 0.31 + 0.37) - 0.5;
+  if (fw > 0.03) return vec3(0.0);                              // (too far off to show)
+  vec2 qx = dFdx(q), qy = dFdy(q); float qk = mix(1.7, 0.7, soil);
+  vec4 f = textureGrad(tRelief, q * qk, qx * qk, qy * qk) - 0.5, c = textureGrad(tRelief, q * 0.31 + 0.37, qx * 0.31, qy * 0.31) - 0.5;
   vec2 d = mix(f.rg + c.rg * 0.6, (f.ba + c.ba * 0.4) * 3.0, soil) * (1.0 - smoothstep(0.003, 0.03, fw)) * amt;
   return U * d.x + V * d.y;
 }
@@ -493,11 +495,21 @@ export function groundDetail(mat, { grid = null, bark = false } = {}) {
     [s.uniforms.tCoC, s.uniforms.tCoN] = photo('concrete'); [s.uniforms.tAsC, s.uniforms.tAsN] = photo('asphalt'); [s.uniforms.tGrC, s.uniforms.tGrN] = photo('grass');
     s.uniforms.tBeds = { value: bedMap() }; s.uniforms.uQBox = { value: new THREE.Vector4(...QBOX) };
     s.uniforms.uGrid = { value: grid ? new THREE.Vector4(...grid) : new THREE.Vector4(0, 0, 0, 0) };
-    s.vertexShader = 'varying vec3 vGW;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    s.fragmentShader = PHOTO_FNS + 'uniform sampler2D tCoC;\nuniform sampler2D tCoN;\nuniform sampler2D tAsC;\nuniform sampler2D tAsN;\nuniform sampler2D tMulch;\nuniform sampler2D tGrC;\nuniform sampler2D tGrN;\nfloat gGr = 0.0;\nvec3 gMix = vec3(0.0);\nuniform sampler2D tDetail;\nuniform vec4 uGrid;\nuniform sampler2D tBeds;\nuniform vec4 uQBox;\nvec2 gSl = vec2(0.0);\nuniform float uRealG;\nvarying vec3 vGW;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    s.vertexShader = 'varying vec3 vGW;\nflat varying vec3 vCoA, vAsA, vGrA;\nuniform sampler2D tCoC, tAsC, tGrC;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  // (each photograph's own average: the same everywhere, so it is read here and not at every point)
+  vCoA = 1.0 / max(textureLod(tCoC, vec2(0.5), 10.0).rgb, vec3(0.02)); vAsA = 1.0 / max(textureLod(tAsC, vec2(0.5), 10.0).rgb, vec3(0.02)); vGrA = 1.0 / max(textureLod(tGrC, vec2(0.5), 10.0).rgb, vec3(0.02));`);
+    s.fragmentShader = PHOTO_FNS + 'uniform sampler2D tCoC;\nuniform sampler2D tCoN;\nuniform sampler2D tAsC;\nuniform sampler2D tAsN;\nuniform sampler2D tMulch;\nuniform sampler2D tGrC;\nuniform sampler2D tGrN;\nfloat gGr = 0.0;\nvec3 gMix = vec3(0.0);\nuniform sampler2D tDetail;\nuniform vec4 uGrid;\nuniform sampler2D tBeds;\nuniform vec4 uQBox;\nvec2 gSl = vec2(0.0);\nuniform float uRealG;\nvarying vec3 vGW;\nflat varying vec3 vCoA, vAsA, vGrA;\nvec2 gDx, gDy;\nvec3 phC(sampler2D t, vec2 uv, float k){ return textureGrad(t, uv, gDx * k, gDy * k).rgb; }\nvec2 phS(sampler2D t, vec2 uv, float k){ vec3 n = phC(t, uv, k) * 2.0 - 1.0; return -n.xy / max(n.z, 0.35); }\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   {
     // gMix: how much of this point is concrete, asphalt, bark
-    vec2 gp = vGW.xz, sl = (phSlope(tCoN, gp / 3.0) * 1.35 * gMix.x + (phSlope(tGrN, gp / 1.4) * 0.8 + phSlope(tGrN, vec2(gp.y, -gp.x) / 5.3) * 0.35) * gGr + phSlope(tAsN, gp / 2.1) * 0.9 * gMix.y) * uPhoto * uRealG;
+    // (only what is really here is read: this shader covers half the screen)
+    vec2 gp = vGW.xz, sl = vec2(0.0);
+    if (uPhoto * uRealG > 0.0) {
+      if (gMix.x > 0.004) sl += phS(tCoN, gp / 3.0, 1.0 / 3.0) * 1.35 * gMix.x;
+      if (gGr > 0.004) sl += (phS(tGrN, gp / 1.4, 1.0 / 1.4) * 0.8 + phS(tGrN, vec2(gp.y, -gp.x) / 5.3, 1.0 / 5.3) * 0.35) * gGr;
+      if (gMix.y > 0.004) sl += phS(tAsN, gp / 2.1, 1.0 / 2.1) * 0.9 * gMix.y;
+      sl *= uPhoto * uRealG;
+    }
     if (gMix.z > 0.0) {
       vec2 q = gp / 1.4; float e = 1.0 / 1024.0;
       vec2 hs = vec2(texture2D(tMulch, q + vec2(e, 0.0)).a - texture2D(tMulch, q - vec2(e, 0.0)).a, texture2D(tMulch, q + vec2(0.0, e)).a - texture2D(tMulch, q - vec2(0.0, e)).a);
@@ -516,13 +528,13 @@ export function groundDetail(mat, { grid = null, bark = false } = {}) {
     float dry = 1.0 - smoothstep(0.7, 0.82, mn), tar = 1.0 - smoothstep(0.2, 0.34, mx);   // (not snow; dark grey is asphalt)
     gMix = vec3(hard * (1.0 - tar) * dry, hard * tar, soil * (1.0 - uPixel));
     gGr = grass;
-    vec2 wp = vGW.xz;
+    vec2 wp = vGW.xz; gDx = dFdx(wp); gDy = dFdy(wp);
     vec4 qe = vec4(wp - uQBox.xy, uQBox.zw - wp); vec2 bd = min(min(qe.x, qe.y), min(qe.z, qe.w)) > 0.0 ? textureLod(tBeds, qe.xy / (uQBox.zw - uQBox.xy), 0.0).rg : vec2(9.0);
     float rimD = bd.r;
     ${bark ? 'if (rimD > 0.03) discard;' : 'if (rimD < 0.0) discard;'}
     // the quad's worked-over concrete, easing into the plain ground at its open sides
     float zone = uGrid.z > 0.0 ? smoothstep(0.0, 1.2, qe.x) * smoothstep(0.0, 3.0, min(qe.y, min(qe.z, qe.w))) * uRealG * (1.0 - uPixel) : 0.0;
-    float fw = max(length(dFdx(wp)), length(dFdy(wp)));            // metres per screen pixel
+    float fw = max(length(gDx), length(gDy));            // metres per screen pixel
     float near = 1.0 - smoothstep(0.02, 0.12, fw);
     vec4 f1 = texture2D(tDetail, wp * 0.33), f2 = texture2D(tDetail, wp * 0.085 + 0.31), f3 = texture2D(tDetail, wp * 0.5);
     float k = 1.0 + hard * ((f1.r - 0.5) * 0.5 * near * (1.0 - 0.8 * uPhoto * uRealG) + (f2.r - 0.5) * 0.36)
@@ -532,16 +544,19 @@ export function groundDetail(mat, { grid = null, bark = false } = {}) {
     // the photographs, each laid twice (once much larger and turned) so the tile never shows
     if (uPhoto * uRealG > 0.0) {
       vec2 wq = vec2(wp.y, -wp.x);
-      if (grass > 0.0) {      // mown turf (ambientCG): its blades close up, its thin and thick patches further off
-        vec3 gr = phRatio(tGrC, wp / 1.4) * mix(vec3(1.0), phRatio(tGrC, wq / 5.3), 0.45);
+      if (grass > 0.004) {      // mown turf (ambientCG): its blades close up, its thin and thick patches further off
+        vec3 gr = phC(tGrC, wp / 1.4, 1.0 / 1.4) * vGrA * mix(vec3(1.0), phC(tGrC, wq / 5.3, 1.0 / 5.3) * vGrA, 0.45);
         diffuseColor.rgb *= mix(vec3(1.0), clamp(gr, 0.25, 2.4), grass * uPhoto * uRealG);
       }
-      vec3 co = pow(phRatio(tCoC, wp / 3.0) * mix(vec3(1.0), phRatio(tCoC, wq / 13.0), 0.7), vec3(1.5)), as = phRatio(tAsC, wp / 2.1) * mix(vec3(1.0), phRatio(tAsC, wq / 9.0), 0.6);
-      co = mix(co, vec3(1.0 + (dot(co, vec3(0.333)) - 1.0) * 0.55), zone);
-      diffuseColor.rgb *= mix(vec3(1.0), co, gMix.x * uPhoto * uRealG) * mix(vec3(1.0), as, gMix.y * uPhoto * uRealG);
+      if (gMix.x > 0.004) {
+        vec3 co = pow(phC(tCoC, wp / 3.0, 1.0 / 3.0) * vCoA * mix(vec3(1.0), phC(tCoC, wq / 13.0, 1.0 / 13.0) * vCoA, 0.7), vec3(1.5));
+        co = mix(co, vec3(1.0 + (dot(co, vec3(0.333)) - 1.0) * 0.55), zone);
+        diffuseColor.rgb *= mix(vec3(1.0), co, gMix.x * uPhoto * uRealG);
+      }
+      if (gMix.y > 0.004) diffuseColor.rgb *= mix(vec3(1.0), phC(tAsC, wp / 2.1, 1.0 / 2.1) * vAsA * mix(vec3(1.0), phC(tAsC, wq / 9.0, 1.0 / 9.0) * vAsA, 0.6), gMix.y * uPhoto * uRealG);
     }
     diffuseColor.rgb *= mix(vec3(1.0), mix(mix(vec3(0.74, 0.69, 0.62), vec3(0.75, 0.75, 0.74), zone), vec3(0.72, 0.73, 0.76), tar), hard * uRealG * (1.0 - smoothstep(0.7, 0.82, mn)));   // (not snow)
-    diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(tMulch, wp / 1.4).rgb * clamp(dot(c, vec3(0.33)) / 0.085, 0.5, 1.2) * (0.85 + (f2.b - 0.5) * 0.9), gMix.z);   // (torn bark)
+    if (gMix.z > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, phC(tMulch, wp / 1.4, 1.0 / 1.4) * clamp(dot(c, vec3(0.33)) / 0.085, 0.5, 1.2) * (0.85 + (f2.b - 0.5) * 0.9), gMix.z);   // (torn bark)
     diffuseColor.rgb += grass * (f2.g - 0.5) * vec3(0.07, 0.04, -0.04);      // patches a touch yellower or bluer
     if (uGrid.z > 0.0) {
       vec2 fq = fract((wp - uGrid.xy) / uGrid.zw) * uGrid.zw, d2 = min(fq, uGrid.zw - fq);

@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { STAGE, CEDAR, R_FRONT, CEDAR_PICNIC, CEDAR_CANS, CEDAR_TABLES, CEDAR_TREES, QUAD_SPOTS, LAWN_TREES, LAMPS, PICNIC, PICNIC_COLOR, PICNIC_LIB, lawnHeight, cedarMound, HOLES, BED_POLYS, R_BED, isTreeSpot, holeY, polyBedY } from './layout.js';
 import { wear, brute, paintedTable, chain } from './quadwear.js';
 import { canvasTex, decalMat } from './toon.js';
+import { seat } from './things.js';
 import { cedar, groundcover, youngTree, crapeMyrtle, grassTuft, shrub, shadeTree, flax, G } from './nature.js';
 import { addCircle, addOBB, addBox, addHeight } from './collide.js';
 import { LIGHTS } from './lights.js';
@@ -265,9 +266,9 @@ const elbows = (W, pts, t, r = 0.075) => {
 };
 // A mesh chair: one sheet of steel mesh bent from the seat's rolled front edge up into its back, held in a round tube
 // frame, on two bent legs. It faces -x; `w` along z.
-function chair(W, w, { arms = true, legs = true, seat = 0.45, d = 0.46, back = 0.46 } = {}) {
+function chair(W, w, { arms = true, legs = true, seat: seat0 = 0.45, d = 0.46, back = 0.46 } = {}) {
   const col = black.clone().multiplyScalar(1.9), hw = w / 2;
-  const side = [[-d / 2 - 0.03, seat - 0.07], [-d / 2, seat - 0.005], [-d / 2 + 0.1, seat + 0.005], [d / 2 - 0.12, seat - 0.02], [d / 2 - 0.02, seat + 0.015], [d / 2 + 0.035, seat + 0.13], [d / 2 + 0.11, seat + back]];
+  const side = [[-d / 2 - 0.03, seat0 - 0.07], [-d / 2, seat0 - 0.005], [-d / 2 + 0.1, seat0 + 0.005], [d / 2 - 0.12, seat0 - 0.02], [d / 2 - 0.02, seat0 + 0.015], [d / 2 + 0.035, seat0 + 0.13], [d / 2 + 0.11, seat0 + back]];
   const pos = [], nor = [], uv = []; let run = 0;
   for (let i = 0; i < side.length - 1; i++) {
     const [ax, ay] = side[i], [bx, by] = side[i + 1], l = Math.hypot(bx - ax, by - ay), n = [-(by - ay) / l, (bx - ax) / l, 0];
@@ -277,7 +278,7 @@ function chair(W, w, { arms = true, legs = true, seat = 0.45, d = 0.46, back = 0
     }
     run += l;
   }
-  W.tris('mesh', pos, nor, uv, col);
+  W.tris('mesh', pos, nor, uv, col); seat(W, -0.02, seat0, 0, [-1, 0], [0, 1], hw - 0.27);
   const up = (z) => side.map(([x, y]) => [x, y, z]), r = 0.045, S = side[side.length - 1];
   // the frame, all the way round: up one side, over the top, down the other, and under the front edge
   bent(W, [...up(-hw), [S[0] + 0.008, S[1] + r * 0.6, -hw + r], [S[0] + 0.008, S[1] + r * 0.6, hw - r], ...up(hw).reverse()], 0.028);
@@ -285,12 +286,12 @@ function chair(W, w, { arms = true, legs = true, seat = 0.45, d = 0.46, back = 0
   if (w > 1) for (const z of [-w / 6, w / 6]) bent(W, side.map(([x, y]) => [x + 0.012, y - 0.014, z]), 0.022);
   if (legs) for (const s of [-1, 1]) {
     const z = s * (hw - 0.02), o = s * (hw + 0.03);
-    bent(W, [[-d / 2 - 0.01, 0.015, o], [-d / 2 + 0.03, seat * 0.55, z], [-d / 2 + 0.05, seat - 0.02, z]], 0.032);
-    bent(W, [[d / 2 + 0.07, 0.015, o], [d / 2 + 0.02, seat * 0.55, z], [d / 2 - 0.02, seat - 0.02, z]], 0.032);
+    bent(W, [[-d / 2 - 0.01, 0.015, o], [-d / 2 + 0.03, seat0 * 0.55, z], [-d / 2 + 0.05, seat0 - 0.02, z]], 0.032);
+    bent(W, [[d / 2 + 0.07, 0.015, o], [d / 2 + 0.02, seat0 * 0.55, z], [d / 2 - 0.02, seat0 - 0.02, z]], 0.032);
     for (const x of [-d / 2 - 0.01, d / 2 + 0.07]) W.cyl('steel', x, 0, o, 0.026, 0.02, 0.02, 8, black);       // its feet
-    if (arms) bent(W, [[-d / 2 + 0.05, seat - 0.02, z], [-d / 2 + 0.02, seat + 0.16, o], [-d / 2 + 0.08, seat + 0.23, o], [d / 2 - 0.05, seat + 0.23, o], [d / 2 + 0.06, seat + 0.2, z]], 0.034);
+    if (arms) bent(W, [[-d / 2 + 0.05, seat0 - 0.02, z], [-d / 2 + 0.02, seat0 + 0.16, o], [-d / 2 + 0.08, seat0 + 0.23, o], [d / 2 - 0.05, seat0 + 0.23, o], [d / 2 + 0.06, seat0 + 0.2, z]], 0.034);
   }
-  bent(W, [[0, seat - 0.05, -hw + 0.02], [0, seat - 0.05, hw - 0.02]], 0.026);
+  bent(W, [[0, seat0 - 0.05, -hw + 0.02], [0, seat0 - 0.05, hw - 0.02]], 0.026);
 }
 
 // A flat sheet of steel mesh with round corners in a tube rim (table tops, picnic benches): `l` along x, `w` along z.
@@ -370,9 +371,8 @@ function picnic(W, x, z, rot, top, benchA, benchB, frame = greenDark, len = 1.85
   const solid = top.b > top.r * 1.35 && top.b > top.g && benchA.equals(top);
   if (solid) paintedTable(W, x, z, rot, len);
   W.with(x, 0, z, rot, () => {
-    if (solid) {
-      return;
-    }
+    for (const s of [-1, 1]) seat(W, 0, 0.465, s * 0.67, [0, -s], [1, 0], len / 2 - 0.3);
+    if (solid) return;
     sheet(W, 0.785, 0, len, 0.76, top); sheet(W, 0.465, 0.67, len, 0.28, benchA, { r: 0.05 }); sheet(W, 0.465, -0.67, len, 0.28, benchB, { r: 0.05 });
     for (const q of [-0.2, 0.2]) W.rod('steel', [-len / 2 + 0.03, 0.75, q], [len / 2 - 0.03, 0.75, q], 0.035, frame);
     for (const sx of len > 2.2 ? [-len / 2 + 0.35, len / 2 - 0.35] : [-0.6, 0.6]) {

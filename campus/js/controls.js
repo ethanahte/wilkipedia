@@ -9,7 +9,7 @@
 // Switching between the two is a smooth camera flight, never a cut.
 
 import * as THREE from 'three';
-import { resolve, heightAt, ceilingAt, lowTop, climbTop, waterAt, brushAt, indexFloors, STEP } from './collide.js';
+import { resolve, hits, heightAt, ceilingAt, lowTop, climbTop, waterAt, brushAt, indexFloors, STEP } from './collide.js';
 import { onLand, channel, inTunnel } from './water.js';
 import { ISLAND_C } from './layout.js';
 
@@ -31,6 +31,7 @@ export class Controls {
     this.lag = 0; this.dip = 0; this.sink = 0; this.sway = 0; this.stride = 0; this.wide = 0;   // the eyes (_eye)
     this.calm = lessMotion();
     this.climb = null;             // { x, z, y }: on your way up onto something
+    this.seat = null;              // sitting down (sitDown)
     this.push = 0;                 // how long you've been pushing against something
     this.depth = 0; this.swimming = false; this.moving = 0;
     this.safe = { x: 0, z: 0 };    // the last firm ground, where you come back to if you fall off
@@ -190,8 +191,14 @@ export class Controls {
 
   // stand at (x, z), on the island and clear of anything solid
   _place(x, z) {
+    this.seat = null;
     for (let i = 0; i < 60 && !onLand(x, z); i++) { x += (ISLAND_C.x - x) * 0.04; z += (ISLAND_C.z - z) * 0.04; }
     const p = { x, z }; resolve(p, RADIUS);
+    // pushed out of a building into a nook behind a pier: the nearest open spot instead
+    for (let r = 0.5; r < 14 && hits(p.x, p.z, RADIUS - 0.02); r += 0.5) for (let a = 0; a < 16; a++) {
+      const u = p.x + Math.cos(a * 0.3927) * r, w = p.z + Math.sin(a * 0.3927) * r;
+      if (onLand(u, w) && !hits(u, w, RADIUS + 0.25) && heightAt(u, w) < 1.2) { p.x = u; p.z = w; break; }
+    }
     this.pos.set(p.x, heightAt(p.x, p.z), p.z);
     this.vy = 0; this.vel.x = this.vel.z = 0; this.climb = null; this.grounded = true; this.want = this.fast = this.lag = this.dip = this.sink = 0; this.safe = { ...p };
     return this.pos;
@@ -199,7 +206,27 @@ export class Controls {
 
   // Space: over or onto what's in front of you, else off the ground. Pressed a moment before you land it still
   // counts (`want`), and so does a moment after walking off something (`coyote`).
+  // On a bench: your eyes come down to it and round to face the way it does; any step or jump gets you up again, where you
+  // stood before.
+  sitDown(x, y, z, yaw) {
+    const p = this.pos, turn = Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw));
+    this.seat = { from: { x: p.x, y: p.y, z: p.z }, to: { x, y: y + 0.76 - EYE, z }, yaw: this.yaw, turn, pitch: this.pitch, t: 0, up: false };
+    this.vel.x = this.vel.z = 0; this.vy = 0; this.climb = null; this.lag = 0;
+  }
+  standUp() { const s = this.seat; if (s && !s.up && s.t >= 1) { s.up = true; s.t = 0; } }
+  _sitting(dt, len) {
+    const s = this.seat, p = this.pos;
+    if (s.t < 1) {
+      s.t = Math.min(1, s.t + dt / (this.calm ? 0.01 : s.up ? 0.5 : 0.75));
+      const k = s.t * s.t * (3 - 2 * s.t), e = s.up ? 1 - k : k, low = e * e * (3 - 2 * e);
+      p.x = s.from.x + (s.to.x - s.from.x) * e; p.z = s.from.z + (s.to.z - s.from.z) * e; p.y = s.from.y + (s.to.y - s.from.y) * low;
+      if (!s.up) { this.yaw = s.yaw + s.turn * k; this.pitch = s.pitch * (1 - k); }
+    } else if (s.up) { this.seat = null; this.grounded = true; }
+    else if (len > 0.3) this.standUp();
+  }
+
   jump() {
+    if (this.seat) { this.standUp(); return; }
     if (this.climb) return;
     const k = this.keys, f = +(k.has('KeyW') || k.has('ArrowUp')) - +(k.has('KeyS') || k.has('ArrowDown')), s = +(k.has('KeyD') || k.has('ArrowRight')) - +(k.has('KeyA') || k.has('ArrowLeft'));
     if (f || s) { const [dx, dz] = this._dir(f, s); if (this.tryClimb(dx, dz)) return; } else if (this.tryClimb()) return;
@@ -232,6 +259,7 @@ export class Controls {
 
   flyUp() {
     if (this.mode !== 'walk') return;
+    if (this.seat) { Object.assign(this.pos, this.seat.from); this.seat = null; }
     document.exitPointerLock?.();
     this.orbit.tx = this.pos.x; this.orbit.tz = this.pos.z;
     this.orbit.az = this.yaw; this.orbit.el = 0.92; this.orbit.dist = 230;
@@ -367,6 +395,7 @@ export class Controls {
     const len = Math.hypot(f, s);
     this.moving = len > 0.01 ? 1 : 0;
     this._eye(dt);
+    if (this.seat) { this._sitting(dt, len); return; }
     if (this.climb) { this._climbing(dt, len); return; }
 
     // the water: up to your shins you're slower; out of your depth you swim

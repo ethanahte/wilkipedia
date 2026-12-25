@@ -26,6 +26,7 @@ import { color, rng } from './geo.js';
 import { canvasTex, decalMat } from './toon.js';
 import { shadeTree, shrub, flax, grassTuft, cards, G } from './nature.js';
 import { umbrellaTable } from './quad.js';
+import { leaf, seat, tap } from './things.js';
 import { addBox, addCircle, addHeight } from './collide.js';
 import { LIGHTS } from './lights.js';
 
@@ -96,8 +97,10 @@ function module(W, group, row, i, pane) {
   const left = dir > 0 ? 1 : -1;               // world z step toward that left side
   face(inner + dir * 0.02, FLOOR, doorZ, () => {
     W.box('flat', 0, 1.1, 0, 1.28, 2.3, 0.1, C.doorFrame);
-    W.box('flat', 0, 1.08, 0.05, 1.0, 2.14, 0.04, C.door);
-    W.box('flat', -0.36, 1.0, 0.09, 0.05, 0.28, 0.05, color('#b9bcc0'));                   // lever
+    leaf(W, -0.5, 0.5, 2.15, 1, (W) => {
+      W.box('flat', 0, 1.08, 0.05, 1.0, 2.14, 0.04, C.door);
+      W.box('flat', -0.36, 1.0, 0.09, 0.05, 0.28, 0.05, color('#b9bcc0'));                 // lever
+    }, { back: 0.056 });
     W.box('flat', -0.95, 2.55, 0.08, 0.2, 0.28, 0.16, C.fixture);                        // wall light
     W.box('glow', -0.95, 2.4, 0.15, 0.14, 0.02, 0.1, color('#ffe6bd'));
   });
@@ -323,6 +326,7 @@ function courtyard(W, group, R) {
     W.slab('flat', xm - 0.9, z - 0.9, xm + 0.9, z + 0.9, FLOOR + 0.451, FLOOR + 0.46, C.soil);
     shadeTree(W, xm, z, R, { h: 9 + R() * 1.5, y: FLOOR + 0.45, cols: G.leaf });
     addBox(xm - 1.5, z - 1.5, xm + 1.5, z + 1.5);
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) seat(W, xm + a * 1.22, FLOOR + 0.45, z + b * 1.22, [a, b], [b, a], 1.1);
   }
   // umbrella tables down the middle, between the three trees
   W.with(0, FLOOR, 0, 0, () => { for (const z of [zN + 10.7, zN + 19.7]) umbrellaTable(W, xm, z, R); });
@@ -369,6 +373,7 @@ function bench(W, x, z0, z1) {
     W.slab('flat', x - 0.16, z - 0.1, x + 0.16, z + 0.1, 0, 0.035, C.bench);          // its foot
   }
   addBox(x - 0.18, z0, x + 0.18, z1, 0.46);
+  seat(W, x, y, (z0 + z1) / 2, null, [0, 1], (z1 - z0) / 2 - 0.3);
 }
 
 // A clipped hedge along a straight line: a dark core boxed by leaf cards, flat-topped
@@ -398,6 +403,7 @@ function fountain(W, x, z) {
   W.slab('flat', x + 0.17, z - 0.46, x + 0.5, z - 0.1, 0.7, 0.82, galv);                   // the lower bowl, to one side
   W.cyl('flat', x, 1.09, z - 0.12, 0.025, 0.025, 0.07, 6, steel);
   addBox(x - 0.26, z - 0.5, x + 0.5, z);
+  tap(W, [[[x, 1.16, z - 0.12], [x, 1.095, z - 0.34]]]);
 }
 
 // A big yellow block letter on a planter's face.

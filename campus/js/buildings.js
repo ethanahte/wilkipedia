@@ -19,6 +19,7 @@ import { BUILDINGS, YARD, COURT } from './layout.js';
 import { LIGHTS } from './lights.js';
 import { addBox, addPoly } from './collide.js';
 import { tube } from './nature.js';
+import { leaf, tap } from './things.js';
 
 const C = {
   cream: color('#f0e5cc'), tan: color('#e0cca2'), panel: color('#f5eedf'), frame: color('#5f6368'),
@@ -163,39 +164,51 @@ function doorAt(W, e, t, w, h, col, { glass = false, frameCol = C.frame, single 
   onWall(W, e, t, h / 2, 0.02, () => {
     W.box('flat', 0, 0, 0, w + 0.2, h + 0.1, 0.1, frameCol);
     if (glass) {
-      W.quad('glass', [-w / 2, -h / 2, 0.06], [w / 2, -h / 2, 0.06], [w / 2, h / 2, 0.06], [-w / 2, h / 2, 0.06], C.glassTint, [[0, 0], [w, 0], [w, h], [0, h]]);
-      if (!single) W.box('flat', 0, 0, 0.08, 0.08, h, 0.04, frameCol);
-      W.box('flat', 0, -h / 2 + 1.0, 0.1, w, 0.05, 0.04, color('#c9ccd0'));   // push bar
-    } else {
-      W.box('flat', 0, 0, 0.05, w, h, 0.04, col);
-      // narrow vertical window, as on every American hallway door
-      if (!plain) W.quad('glass', [w * 0.12, 0.1, 0.075], [w * 0.28, 0.1, 0.075], [w * 0.28, h * 0.42, 0.075], [w * 0.12, h * 0.42, 0.075], DARK, 'auto');
-      W.box('flat', -w * 0.32, -0.05, 0.09, 0.05, 0.3, 0.05, color('#b9bcc0'));   // handle
+      for (const s of single ? [0] : [-1, 1]) {
+        const a = s > 0 ? 0 : -w / 2, b = s < 0 ? 0 : w / 2;
+        kit(W, a, b, h, s > 0 ? 1 : -1, (W) => {
+          W.quad('glass', [a, -h / 2, 0.06], [b, -h / 2, 0.06], [b, h / 2, 0.06], [a, h / 2, 0.06], C.glassTint, [[a, 0], [b, 0], [b, h], [a, h]]);
+          if (s) W.box('flat', -s * -0.02, 0, 0.08, 0.04, h, 0.04, frameCol);
+          W.box('flat', (a + b) / 2, -h / 2 + 1.0, 0.1, b - a, 0.05, 0.04, color('#c9ccd0'));   // push bar
+        });
+      }
+    } else for (const s of w > 1.5 ? [-1, 1] : [1]) {                    // (a wide one is a pair that meets in the middle)
+      const n = w > 1.5 ? 2 : 1, lw = w / n - (n > 1 ? 0.006 : 0), m = n > 1 ? s * w / 4 : 0;
+      kit(W, m - lw / 2, m + lw / 2, h, s, (W) => {
+        W.box('flat', m, 0, 0.05, lw, h, 0.04, col);
+        // narrow vertical window, as on every American hallway door
+        const a = m + Math.min(s * lw * 0.12, s * lw * 0.28), b = a + lw * 0.16;
+        if (!plain) W.quad('glass', [a, 0.1, 0.075], [b, 0.1, 0.075], [b, h * 0.42, 0.075], [a, h * 0.42, 0.075], DARK, 'auto');
+        W.box('flat', m - s * lw * 0.32, -0.05, 0.09, 0.05, 0.3, 0.05, color('#b9bcc0'));   // handle
+      });
     }
   });
 }
+// (these are drawn round their middle; a leaf's own height starts at its foot)
+const kit = (W, a, b, h, hinge, draw) => W.with(0, -h / 2, 0, 0, () => leaf(W, a, b, h, hinge, (W) => W.with(0, h / 2, 0, 0, () => draw(W)), { back: 0.056 }));
 
 // A door on B or R: a steel frame, leaves with their own stiles and rails and the glass set back in them, a push bar on
 // brackets (IMG_2345); a plain one is a flush slab with three hinges and a lever (IMG_2347).
 function deepDoor(W, e, t, w, h, col, { glass, frameCol, single, plain }) {
   onWall(W, e, t, 0, 0.02, () => {
     rim(W, -w / 2 - 0.08, w / 2 + 0.08, -0.05, h + 0.07, 0.08, frameCol, 0.12);
-    if (!glass) {
+    if (!glass) { leaf(W, -w / 2, w / 2, h, 1, (W) => {
       W.box('coat', 0, h / 2, 0.03, w, h, 0.06, col, 0, BACK);
       if (!plain) { const x = -w * 0.26; glassIn(W, x - 0.06, x + 0.06, 1.15, h - 0.25, DARK, 0.066); rim(W, x - 0.085, x + 0.085, 1.125, h - 0.225, 0.025, col, 0.078, 0.06); }
       for (const y of [0.25, h / 2, h - 0.25]) W.cyl('steel', w / 2 - 0.01, y - 0.06, 0.068, 0.013, 0.013, 0.12, 6, RC.galv);
       W.box('steel', -w / 2 + 0.09, 1.02, 0.065, 0.045, 0.24, 0.012, RC.galv);
       W.box('steel', -w / 2 + 0.14, 1.0, 0.115, 0.13, 0.022, 0.022, RC.galv); W.box('steel', -w / 2 + 0.09, 1.0, 0.09, 0.03, 0.03, 0.05, RC.galv);
-      return;
-    }
+    }); return; }
     const n = single ? 1 : 2, lw = w / n;
     for (let k = 0; k < n; k++) {
       const a = -w / 2 + k * lw + 0.006, b = a + lw - 0.012;
+      leaf(W, a, b, h, k ? 1 : -1, (W) => {
       glassIn(W, a + 0.08, b - 0.08, 0.2, h - 0.09, C.glassTint);
       rim(W, a, b, 0.01, h - 0.005, 0.09, frameCol, 0.085);
       bar(W, (a + b) / 2, 0.15, b - a - 0.18, 0.12, frameCol, 0.085);
       W.box('steel', (a + b) / 2, 1.02, 0.125, b - a - 0.12, 0.04, 0.03, color('#c9ccd0'));
       for (const x of [a + 0.08, b - 0.08]) W.box('steel', x, 1.02, 0.1, 0.05, 0.06, 0.05, color('#aeb2b6'));
+      });
     }
   });
 }
@@ -512,7 +525,7 @@ function rFountain(W, e, t, off) {
     W.box('flat', 0, 1.32, 0.122, 0.28, 0.36, 0.01, RC.dark);
     W.box('flat', 0, 0.96, 0.2, 0.52, 0.13, 0.4, RC.steel);
     W.box('flat', 0, 1.027, 0.22, 0.4, 0.006, 0.28, RC.dark);
-    W.cyl('flat', 0.1, 1.02, 0.3, 0.02, 0.02, 0.07, 6, RC.steel);
+    W.cyl('flat', 0.1, 1.02, 0.3, 0.02, 0.02, 0.07, 6, RC.steel); tap(W, [[[0.1, 1.09, 0.3], [-0.1, 1.03, 0.29]]]);
     W.box('flat', 0, 0.68, 0.15, 0.4, 0.42, 0.3, color('#9ea3a8'));
     for (let y = 0.55; y < 0.85; y += 0.06) W.box('flat', -0.12, y, 0.302, 0.1, 0.015, 0.006, RC.dark);
   });
@@ -657,7 +670,8 @@ const southWall = (x0, x1, z) => rWall(x0, z, x1, z, 0, 1);        // t = x - x0
 
 // A grey steel leaf with two panes, one over the other, between broad rails, and a black pull on a steel plate
 // (IMG_2364, IMG_2368). hand: the side its pull is on.
-function paneLeaf(W, a, b, h, hand) {
+function paneLeaf(W, a, b, h, hand) { leaf(W, a, b, h, -hand, (W) => paneDraw(W, a, b, h, hand)); }
+function paneDraw(W, a, b, h, hand) {
   for (const [p, q] of [[0.34, 0.98], [1.3, h - 0.17]]) { glassIn(W, a + 0.13, b - 0.13, p, q, DARK, 0.045); rim(W, a + 0.11, b - 0.11, p - 0.02, q + 0.02, 0.025, CC.caf, 0.098, 0.08); }
   for (const x of [a + 0.065, b - 0.065]) bar(W, x, h / 2, 0.13, h, CC.caf, 0.085);
   for (const [p, q] of [[0.01, 0.34], [0.98, 1.3], [h - 0.17, h]]) bar(W, (a + b) / 2, (p + q) / 2, b - a - 0.26, q - p, CC.caf, 0.085);
@@ -976,6 +990,7 @@ function libFront(W) {
     }
     for (const s of [-1, 1]) {
       const a = s < 0 ? -0.93 : 0.005, b = s < 0 ? -0.005 : 0.93;
+      leaf(W, a, b, H, s, (W) => {
       glassIn(W, a + 0.15, b - 0.15, 0.3, H - 0.16, DARK, 0.05); rim(W, a + 0.13, b - 0.13, 0.28, H - 0.14, 0.028, pale, 0.105, 0.085);
       for (const x of [a + 0.07, b - 0.07]) bar(W, x, H / 2, 0.14, H, pale, 0.09);
       bar(W, (a + b) / 2, 0.15, b - a - 0.28, 0.28, pale, 0.09); bar(W, (a + b) / 2, H - 0.075, b - a - 0.28, 0.15, pale, 0.09);
@@ -984,6 +999,7 @@ function libFront(W) {
       const hx = s < 0 ? b - 0.07 : a + 0.07;
       W.box('steel', hx, 1.03, 0.094, 0.05, 0.2, 0.012, LB.galv); W.box('steel', hx - 0.0, 1.02, 0.125, 0.026, 0.026, 0.06, LB.galv); W.box('steel', hx + s * 0.055, 1.02, 0.152, 0.13, 0.024, 0.022, LB.galv);
       W.box('flat', (a + b) / 2, 1.24, 0.058, 0.19, 0.27, 0.006, color('#f4f4f1'));
+      });
     }
     rim(W, -0.97, 0.97, -0.05, hd + 0.05, 0.05, CC.caf, 0.13);
   });
@@ -995,10 +1011,11 @@ function libFront(W) {
   const pairs = (w, tt, n, lw, top) => onWall(W, w, tt, 0, 0.02, () => {
     const L = -n * lw, h = 2.28;
     for (let k = 0; k < 2 * n; k++) {
-      const a = L + k * lw + 0.012, b = a + lw - 0.024; glassLeaf(W, a, b, h, k % 2 ? -1 : 1);
+      const a = L + k * lw + 0.012, b = a + lw - 0.024; glassLeaf(W, a, b, h, k % 2 ? -1 : 1, (W) => {
+        if (n > 1 && (k === 1 || k === 3)) W.box('flat', (a + b) / 2, 1.42, 0.054, 0.17, 0.24, 0.006, color('#f4f4f1'));
+        W.box('coat', (a + b) / 2, h - 0.1, 0.11, 0.3, 0.055, 0.05, LB.post);                                  // the closers
+      });
       glassIn(W, a, b, h + 0.09, top, LIT); rim(W, a + 0.012, b - 0.012, h + 0.1, top - 0.02, 0.045, CC.caf, 0.105, 0.03);
-      if (n > 1 && (k === 1 || k === 3)) W.box('flat', (a + b) / 2, 1.42, 0.054, 0.17, 0.24, 0.006, color('#f4f4f1'));
-      W.box('coat', (a + b) / 2, h - 0.1, 0.11, 0.3, 0.055, 0.05, LB.post);                                  // the closers
     }
     bar(W, 0, h + 0.045, 2 * n * lw, 0.09, CC.caf, 0.14); for (let k = 1; k < n; k++) bar(W, L + 2 * k * lw, top / 2, 0.07, top, CC.caf, 0.145);
     rim(W, L - 0.08, -L + 0.08, -0.05, top + 0.05, 0.08, CC.caf, 0.14);
@@ -1049,7 +1066,8 @@ function libFront(W) {
 // OFFICE_SIGNS: where landmarks.js letters them, [x, y, z, rotY, kind].
 export const OFFICE_SIGNS = [];
 const FROST = color('#d3dad7'), FROST_S = color('#cbd1c8');
-function glassLeaf(W, a, b, h, hand) {
+function glassLeaf(W, a, b, h, hand, more) { leaf(W, a, b, h, -hand, (W) => { glassDraw(W, a, b, h, hand); more?.(W); }); }      // (more: what's fixed to it)
+function glassDraw(W, a, b, h, hand) {
   glassIn(W, a + 0.08, b - 0.08, 0.2, h - 0.08, DARK, 0.045);
   for (const x of [a + 0.045, b - 0.045]) bar(W, x, h / 2, 0.09, h, CC.caf, 0.09);
   bar(W, (a + b) / 2, 0.12, b - a - 0.18, 0.22, CC.caf, 0.09); bar(W, (a + b) / 2, h - 0.05, b - a - 0.18, 0.1, CC.caf, 0.09);
@@ -1066,8 +1084,9 @@ export function frostFront(W, e, parts, { top = 3.1, knee = 1.0, kneeCol = CC.wh
       if (c === '|') { W.box('plaster', m, 1.66, 0.1, w, 3.32, 0.24, WALL.admin); t += w; return; }
       // the row at the top: every pane in a heavier frame of its own
       glassIn(W, a, b, hd + 0.06, top); rim(W, a + 0.01, b - 0.01, hd + 0.07, top - 0.03, 0.06, CC.caf, 0.12, 0.03);
+      const film = (x) => (W) => { for (const y of [1.73, 1.33]) W.box('panel', x, y, 0.062, (b - a) / 2 - 0.22, 0.09, 0.03, frost, 0, BACK); };
       if (c === 'd') glassLeaf(W, a + 0.02, b - 0.02, hd, -1);
-      else if (c === 'D') { glassLeaf(W, a + 0.02, m - 0.004, hd, 1); glassLeaf(W, m + 0.004, b - 0.02, hd, -1); bar(W, m, (hd + top) / 2, 0.06, top - hd, CC.caf, 0.12); }
+      else if (c === 'D') { glassLeaf(W, a + 0.02, m - 0.004, hd, 1, film((a + m) / 2)); glassLeaf(W, m + 0.004, b - 0.02, hd, -1, film((m + b) / 2)); bar(W, m, (hd + top) / 2, 0.06, top - hd, CC.caf, 0.12); }
       else {
         W.box('panel', m, (0.07 + knee) / 2, 0.02, b - a, knee - 0.07, 0.04, kneeCol, 0, BACK);
         glassIn(W, a, b, knee, hd);
@@ -1076,10 +1095,7 @@ export function frostFront(W, e, parts, { top = 3.1, knee = 1.0, kneeCol = CC.wh
         bar(W, m, knee, b - a, 0.06, CC.caf, 0.11); bar(W, m, 0.035, b - a, 0.07, CC.caf, 0.1);
         if (c === 'w') at(m, 1.72, 0.075, 'whs');
       }
-      if (c === 'D') for (const x of [(a + m) / 2, (m + b) / 2]) {
-        W.box('panel', x, 0.98 + 0.75, 0.062, (b - a) / 2 - 0.22, 0.09, 0.03, frost, 0, BACK); W.box('panel', x, 1.33, 0.062, (b - a) / 2 - 0.22, 0.09, 0.03, frost, 0, BACK);
-        at(x, 1.53, 0.085, 'whs');
-      }
+      if (c === 'D') for (const x of [(a + m) / 2, (m + b) / 2]) at(x, 1.53, 0.085, 'whs');
       if (c === 'd' && parts[i + 1] === 'w') at(m, 1.98, 0.085, 'public');
       bar(W, m, hd + 0.03, b - a, 0.07, CC.caf, 0.12); bar(W, m, top - 0.015, b - a, 0.05, CC.caf, 0.12);
       for (const x of [t, t + w]) bar(W, x, top / 2, 0.07, top, CC.caf, 0.13);
@@ -1112,7 +1128,7 @@ function adminSouth(W, b) {
     rim(W, -0.27, 0.27, 1.12, 1.95, 0.07, s, 0.17); W.box('steel', 0, 1.54, 0.03, 0.42, 0.72, 0.06, color('#a9aeae'), 0, BACK);
     W.box('steel', 0, 1.82, 0.115, 0.4, 0.14, 0.11, s); W.box('coat', 0, 1.735, 0.12, 0.05, 0.05, 0.05, RC.shaft);
     W.box('steel', 0, 1.04, 0.24, 0.56, 0.05, 0.48, s); rim(W, -0.28, 0.28, 0.94, 1.09, 0.02, s, 0.48, 0.44);
-    W.box('steel', 0, 0.9, 0.22, 0.52, 0.24, 0.42, s, 0, BACK); W.cyl('steel', 0.12, 1.06, 0.12, 0.014, 0.012, 0.07, 6, RC.galv);
+    W.box('steel', 0, 0.9, 0.22, 0.52, 0.24, 0.42, s, 0, BACK); W.cyl('steel', 0.12, 1.06, 0.24, 0.014, 0.012, 0.07, 6, RC.galv); tap(W, [[[0.12, 1.13, 0.24], [-0.07, 1.07, 0.3]]]);
     slats(W, 0, 0.62, 0.4, 0.26, { pitch: 0.04, out: 0.3, col: g, frame: g });
   });
   const [ex0, ex1] = COURT.entry;
@@ -1143,6 +1159,7 @@ function cafFountain(W, e, t) {
     const px = -0.14, face = 0.3;
     W.box('flat', px, 0.84, face + 0.01, 0.52, 0.62, 0.02, steel);       // back plate
     // [height of the bowl's top, width along the wall, reach from the plate, thickness, x offset]
+    const arcs = [];
     for (const [top, w, reach, th, dx] of [[1.06, 0.3, 0.4, 0.13, -0.07], [0.8, 0.4, 0.44, 0.15, 0.03]]) {
       const x = px + dx, y = top - th / 2, r = w / 2, z0 = face + 0.02, z1 = z0 + reach - r;
       W.box('flat', x, y, (z0 + z1) / 2, w, th, z1 - z0, steel);
@@ -1150,7 +1167,9 @@ function cafFountain(W, e, t) {
       W.box('flat', x, top - th - 0.005, (z0 + z1 + r) / 2, w * 0.8, 0.01, z1 - z0 + r * 0.8, shade);   // shadowed underside
       W.with(0, 0, z1 + r * 0.55, 0, () => W.cyl('flat', x - r * 0.35, top, 0, 0.018, 0.014, 0.05, 8, steel));   // bubbler spout
       W.box('flat', x, y, z1 + r + 0.005, 0.035, 0.035, 0.012, shade);  // push button
+      arcs.push([[x - r * 0.35, top + 0.05, z1 + r * 0.55], [x + r * 0.2, top + 0.004, z1 - 0.06]]);
     }
+    tap(W, arcs);
   });
 }
 
@@ -1263,13 +1282,18 @@ function cafNorth(W) {
   plain(e, 15.6, 4.05, [...pair(-10.7), ...pair(-7.0), at(-4.55), ...pair(-1.75)], doors.map((x) => [at(x) - 0.55, at(x) + 0.55, -1, 2.3]));
   doors.forEach((x, k) => onWall(W, e, at(x), 0, 0.0, () => {
     const buff = color('#dccfae'), jamb = color('#cdbf9d');
+    const h = k ? 1 : -1;
+    leaf(W, -0.47, 0.47, 2.22, -h, (W) => {
     W.box('coat', 0, 1.12, 0.012, 0.94, 2.2, 0.024, buff);                                          // the leaf, set back in its frame
+    W.box('steel', 0, 0.27, 0.027, 0.88, 0.42, 0.006, RC.galv);                                      // kick plate
     for (const s of [-1, 1]) W.box('coat', s * 0.51, 1.15, 0.03, 0.08, 2.3, 0.07, jamb); W.box('coat', 0, 2.26, 0.03, 1.1, 0.08, 0.07, jamb);
-    W.box('steel', 0, 0.27, 0.027, 0.88, 0.42, 0.006, RC.galv); W.box('steel', 0, 0.012, 0.04, 0.94, 0.024, 0.1, RC.galv);      // kick plate, sill
-    const h = k ? 1 : -1; W.box('steel', h * 0.39, 1.02, 0.032, 0.07, 0.24, 0.016, RC.galv); W.box('steel', h * 0.33, 1.05, 0.08, 0.15, 0.022, 0.02, RC.galv); W.box('steel', h * 0.39, 1.05, 0.055, 0.025, 0.025, 0.05, RC.galv);
+    W.box('steel', h * 0.39, 1.02, 0.032, 0.07, 0.24, 0.016, RC.galv); W.box('steel', h * 0.33, 1.05, 0.08, 0.15, 0.022, 0.02, RC.galv); W.box('steel', h * 0.39, 1.05, 0.055, 0.025, 0.025, 0.05, RC.galv);
     for (const y of [0.25, 1.12, 1.98]) W.cyl('steel', -h * 0.47, y - 0.05, 0.032, 0.011, 0.011, 0.1, 6, RC.galv);
     W.box('steel', h * 0.2, 2.1, 0.05, 0.24, 0.05, 0.05, RC.galv);                                   // the closer
     if (k) { W.box('coat', h * 0.3, 1.55, 0.027, 0.15, 0.82, 0.008, color('#a59c85')); W.quad('glass', [h * 0.3 - 0.05, 1.18, 0.034], [h * 0.3 + 0.05, 1.18, 0.034], [h * 0.3 + 0.05, 1.92, 0.034], [h * 0.3 - 0.05, 1.92, 0.034], DARK, 'auto'); }
+    }, { back: 0.002 });
+    for (const s of [-1, 1]) W.box('coat', s * 0.51, 1.15, 0.03, 0.08, 2.3, 0.07, jamb); W.box('coat', 0, 2.26, 0.03, 1.1, 0.08, 0.07, jamb);
+    W.box('steel', 0, 0.012, 0.04, 0.94, 0.024, 0.1, RC.galv);      // sill
   }));
   const pack = (x) => onWall(W, e, at(x), 2.95, 0.03, () => {                                        // a wall lamp: a hooded box, its light underneath
     W.quad('coat', [-0.13, -0.17, 0.07], [0.13, -0.17, 0.07], [0.13, 0.05, 0.19], [-0.13, 0.05, 0.19], NIGHTLAMP);

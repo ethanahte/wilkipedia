@@ -101,6 +101,15 @@ function eachWall(x, z, r, y, fn) {
     if (d < r) fn(k, q, d);
   }
 }
+// Things that move (doors and gates, interact.js): { ax, az, bx, bz, y0, y1, on }, each a line you can't pass while it's on.
+export const LIVE = [];
+function eachLive(x, z, r, y, fn) {
+  for (const w of LIVE) {
+    if (!w.on || w.y1 <= y + STEP || w.y0 > y + 1.7) continue;
+    const q = closestOnSeg(x, z, w.ax, w.az, w.bx, w.bz), d = Math.hypot(x - q[0], z - q[1]);
+    if (d < r) fn(w, q, d);
+  }
+}
 const jobs = [];
 // slope: how level a top must be to count as somewhere to stand (its normal's y)
 export function queueFloors(meshes, slope = 0.985) { for (const m of meshes) if (WALLS.has(m.name.split('|')[0])) jobs.push([m, slope]); }
@@ -195,6 +204,7 @@ export function climbTop(x, z, y, r = 0.2) {
     }
     h = Math.max(h ?? 0, Math.hypot(x1 - x0, z1 - z0) > 1 || t < y + 1.6 ? t : Infinity);
   }
+  eachLive(x, z, r, y, (w) => { h = Math.max(h ?? 0, w.y1); });
   const l = lowTop(x, z, y); if (l != null) h = Math.max(h ?? 0, l);
   const g = base(x, z, y); if (g > y + STEP) h = Math.max(h ?? g, g);
   return h;
@@ -233,7 +243,7 @@ export function hits(x, z, r, y = 0) {
       if (c.t === 'c' ? Math.hypot(x - c.x, z - c.z) < c.r + r : inside(x, z, c.pts) || nearest(x, z, c.pts).d < r) { h = true; break; }
     }
   });
-  if (!h) eachWall(x, z, r, y, () => { h = true; });
+  if (!h) { eachWall(x, z, r, y, () => { h = true; }); eachLive(x, z, r, y, () => { h = true; }); }
   return h;
 }
 
@@ -270,6 +280,7 @@ export function resolve(pos, r, y = 0) {
       const q = closestOnSeg(pos.x, pos.z, seg[k], seg[k + 1], seg[k + 2], seg[k + 3]), dx = pos.x - q[0], dz = pos.z - q[1], d = Math.hypot(dx, dz);
       if (d < r && d > 1e-6) { pos.x += (dx / d) * (r - d); pos.z += (dz / d) * (r - d); moved = true; }
     });
+    eachLive(pos.x, pos.z, r, y, (w, q, d) => { if (d > 1e-6) { pos.x += ((pos.x - q[0]) / d) * (r - d); pos.z += ((pos.z - q[1]) / d) * (r - d); moved = true; } });
     if (!moved) break;
   }
 }

@@ -18,7 +18,7 @@
 //   pixel:   the other style (like the game Summerhouse). The pixels live on
 //            the surfaces (toon.js paints a world-space pixel grid), so here
 //            it only means a firmer, darker outline and no tilt-shift or beams.
-//   quality: high = ink + bloom + rays + 4× MSAA; medium = ink + rays; low = colour only.
+//   quality: high = ink + bloom + rays + 2–4× MSAA; medium = ink + rays; low = colour only.
 
 import * as THREE from 'three';
 
@@ -39,7 +39,7 @@ varying vec2 vUv;
 float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.0), f.x), f.y); }
-vec3 viewPos(vec2 uv, float d){ vec4 v = projInv * vec4(uv * 2.0 - 1.0, 0.5, 1.0); v.xyz /= v.w; return v.xyz * (d / -v.z); }
+vec3 viewPos(vec2 uv, float d){ vec2 q = uv * 2.0 - 1.0; return vec3(q.x * projInv[0][0] + projInv[3][0], q.y * projInv[1][1] + projInv[3][1], -1.0) * d; }
 vec4 ND(vec2 o){ return texture2D(tND, vUv + o * texel * inkW); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec3 toSRGB(vec3 c){ c = max(c, 0.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0/2.4)) - 0.055, step(0.0031308, c)); }
@@ -54,7 +54,7 @@ void main(){
     col *= mix(vec3(1.0), pow(vec3(ao), vec3(1.0, 1.06, 1.12)), real);
   }
   float edge = 0.0;
-  if (ink > 0.0) {
+  if (ink > 0.0 && (real < 1.0 || pixel > 0.0)) {          // (the natural look has no outlines)
     vec4 c = ND(vec2(0.0)), l = ND(vec2(-1.0, 0.0)), r = ND(vec2(1.0, 0.0)), u = ND(vec2(0.0, 1.0)), d = ND(vec2(0.0, -1.0));
     // foliage stores its depth negated: it only gets ink where it meets something far behind it
     float soft = c.a < 0.0 ? 1.0 : 0.0;
@@ -192,7 +192,7 @@ void main(){
 // Contact shade (ambient occlusion), half size: for each point, how much of what's within a metre stands over it.
 const AO = `
 uniform sampler2D tND; uniform mat4 projInv; uniform vec2 res; uniform float pxPerM; varying vec2 vUv;
-vec3 vp(vec2 uv, float d){ vec4 v = projInv * vec4(uv * 2.0 - 1.0, 0.5, 1.0); v.xyz /= v.w; return v.xyz * (d / -v.z); }
+vec3 vp(vec2 uv, float d){ vec2 q = uv * 2.0 - 1.0; return vec3(q.x * projInv[0][0] + projInv[3][0], q.y * projInv[1][1] + projInv[3][1], -1.0) * d; }
 void main(){
   vec4 c = texture2D(tND, vUv); float d = abs(c.a);
   if (d > 160.0) { gl_FragColor = vec4(1.0, 1.0, 0.0, 1.0); return; }
@@ -288,7 +288,7 @@ export class Post {
     this.dispose();
     this.gbuf = new THREE.WebGLRenderTarget(W, H, {
       count: ink ? 2 : 1, type, depthBuffer: true,
-      samples: this.quality === 'high' ? 4 : 0,
+      samples: this.quality !== 'high' ? 0 : dpr > 1.4 ? 2 : 4,      // (on a sharp screen two a pixel are enough, and a fifth quicker)
     });
     for (const t of this.gbuf.textures) { t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; }
     if (ink) this.gbuf.textures[1].minFilter = this.gbuf.textures[1].magFilter = THREE.NearestFilter;

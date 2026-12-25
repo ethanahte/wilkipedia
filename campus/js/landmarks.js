@@ -16,6 +16,7 @@ import { WINTER } from './season.js';
 import { tube, palm, flax, grassTuft, shrub, shadeTree, youngTree, crapeMyrtle, cards, crown, limb, blade, G, queenPalm, clipped } from './nature.js';
 import { umbrellaTable, poppies, bench } from './quad.js';
 import { brute } from './quadwear.js';
+import { leaf } from './things.js';
 import { frontLot } from './frontlot.js';
 import { addCircle, addPoly, addSegment, addBox } from './collide.js';
 import { inPoly, ensureCCW } from './geo.js';
@@ -620,15 +621,27 @@ export function bEntryBed(W) {
 function steelFence(W, ax, az, bx, bz, gates = [], h = 2.0) {
   const ink = color('#26282b'), L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
   const P = (d, y) => [ax + ux * d, y, az + uz * d];
-  W.rod('flat', P(0, h - 0.1), P(L, h - 0.1), 0.04, ink);
-  W.rod('flat', P(0, 0.14), P(L, 0.14), 0.04, ink);
-  for (let d = 0.06; d < L; d += 0.12) W.rod('flat', P(d, 0.1), P(d, h), 0.014, ink);
-  for (let d = 0; d <= L + 0.01; d += L / Math.max(1, Math.round(L / 2.4))) { const [x, , z] = P(d, 0); W.box('flat', x, h / 2 + 0.05, z, 0.08, h + 0.1, 0.08, ink); }
+  const inGate = (d) => gates.some(([g, w]) => Math.abs(d - g) < w / 2 + 0.02);
+  let r0 = 0; for (const [g, w] of [...gates, [L + 1, 2]]) { const r1 = Math.min(L, g - w / 2); if (r1 > r0) for (const y of [h - 0.1, 0.14]) W.rod('flat', P(r0, y), P(r1, y), 0.04, ink); r0 = g + w / 2; }
+  for (let d = 0.06; d < L; d += 0.12) if (!inGate(d)) W.rod('flat', P(d, 0.1), P(d, h), 0.014, ink);
+  for (let d = 0; d <= L + 0.01; d += L / Math.max(1, Math.round(L / 2.4))) if (!inGate(d)) { const [x, , z] = P(d, 0); W.box('flat', x, h / 2 + 0.05, z, 0.08, h + 0.1, 0.08, ink); }
   let from = 0;
   for (const [d, w, open] of gates) {
     for (const g of [d - w / 2, d + w / 2]) { const [x, , z] = P(g, 0); W.box('flat', x, (h + 0.15) / 2, z, 0.11, h + 0.15, 0.11, ink); }
-    const [lx, , lz] = P(d + w / 2 - 0.12, 0); W.box('flat', lx, 1.1, lz, 0.14, 0.22, 0.14, color('#3a3d41'));
-    if (open) { if (d - w / 2 > from) addSegment(...P(from, 0).filter((_, i) => i !== 1), ...P(d - w / 2, 0).filter((_, i) => i !== 1), 0.1, h); from = d + w / 2; }
+    // the gate itself: one leaf, or two that meet in the middle (interact.js swings them)
+    const n = w > 2 ? 2 : 1, lw = w / n - 0.07;
+    W.with(ax, 0, az, Math.atan2(-uz, ux), () => {
+      for (let k = 0; k < n; k++) {
+        const a = k ? d + 0.01 : d - w / 2 + 0.06, b = a + lw, free = k ? a + 0.07 : b - 0.07;
+        leaf(W, a, b, h, k ? 1 : -1, (W) => {
+          for (const y of [h - 0.1, 0.14]) W.rod('flat', [a, y, 0], [b, y, 0], 0.04, ink);
+          for (const x of [a + 0.02, b - 0.02]) W.rod('flat', [x, 0.1, 0], [x, h, 0], 0.045, ink);
+          for (let x = a + 0.12; x < b - 0.06; x += 0.12) W.rod('flat', [x, 0.1, 0], [x, h, 0], 0.014, ink);
+          W.box('flat', free, 1.1, 0, 0.14, 0.22, 0.12, color('#3a3d41'));
+        }, { gate: true, open: open ? 1 : 0 });
+      }
+    });
+    { if (d - w / 2 > from) addSegment(...P(from, 0).filter((_, i) => i !== 1), ...P(d - w / 2, 0).filter((_, i) => i !== 1), 0.1, h); from = d + w / 2; }
   }
   addSegment(...P(from, 0).filter((_, i) => i !== 1), ...P(L, 0).filter((_, i) => i !== 1), 0.1, h);
 }

@@ -1312,9 +1312,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
       plus loose ones as geometry (`chips` in quad.js, none in winter). **B, R and the library** are smooth painted precast with no
       grain (IMG_2342, 2377, 2385): `panel` (nothing drawn on it; reveals are `line` strips) and `stucco` (B's kit walls, a reveal
       every 1.25 m). Never roughen them. `WM` in buildings.js picks the facing by style.
-    - Shadows are redrawn only when their box moves (or every 40 frames), not every frame: `shadowKey` in main.js. Shadow
+    - Shadows are redrawn only when their box moves (or something moves: `shadowDirty`; else every 900 frames), not every frame: `shadowKey` in main.js. Shadow
       casters are double-sided, or light leaks in a saw-tooth where a roof meets a wall.
-    - Frame time on Ethan's Mac: high ~17 ms, medium ~9, low ~4. The automatic step-down covers slower computers.
+    - Frame time on Ethan's Mac: see **Keeping it smooth**.
   - **Night is the blue hour** (Ethan 2026-12-24: the old night was "太生硬太暗", the sky had no detail; night or dusk both fine).
     `night.js` holds all of it: `duskSky` (blue overhead, pink where the sun went down in the south-west; also what windows, wet
     ground and water mirror), `MOON`, `LAMPS` (every lamp in lights.js lights every surface near it, looked up from one small
@@ -1396,6 +1396,25 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     when they're idle, and the sky works out its cirrus noise only where wisps can show. On a computer that still
     can't keep up (frames over ~27 ms for 2.5 s), the hero steps its pixel ratio down (`HERO_DPR` in main.js:
     1.25, 1, 0.85, 0.75; never saved; flying in resets it). Software rendering at 1366×768: 93 → 76 ms a frame.
+  - **Using things** (Ethan 2026-12-24, after subtlemaple.github.io/aobazaka-world: "加入一些互动的…比如说像开门啊、关门啊"; going inside
+    buildings is for later). `things.js` is the list (doors, gates, seats, fountains), filled in by whoever draws each one:
+    `leaf(W, a, b, h, hinge, draw)`, `seat()`, `tap()`. `interact.js` uses them. E, or a tap on the one line at the bottom (`#act`).
+    - A closed door stays in the merged geometry and costs nothing. Opening one folds its own triangles away and shows a separate
+      leaf (`swap`), with its lettering; it goes back when it closes, by itself once you're 12 m away. `draw` runs twice, so it must
+      not use a random stream (`pane()`): use DARK or a fixed colour.
+    - Behind an open door is a shader on the doorway (`HALL`): a plain corridor, or a plain room for a portable. Nobody has photographed
+      them: no furniture, no signs. You can't go in. The yellow door to the teachers' yard is left out (there's no corridor there).
+    - Gates by the front office are real: closed they stop you, and they swing away from you. Moving walls go in `LIVE` (collide.js). A
+      leaf waits if you're standing in its way.
+    - Sitting is `controls.sitDown` / `standUp` (any step gets up). Door, water and footstep sounds are made in sound.js, with Sound on.
+  - **Keeping it smooth** (same day). Measured: a frame's cost is nearly all pixels (materials, then post-processing, then
+    antialiasing), hardly at all how much stands on the campus. So optimize shaders, not geometry.
+    - `pace.js`: when frames come late, High / Medium / Low draw at fewer pixels first (down to 63%), undo a step that didn't help (a
+      laptop on battery holds every page at 30 frames), try again later, and only then step the quality down. Never saved.
+    - `groundDetail` reads only the photographs present at that pixel; relief stops where it's too far to see; the outline pass is
+      skipped in the natural look; High uses 2 antialiasing samples on a dense screen, 4 otherwise; near things are drawn first.
+    - On Ethan's Mac at 1280 × 800: High 14–17 ms (was 16–20), Medium 7–9, Low about 4. Time whole frames with a `readPixels` after
+      each; timing one pass alone gives nonsense.
   - Default presentation: the island shown from the air, turning slowly, on a golden
     afternoon. Night and rain (the owner's earlier night-rain diorama) are one
     key away: Day/Night (N) and Rain (R), saved in localStorage
@@ -1403,7 +1422,7 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     blue hour** below. Rain =
     GPU streaks + ripples (ink mode 'add': they write zero to the G-buffer) and
     screen-space reflections on wet ground in post.js (near ground only).
-  - Keys: WASD, Shift, Space jump, F fly, 1–6 viewpoints, P style, N night, R rain, M map, H hide UI.
+  - Keys: WASD, Shift, Space jump, E use, F fly, 1–6 viewpoints, P style, N night, R rain, M map, H hide UI.
   - **Interface** (Ethan 2026-12-24: the white boxes were "很乱"; he wants it like the game Sky: very simple, white). `hud.js` and
     `campus.css`: thin white icons and words straight on the picture, no boxes, no keycaps, no gold buttons.
     - Four icons only: back (left), fly / walk, map, menu (right). Everything else is in the menu (`#vmenu` in build.py): the six

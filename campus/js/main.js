@@ -11,6 +11,8 @@
 //   window.WilcoxCampus.goToRoom('R204')
 
 import * as THREE from 'three';
+import { Pace } from './pace.js';
+import { makeInteract } from './interact.js';
 import { shuffleSprays } from './nature.js';
 import { World, distToLine, inPoly } from './geo.js';
 import { makeTextures, makeMaterials, setAniso, setHardLight, SUN_VIEW, DAY as DAYLIGHT, PIXEL, REAL, PHOTO, loadPhotos, GI, loadLight } from './toon.js';
@@ -91,14 +93,28 @@ async function boot() {
   const sc = sun.shadow.camera; sc.left = -75; sc.right = 75; sc.top = 75; sc.bottom = -75; sc.near = 1; sc.far = 400;
   scene.add(hemi, sun, sun.target);
 
+  // Nearest first, the ground last of all, so what's hidden is never painted (every merged mesh sits at the origin, so three.js
+  // can't tell them apart by itself). It makes no difference on a Mac's own chip; most others do paint what gets covered.
+  let sortAt = 0; const _s = new THREE.Vector3();
+  const farOf = (o) => {
+    const u = o.userData; if (u.sortAt === sortAt) return u.sortD; u.sortAt = sortAt;
+    const g = o.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    if (u.ground === undefined) u.ground = groundMeshes.includes(o);
+    return u.sortD = (u.ground ? 1e5 : 0) + Math.max(0, _s.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(camera.position) - g.boundingSphere.radius);
+  };
+  renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || farOf(a.object) - farOf(b.object) || a.id - b.id);
+
   const post = new Post(renderer);
   const LEAVES = { high: 1, medium: 0.75, low: 0.5 };          // how much of every plant's foliage is drawn
   // The photographed materials (campus/tex, 2.4 MB) come once the campus is up; on the home page only when someone flies in.
   // Low quality never fetches them.
   let photos = 0, photosNow = false, light = 0;
   const wantPhotos = () => { photosNow = true; if (quality !== 'low' && !photos) { photos = 1; Promise.all([loadPhotos(), loadLight().then(() => { light = 1; }, () => {})]).then(() => { photos = 2; }, () => { photos = 0; }); } };
+  const pace = new Pace();
+  const setScale = (k) => { const d = Math.min(DPR[quality], devicePixelRatio || 1) * k; renderer.setPixelRatio(d); post.setSize(Math.max(1, innerWidth), Math.max(1, innerHeight), d); };
   const applyQuality = (q, { save = true } = {}) => {
-    quality = q;
+    quality = q; pace.reset();
     if (save) { try { localStorage.setItem(QKEY, q); } catch { /* ok */ } }
     const dpr = Math.min(DPR[q], devicePixelRatio || 1);
     renderer.setPixelRatio(dpr);
@@ -150,7 +166,8 @@ async function boot() {
   }]);
   const roomsGroup = new THREE.Group(); scene.add(roomsGroup);
   steps.push(['Numbering the rooms', async () => { try { await loadRooms(`${ROOT}data/map.json`, roomsGroup); } catch (e) { console.warn('rooms', e); } }]);
-  steps.push(['Merging it all', () => { const g = new THREE.Group(); W.build(M, g); g.children.forEach((m) => { if (m.name.startsWith('foliage')) shuffleSprays(m.geometry); }); scene.add(g); queueFloors(g.children); }]);
+  let merged = null;
+  steps.push(['Merging it all', () => { const g = merged = new THREE.Group(); W.build(M, g); g.children.forEach((m) => { if (m.name.startsWith('foliage')) shuffleSprays(m.geometry); }); scene.add(g); queueFloors(g.children); }]);
 
   try {
     for (let i = 0; i < steps.length; i++) {
@@ -332,9 +349,14 @@ async function boot() {
     else if (e.code === 'Space' && !e.repeat && controls.mode === 'walk') controls.jump();
     else if (/^Digit[1-6]$/.test(e.code)) goToSpot(+e.code.slice(5) - 1);
     else if (e.code === 'KeyM') toggleMap();
-    else if ((e.code === 'KeyE' || e.code === 'Enter') && hover) selectRoom(hover);
+    else if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat && !hud.busy && !e.target.closest?.('button, a')) { if (hover) selectRoom(hover); else useIt(); }
     else if (e.code === 'Escape') hud.close();
   });
+  // doors, gates, benches, fountains (interact.js): E, or a tap on the line that says so
+  const things = makeInteract({ scene, mats: M, meshes: merged.children, decals, controls, sound, dirty: () => { shadowDirty = true; } });
+  const useIt = () => { if (controls.mode === 'walk' && things.use()) hud.act(things.now); };
+  hud.onAct = useIt;
+  let strideN = 0;
   const toggleFly = () => {
     if (controls.mode === 'walk') controls.flyUp();
     else if (controls.mode === 'fly') {
@@ -419,7 +441,7 @@ async function boot() {
     cur.on = true;
   });
   canvas.addEventListener('pointerleave', () => { cur.on = false; });
-  let t = 0, pickT = 0, mapT = 0, slow = 0, running = 0, tilt = 0, shadowKey = '', shadowAge = 0, paused = false, heroShift = HERO ? 1 : 0, idle = 0;
+  let t = 0, pickT = 0, mapT = 0, running = 0, tilt = 0, shadowKey = '', shadowAge = 0, shadowDirty = false, paused = false, heroShift = HERO ? 1 : 0, idle = 0;
   const HERO_DPR = [1.25, 1, 0.85, 0.75];
   let heroDt = 0.016, heroT = 0;
   const _focus = new THREE.Vector3();
@@ -505,12 +527,15 @@ async function boot() {
     sun.target.updateMatrixWorld();
     const key = `${focus.x.toFixed(2)}|${focus.y.toFixed(2)}|${focus.z.toFixed(2)}|${span.toFixed(1)}|${sun.shadow.map ? 1 : 0}|${scene.children.length}|${camera.layers.mask}|${nk > 0.5 ? 1 : 0}`;
     renderer.shadowMap.autoUpdate = false;
-    if (key !== shadowKey || ++shadowAge > 40) { renderer.shadowMap.needsUpdate = true; shadowKey = key; shadowAge = 0; }
+    if (key !== shadowKey || ++shadowAge > 900 || shadowDirty) { renderer.shadowMap.needsUpdate = true; shadowKey = key; shadowAge = 0; shadowDirty = false; }
 
+    things.update(dt);
+    if (walking) { const n = Math.floor(controls.stride / 6.283 + 0.25); if (n !== strideN) { strideN = n; if (controls.grounded && controls.moving) sound.step(controls.running, controls.depth > 0.1); } }
     pickT -= dt;
     if (pickT <= 0) {
       pickT = 0.07;
       const r = pick();
+      hud.act(walking && !r && !hud.busy ? things.look() : null);
       if (r !== hover) { hover = r; hud.tip(r); placeHighlight(highlight, r); canvas.style.cursor = r ? 'pointer' : ''; }
     }
     mapT -= dt;
@@ -542,6 +567,7 @@ async function boot() {
       idle = controls.pointers.size ? 0 : idle + dt;
       if (idle > 2.5) controls.autoRotate = true;
     }
+    sortAt++;
     camera.updateMatrixWorld();                            // (this frame's view, not last frame's)
     SUN_VIEW.value.copy(lightDir).transformDirection(camera.matrixWorldInverse);
     const focusZ = camera.position.distanceTo(_focus.set(controls.orbit.tx, 0, controls.orbit.tz));   // where the lens is sharp
@@ -556,13 +582,14 @@ async function boot() {
     if (post.w !== Math.max(1, innerWidth) || post.h !== Math.max(1, innerHeight)) onResize();
     frame(dt);
     warm?.(raw);
-    // if frames are slow for a few seconds, step the quality down once
-    // (only after the first few seconds, while shaders finish compiling, and never saved as your choice)
+    // if frames come late, draw at fewer pixels, a step at a time (pace.js); only if that isn't enough, step the quality
+    // down (only after the first few seconds, while shaders finish compiling, and never saved as your choice)
     running += dt;
-    if (running > 6 && !controls.hero && document.visibilityState === 'visible' && dt > 0.034 && quality !== 'low') {
-      slow += dt;
-      if (slow > 4) { slow = 0; const next = quality === 'high' ? 'medium' : 'low'; applyQuality(next, { save: false }); hud.toast(`Switched to ${next} quality to keep things smooth. You can change it in the menu.`); }
-    } else slow = Math.max(0, slow - dt * 0.5);
+    if (running > 5 && !controls.hero && controls.mode !== 'transition' && document.visibilityState === 'visible') {
+      const say = pace.tick(raw);
+      if (typeof say === 'number') setScale(say);
+      else if (say === 'lower' && quality !== 'low') { const next = quality === 'high' ? 'medium' : 'low'; applyQuality(next, { save: false }); hud.toast(`Switched to ${next} quality to keep things smooth. You can change it in the menu.`); }
+    }
     // the home page's island on a slow computer (a Chromebook): nothing is taken away, it's drawn at fewer pixels
     // instead, a step at a time, until it keeps up (the points keep their size on screen: uScale follows the
     // pixel ratio). Only while it's showing, and never saved; flying in sets the quality afresh.
@@ -675,7 +702,7 @@ async function boot() {
   }
 
   // for testing in a hidden browser tab, where requestAnimationFrame may not run
-  window.__campus = { LAMPS, NIGHT, applyLight, GI, sun, season: SEASON, THREE, renderer, scene, camera, controls, post, frame, rooms, applyQuality };
+  window.__campus = { LAMPS, NIGHT, applyLight, GI, sun, season: SEASON, THREE, renderer, scene, camera, controls, post, frame, rooms, applyQuality, things, pace };
 
   if (params.get('room')) goToRoom(params.get('room'));
   if (params.get('view') === 'walk' && !params.get('room')) { controls.mode = 'walk'; controls.autoRotate = false; hud.setMode('walk'); }

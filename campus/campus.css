@@ -83,6 +83,10 @@ body[data-locked="1"] #crosshair { display: block; }
 #keys.on, #toast.on { opacity: 1; }
 #tip { position: fixed; left: 50%; top: calc(50% + 22px); transform: translateX(-50%); font: 400 14px var(--sans); text-shadow: var(--glow); z-index: 3; pointer-events: none; white-space: nowrap; }
 #tip b { font-weight: 600; font-size: 17px; margin-right: 6px; }
+#act { position: fixed; left: 50%; bottom: 16vh; transform: translate(-50%, 6px); padding: 12px 18px; font: 400 17px var(--sans); letter-spacing: .02em; white-space: nowrap; text-shadow: var(--glow); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; z-index: 4; }
+#act.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+#act b { font-weight: 600; margin-right: 10px; }
+body:not([data-mode="walk"]) #act, body.over #act, body.menu #act { opacity: 0; pointer-events: none; }
 #credit { position: fixed; right: 14px; bottom: 9px; font: 10.5px var(--sans); color: rgba(255,255,255,.75); text-decoration: none; text-shadow: var(--glow); z-index: 3; }
 #credit:hover { color: #fff; text-decoration: underline; }
 
@@ -131,7 +135,7 @@ body.calm .bar, body.calm #credit { opacity: 0; transition: opacity .9s !importa
 body.calm .ic, body.calm #credit { pointer-events: none; }
 body.calm #view { cursor: none; }
 body.over .bar { display: none; }
-body.hide-ui .bar, body.hide-ui #minimap, body.hide-ui #keys, body.hide-ui #place, body.hide-ui #tip, body.hide-ui #toast, body.hide-ui #crosshair, body.hide-ui #credit { display: none !important; }
+body.hide-ui .bar, body.hide-ui #minimap, body.hide-ui #keys, body.hide-ui #place, body.hide-ui #tip, body.hide-ui #act, body.hide-ui #toast, body.hide-ui #crosshair, body.hide-ui #credit { display: none !important; }
 
 @media (max-width: 640px) {
   .bar { padding-top: max(10px, env(safe-area-inset-top)); padding-left: 10px; padding-right: 10px; }
