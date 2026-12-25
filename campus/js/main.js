@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { shuffleSprays } from './nature.js';
 import { World, distToLine, inPoly } from './geo.js';
-import { makeTextures, makeMaterials, setAniso, setHardLight, SUN_VIEW, DAY as DAYLIGHT, PIXEL, REAL } from './toon.js';
+import { makeTextures, makeMaterials, setAniso, setHardLight, SUN_VIEW, DAY as DAYLIGHT, PIXEL, REAL, PHOTO, loadPhotos } from './toon.js';
 import { buildGround } from './ground.js';
 import { buildBuildings } from './buildings.js';
 import { buildLandmarks } from './landmarks.js';
@@ -36,7 +36,7 @@ import { clipToIsland, buildIsland, buildSolidIsland, heroPoints, PT, WAKE } fro
 const both = (a, b) => ({ mats: a.mats, under: b.under, update(dt) { a.update(dt); b.update(dt); } });
 import { makeFlow } from './flow.js';
 import { SEASON, WINTER } from './season.js';
-import { FRONT, BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS, ISLAND, ISLAND_C } from './layout.js';
+import { BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS, ISLAND, ISLAND_C } from './layout.js';
 
 const ROOT = document.body.dataset.root || '../';
 const QKEY = 'wilcox-campus-quality';
@@ -90,6 +90,10 @@ async function boot() {
 
   const post = new Post(renderer);
   const LEAVES = { high: 1, medium: 0.75, low: 0.5 };          // how much of every plant's foliage is drawn
+  // The photographed materials (campus/tex, 2.4 MB) come once the campus is up; on the home page only when someone flies in.
+  // Low quality never fetches them.
+  let photos = 0, photosNow = false;
+  const wantPhotos = () => { photosNow = true; if (quality !== 'low' && !photos) { photos = 1; loadPhotos().then(() => { photos = 2; }, () => { photos = 0; }); } };
   const applyQuality = (q, { save = true } = {}) => {
     quality = q;
     if (save) { try { localStorage.setItem(QKEY, q); } catch { /* ok */ } }
@@ -104,6 +108,7 @@ async function boot() {
     post.setSize(Math.max(1, innerWidth), Math.max(1, innerHeight), dpr);
     scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
     hud.setQuality(q);
+    if (photosNow) wantPhotos();
   };
 
   // ── build the world, step by step ──
@@ -465,6 +470,7 @@ async function boot() {
     // (`air`: 0 on foot, 1 in the air, and everything in between on the way. The haze, the lens blur, the outlines'
     // reach and the shadows all follow it, so nothing switches at either end of the flight: Ethan 2026-12-24)
     const air = controls.air, rk = HERO ? 1 - smooth(air, 0.15, 0.9) : 1;
+    const pk = photos === 2 && quality !== 'low' && style !== 'pixel' ? 1 : 0; PHOTO.value += Math.sign(pk - PHOTO.value) * Math.min(Math.abs(pk - PHOTO.value), dt * 1.5);   // the photographs fade in
     if (rk !== realK && (Math.abs(rk - realK) > 0.01 || rk === 0 || rk === 1)) setReal(rk);
     scene.fog.density = dens * Math.pow(0.11 * THREE.MathUtils.clamp(420 / Math.max(camFar, 1), 0.08, 1), air) * (post.capture ? 0.3 : 1);
     const cl = (1 - smooth(camera.position.y, 150, 250) * smooth(air, 0, 0.3)) * (1 - REAL.value);   // (the natural sky draws its own)
@@ -603,7 +609,7 @@ async function boot() {
       if (m.cmd === 'run') paused = !m.on;
       else if (m.cmd === 'night') { env.night = !!m.on; applyEnv(); }
       else if (m.cmd === 'enter' && controls.hero) {
-        entered = true; controls.hero = false; controls.autoRotate = false;
+        entered = true; wantPhotos(); controls.hero = false; controls.autoRotate = false;
         applyQuality(autoQuality(), { save: false });
         document.body.classList.add('entering');
         controls.landAt(-24, -12, Math.atan2(24, 14));     // down into the quad, by the cedar
@@ -664,6 +670,7 @@ async function boot() {
   frame(0.016);
   booted = true;
   hud.progress(1, 'Ready');
+  if (!HERO) wantPhotos();
   hud.loaded();
   if (HERO) hero();
   document.addEventListener('pointerlockchange', () => { document.body.dataset.locked = document.pointerLockElement === canvas ? '1' : '0'; });

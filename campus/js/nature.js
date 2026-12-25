@@ -77,7 +77,8 @@ export function shuffleSprays(g) {
 // it goes; r(t): how thick, t 0 at the foot to 1 at the tip; lobe(a, t): swells it round its girth (roots, flutes).
 // The bark picture goes round it a whole number of times, at the same size along as across.
 const _crv = (pts) => new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
-export function tube(W, pts, r, col, { seg = 8, rings = pts.length * 3, lobe = null, mat = 'bark' } = {}) {
+let BARK = 'bark';               // which bark tubes are skinned with: 'pine' while a conifer is being drawn
+export function tube(W, pts, r, col, { seg = 8, rings = pts.length * 3, lobe = null, mat = BARK } = {}) {
   const c = _crv(pts), P = [], T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), q = new THREE.Vector3(), L = c.getLength();
   if (!(L > 0.01)) return;
   const n = Math.max(1, Math.round((6.283 * r(0.3)) / 0.8)), dens = (n * 1.2) / Math.max(0.05, 6.283 * r(0.3)), V = [];
@@ -224,6 +225,7 @@ function bough(W, r, from, a, L, { rise = 0.12, dip = 0.3, th = 0.08, col, deep,
 
 // Tall conifer (the pines and redwoods along the edges of campus): drooping boughs of needles, all the way up.
 export function conifer(W, x, z, R, { h = 16, y = 0 } = {}) {
+  BARK = 'pine';
   const col = pick(G.dark, R).clone().multiplyScalar(1.7), r = own(x, z), deep = darker(col, 0.5), rt = 0.34 * Math.min(1.3, h / 14);
   tube(W, [[x, y - 0.1, z], [x + (r() - 0.5) * 0.25, y + h * 0.35, z + (r() - 0.5) * 0.25], [x + (r() - 0.5) * 0.2, y + h * 0.7, z + (r() - 0.5) * 0.2], [x, y + h, z]], (t) => rt * (1 - t * 0.94) + 0.01, G.barkDark, { seg: 9, rings: 18, lobe: rootLobe(r, 6, 0.7, 0.05) });
   // every bough starts at its own height, so they overlap into one ragged spire instead of a stack of rings
@@ -233,6 +235,7 @@ export function conifer(W, x, z, R, { h = 16, y = 0 } = {}) {
     bough(W, r, [x, y + h * (0.14 + t * 0.82), z], i * 2.4 + (r() - 0.5) * 0.7, L, { rise: 0.05, dip: 0.34, th: 0.02 + L * 0.013, col, deep, size: 0.75 + L * 0.13, dense: 0.62, axis });
   }
   for (let k = 0; k < 5; k++) frond(W, [x, y + h * (0.93 + k * 0.012), z], [Math.cos(k * 1.3) * 0.35, 1, Math.sin(k * 1.3) * 0.35], 0.8, 0.5, 0, col, [0, 1, 0]);
+  BARK = 'bark';
 }
 
 export function crapeMyrtle(W, x, z, R, { h = 4, y = 0 } = {}) {
@@ -348,7 +351,8 @@ export function palm(W, x, z, R, { h = 15, y = 0 } = {}) {
 // to sit underneath: about 15 m across (the satellite) and 17 m tall. Drawn as it grows: one skin of bark from the roots
 // into the fork, leaders that sweep out and then up, boughs that arch and droop, needles on every shoot.
 export function cedar(W, x, z, R) {
-  const FORK = 3.1, TOP = 17, r = own(x + 5, z + 2), bark = color('#8d7564');
+  const FORK = 3.1, TOP = 17, r = own(x + 5, z + 2), bark = color('#a08f82');
+  BARK = 'pine';
   for (let i = 0; i < 400; i++) R();                                                    // (the plants after it stay where they were)
   // the trunk, up to where it parts; its top is as wide as the three leaders standing in it
   tube(W, [[x, -0.12, z], [x + 0.05, 0.9, z - 0.04], [x - 0.02, 2.1, z + 0.05], [x, FORK + 0.35, z]], (t) => 0.66 - 0.16 * Math.sin(t * 2.4) + 0.05 * t, bark, { seg: 30, rings: 22, lobe: ((f) => (a, t) => f(a, t) * (1 + 0.13 * Math.cos(2 * (a - 0.9 - t * 0.5)) - 0.1 * Math.pow(Math.max(0, Math.cos(a - 2.4 - t * 0.5)), 10)))(rootLobe(r, 7, 0.62, 0.17)) });   // (two stems grown into one, a seam between them: IMG_2334)

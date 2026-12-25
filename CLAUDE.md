@@ -1271,7 +1271,7 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     The quad's umbrellas are one curved cloth with an underside, a hem and ribs (`umbrella()` in quad.js), not stacked cones.
   - **The natural look** (Ethan 2026-12-24: "东西不要用几何形状拼起来… 比较廉价… 真的要画出树的感觉"; his reference is
     norio.github.io/tokyo-platform: learn from its light and materials, never copy its files). The default style now; it
-    replaces the older pastel "Look" notes below for daylight. Both maps. Still all procedural: no Blender, no photo textures.
+    replaces the older pastel "Look" notes below for daylight. Both maps. No Blender.
     - `REAL` (toon.js, 1 = natural, 0 = the painted ramp; `setReal` / `natural` in main.js): true N·L light, a low strong warm
       sun over a dim blue sky (`REAL_DAY`), a filmic tone curve, half-size contact shade (`AO` in post.js), a real sky
       (life.js), and no ink outlines or puff clouds. The home page's particles keep the painted light: it's 0 up there and
@@ -1285,9 +1285,19 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     - The cedar follows IMG_2332–2341: a double stem with a seam, two big low limbs, ragged tiers of needle boughs, roots.
       Tables, chairs and umbrellas follow IMG_2334/2336/2339 (umbrellas are nearly flat discs, dark above and pale below);
       B's canopy IMG_2391 (corrugated deck, cream beams, dark H-posts); the cafeteria walk IMG_2363/2367.
+    - **Photographed materials** (`campus/tex/`, 2.4 MB, 1024 px; Ethan approved these five on 2026-12-24): Poly Haven, CC0:
+      concrete_floor_worn_001 (paving), white_stucco (`plaster`: cafeteria, front office, yard walls), pine_bark (`pine`: cedar and
+      conifers), japanese_zelkova_bark (`bark`: other trees), clean_asphalt. Credited on the Credits page. `photo()` /
+      `loadPhotos()` / `PHOTO` in toon.js: each picture is used as a ratio to its own average, so colours stay the school's.
+      Fetched after the campus is up, on the home page only when someone flies in, never on Low or in pixel style. Ask him
+      before downloading any more.
+    - He turned down photo textures for two things. **Mulch** isn't powder: it's `mulchTex()`, long chunky torn strips (IMG_2334),
+      plus loose ones as geometry (`chips` in quad.js, none in winter). **B, R and the library** are smooth painted precast with no
+      grain (IMG_2342, 2377, 2385): `panel` (nothing drawn on it; reveals are `line` strips) and `stucco` (B's kit walls, a reveal
+      every 1.25 m). Never roughen them. `WM` in buildings.js picks the facing by style.
     - Shadows are redrawn only when their box moves (or every 40 frames), not every frame: `shadowKey` in main.js. Shadow
       casters are double-sided, or light leaks in a saw-tooth where a roof meets a wall.
-    - Frame time on Ethan's Mac: high ~15 ms, medium ~7, low ~4. The automatic step-down covers slower computers.
+    - Frame time on Ethan's Mac: high ~17 ms, medium ~9, low ~4. The automatic step-down covers slower computers.
   - **Hero performance** (Ethan 2026-12-13: slow on Chromebooks; "优化… not get rid of any features"). Nothing is
     removed. While the camera sees only the particles (`lean` in post.render: layer mask 2), the composite skips the
     outlines, haze, mist and sunbeam passes: measured by day and night from all round, they change no pixel there.

@@ -111,7 +111,7 @@ function hillPlane(x0, z0, x1, z1, y, tex, t0, hf, step, grid = null) {
   g.setIndex(idx);
   const mat = new THREE.MeshToonMaterial({ map: tex, gradientMap: TOON });
   mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -4;
-  const m = new THREE.Mesh(g, groundDetail(gbuffer(mat, { detail: false, relief: 0.5, gloss: 0.14 }), { grid }));
+  const m = new THREE.Mesh(g, groundDetail(gbuffer(mat, { detail: false, relief: 0.5, gloss: 0.14 }), { grid, bed: [CEDAR.x, CEDAR.z, CEDAR.bed] }));
   m.receiveShadow = true;
   m.matrixAutoUpdate = false;
   return m;

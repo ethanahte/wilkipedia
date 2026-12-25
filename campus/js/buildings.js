@@ -111,10 +111,11 @@ function louverAt(W, e, t, y, w, h) {
   });
 }
 
+let WM = 'stucco';                // what the building being drawn is faced with
 function parapet(W, poly, h, col, t = 0.32, rise = 0.55, skip = () => false) {
   for (const e of edges(poly)) {
     if (skip(e)) continue;
-    W.beam('stucco', e.ax - e.nx * t / 2, e.az - e.nz * t / 2, e.bx - e.nx * t / 2, e.bz - e.nz * t / 2, h - rise, h, t, col);
+    W.beam(WM, e.ax - e.nx * t / 2, e.az - e.nz * t / 2, e.bx - e.nx * t / 2, e.bz - e.nz * t / 2, h - rise, h, t, col);
     // coping: a lighter cap
     W.beam('flat', e.ax - e.nx * t / 2, e.az - e.nz * t / 2, e.bx - e.nx * t / 2, e.bz - e.nz * t / 2, h, h + 0.08, t + 0.06, C.fin);
   }
@@ -282,9 +283,9 @@ const RQ = 33.2, RF = 31.6, RS = 41.1, RE = 54.7, RN = -21.6, RNW = -23.75, RSN 
 function reveals(W, e, t0, t1, top, off = 0) {
   if (t1 - t0 < 0.3) return;
   onWall(W, e, (t0 + t1) / 2, 0, off + 0.012, () => {
-    for (let y = 1.2; y < top - 0.3; y += 1.2) W.box('flat', 0, y, 0, t1 - t0, 0.035, 0.02, RC.reveal);
+    for (let y = 1.2; y < top - 0.3; y += 1.2) W.box('line', 0, y, 0, t1 - t0, 0.035, 0.02, RC.reveal);
   });
-  for (let t = t0 + 2.7; t < t1 - 0.4; t += 2.7) onWall(W, e, t, top / 2, off + 0.012, () => W.box('flat', 0, 0, 0, 0.035, top, 0.02, RC.reveal));
+  for (let t = t0 + 2.7; t < t1 - 0.4; t += 2.7) onWall(W, e, t, top / 2, off + 0.012, () => W.box('line', 0, 0, 0, 0.035, top, 0.02, RC.reveal));
 }
 // The triangular wall lamps (Ethan): a dark three-sided shade, lit underneath at night.
 function sconce(W, e, t, y, off = 0) {
@@ -319,11 +320,11 @@ function rSkin(W, e, t0, t1, top, holes = []) {
     if (top > y + 0.005) pieces.push([y, top]);
     for (const [ya, yb] of pieces) {
       onWall(W, e, m, 0, RD / 2, () => {
-        W.box('stucco', 0, (ya + yb) / 2, 0, b - a, yb - ya, RD, RC.wall);
-        for (let yy = 1.2; yy < top - 0.3; yy += 1.2) if (yy > ya + 0.03 && yy < yb - 0.03) W.box('flat', 0, yy, RD / 2 + 0.006, b - a, 0.035, 0.012, RC.reveal);
+        W.box('panel', 0, (ya + yb) / 2, 0, b - a, yb - ya, RD, RC.wall);
+        for (let yy = 1.2; yy < top - 0.3; yy += 1.2) if (yy > ya + 0.03 && yy < yb - 0.03) W.box('line', 0, yy, RD / 2 + 0.006, b - a, 0.035, 0.012, RC.reveal);
       });
       for (let tt = t0 + 2.7; tt < t1 - 0.4; tt += 2.7) {
-        if (tt > a + 0.03 && tt < b - 0.03) onWall(W, e, tt, (ya + yb) / 2, RD + 0.006, () => W.box('flat', 0, 0, 0, 0.035, yb - ya, 0.012, RC.reveal));
+        if (tt > a + 0.03 && tt < b - 0.03) onWall(W, e, tt, (ya + yb) / 2, RD + 0.006, () => W.box('line', 0, 0, 0, 0.035, yb - ya, 0.012, RC.reveal));
       }
     }
   }
@@ -390,7 +391,7 @@ function asbFront(W, e, t0, t1) {
       glass(x0 + 0.04, x1 - 0.04, 1.48, 2.3, k % 2 ? LIT : DARK);                  // middle row
       if (k >= 2) W.box('louver', (x0 + x1) / 2, 1.9, 0.06, cw - 0.12, 0.78, 0.01, color('#e9e6dc'));   // blinds
       for (const j of [0, 1]) glass(x0 + 0.04 + (j * cw) / 2, x0 + ((j + 1) * cw) / 2 - 0.04, 0.9, 1.42);   // service windows
-      W.box('stucco', (x0 + x1) / 2, 0.43, 0.06, cw - 0.06, 0.8, 0.05, RC.wall);  // knee wall
+      W.box('panel', (x0 + x1) / 2, 0.43, 0.06, cw - 0.06, 0.8, 0.05, RC.wall);  // knee wall
       bar(x1, H / 2, 0.07, H);
     }
     bar((dr + t1) / 2, 2.34, t1 - dr, 0.07); bar((dr + t1) / 2, 1.45, t1 - dr, 0.06); bar((dr + t1) / 2, 0.86, t1 - dr, 0.06);
@@ -443,8 +444,8 @@ function rBlock(W, h, z0, z1, kind, { louvers = [], door = false, sides = [] } =
   const sideFaces = sides.map((z) => rWall(RF, z, RQ, z, 0, z === z0 ? -1 : 1));
   addBox(RF, Math.min(z0, z1), RQ, Math.max(z0, z1), h);
   if (kind === 'grey') {
-    W.slab('stucco', RF, z0, RQ, z1, 0, h - 0.7, RC.tower);
-    W.slab('stucco', RF, z0, RQ, z1, h - 0.7, h + 0.08, RC.wall);
+    W.slab('panel', RF, z0, RQ, z1, 0, h - 0.7, RC.tower);
+    W.slab('panel', RF, z0, RQ, z1, h - 0.7, h + 0.08, RC.wall);
     for (const e of [front, ...sideFaces]) onWall(W, e, e.len / 2, 0, 0.012, () => { for (const y of [2.2, 6.6, 11]) W.box('flat', 0, y, 0, e.len, 0.035, 0.02, RC.towerLine); });
     for (const f of louvers) {
       onWall(W, front, (a + b) / 2, R_FLOORS[f] + 2.2, 0.02, () => {
@@ -456,7 +457,7 @@ function rBlock(W, h, z0, z1, kind, { louvers = [], door = false, sides = [] } =
     return;
   }
   if (kind === 'cream') {
-    W.slab('stucco', RF, z0, RQ, z1, 0, h, RC.wall);
+    W.slab('panel', RF, z0, RQ, z1, 0, h, RC.wall);
     W.slab('flat', RF - 0.03, z0, RQ, z1, h, h + 0.08, C.fin);
     reveals(W, front, a, b, h - 0.6);
     for (const e of sideFaces) reveals(W, e, 0, e.len, h - 0.6);
@@ -465,7 +466,7 @@ function rBlock(W, h, z0, z1, kind, { louvers = [], door = false, sides = [] } =
   }
   // a corner: the cream block has narrow windows up it and a glass door at the
   // foot, set in a skin like the ends (IMG_2348, IMG_2352)
-  W.slab('stucco', RF + RD, z0, RQ, z1, 0, h, RC.wall);
+  W.slab('panel', RF + RD, z0, RQ, z1, 0, h, RC.wall);
   const inner = rWall(RF + RD, z0, RF + RD, z1, -1, 0), m = inner.len / 2, holes = [rSideDoor(W, inner, m, true)];
   for (const f of [4.4, 8.8]) { windowAt(W, inner, m, f + 2.1, 0.62, 2.6, { frame: RC.grid }); holes.push(winHole(m, f + 2.1, 0.62, 2.6)); }
   rSkin(W, inner, 0, inner.len, h, holes);
@@ -523,7 +524,7 @@ function rEnd(W, h, north) {
   // the big windows: narrow side lights either side of a wide middle, four rows (IMG_2345)
   for (const [y, hh] of [[5.8, 3.2], [9.9, 2.8]]) gridWindow(W, bE, bm, y, bE.len - 0.3, hh, [0.16, 0.68, 0.16], 4);
   for (const [x, n] of [[RX0, 1], [RX1, -1]]) reveals(W, rWall(x, zR, x, zW, n, 0), 0, RIN, 12.2);
-  W.slab('stucco', RX0, Math.min(zR, zW + s * RD), RX1, Math.max(zR, zW + s * RD), 12.2, h, RC.wall);
+  W.slab('panel', RX0, Math.min(zR, zW + s * RD), RX1, Math.max(zR, zW + s * RD), 12.2, h, RC.wall);
   onWall(W, wE, (wx(RX0) + wx(RX1)) / 2, h + 0.04, RD / 2, () => W.box('flat', 0, 0, 0, RX1 - RX0, 0.08, RD + 0.06, C.fin));
 }
 
@@ -549,8 +550,8 @@ function buildR(W, b) {
   reveals(W, e, 0.2, e.len - 0.2, h - 0.6);
   for (let t = 3.5, k = 0; t < e.len - 2; t += 7, k++) {
     onWall(W, e, t, 0, 0.45, () => {
-      W.box('stucco', 0, (h - 0.7) / 2, 0, 1.8, h - 0.7, 0.92, RC.tower);
-      W.box('stucco', 0, h - 0.3, 0, 1.8, 0.8, 0.92, RC.cap);
+      W.box('panel', 0, (h - 0.7) / 2, 0, 1.8, h - 0.7, 0.92, RC.tower);
+      W.box('panel', 0, h - 0.3, 0, 1.8, 0.8, 0.92, RC.cap);
     });
     if (k % 2 === 0) sconce(W, e, t + 2.6, 3.1);
     if (k % 3 === 1) serviceDoor(W, e, t + 3.5);
@@ -597,7 +598,7 @@ function storefront(W, z, x0, x1, parts, top = 3.1) {
     W.box('flat', t, top / 2, 0.07, 0.07, top, 0.04, CC.frame);
   });
 }
-const cafPier = (W, z, x0, x1, top) => W.slab('stucco', x0, z, x1, z + 0.14, 0, top, CC.pier);
+const cafPier = (W, z, x0, x1, top) => W.slab('plaster', x0, z, x1, z + 0.14, 0, top, CC.pier);
 
 // ── B's entry block (layout.js B-entry) ──
 // From Ethan and his photos IMG_2372, IMG_2374, IMG_2387, IMG_2390, IMG_2392 and IMG_2394:
@@ -627,7 +628,7 @@ function bEntry(W) {
   }
   for (const x of [-52.6, -50.4]) onWall(W, S, x - BE.x0, BE.h / 2, 0.012, () => W.box('flat', 0, 0, 0, 0.05, BE.h, 0.02, rev));
   // the frame's top band, across the face and over the entrance
-  W.box('stucco', (BE.xr + BE.xf) / 2, (BE.band + BE.h) / 2, (BE.pS + BE.pN) / 2, BE.xf - BE.xr, BE.h - BE.band, BE.pS - BE.pN, wall);
+  W.box('panel', (BE.xr + BE.xf) / 2, (BE.band + BE.h) / 2, (BE.pS + BE.pN) / 2, BE.xf - BE.xr, BE.h - BE.band, BE.pS - BE.pN, wall);
   onWall(W, rWall(BE.xf, BE.pS, BE.xf, BE.pN, 1, 0), (BE.pS - BE.pN) / 2, BE.band + 0.6, 0.012, () => W.box('flat', 0, 0, 0, BE.pS - BE.pN, 0.05, 0.02, rev));
   // two narrow windows stacked by the south pier, below and above the V roof (IMG_2390)
   for (const [y, h] of [[2.5, 2.0], [6.3, 2.4]]) windowAt(W, E, 0.35, y, 0.42, h);
@@ -662,7 +663,7 @@ function bEntry(W) {
   W.rod('flat', [BE.x0 + 0.3, 3.75, BE.zS + 0.05], [BE.xf - 0.1, 3.75, BE.zS + 0.05], 0.035, color('#cfd1d3'));
   // B's louvered air-conditioning shaft in the corner where the block meets it (IMG_2372, IMG_2374)
   const sx0 = BE.x0, sx1 = BE.x0 + 0.7, sz0 = BE.zS, sz1 = BE.zS + 1.5;
-  W.slab('stucco', sx0, sz0, sx1, sz1, 0, BE.h, WALL.b);
+  W.slab('panel', sx0, sz0, sx1, sz1, 0, BE.h, WALL.b);
   const SH = rWall(sx1, sz1, sx1, sz0, 1, 0), SF = rWall(sx0, sz1, sx1, sz1, 0, 1);
   for (const e of [SH, SF]) for (const [y, h] of [[2.3, 2.8], [6.7, 3.0]]) {
     onWall(W, e, e.len / 2, y, 0.02, () => {
@@ -678,8 +679,8 @@ function bEntry(W) {
 const BCA = { z: -46.3, w: 2.2, d: 1.1 };
 function bCourtAC(W) {
   const x0 = -54.7, x1 = x0 + BCA.d, z0 = BCA.z - BCA.w / 2, z1 = BCA.z + BCA.w / 2, h = 9.6;
-  W.slab('stucco', x0, z0, x1, z1, 0, h - 0.7, RC.tower);
-  W.slab('stucco', x0, z0, x1, z1, h - 0.7, h + 0.08, RC.wall);
+  W.slab('panel', x0, z0, x1, z1, 0, h - 0.7, RC.tower);
+  W.slab('panel', x0, z0, x1, z1, h - 0.7, h + 0.08, RC.wall);
   addBox(x0, z0, x1, z1);
   const F = rWall(x1, z1, x1, z0, 1, 0), S1 = rWall(x0, z1, x1, z1, 0, 1), S0 = rWall(x1, z0, x0, z0, 0, -1);
   for (const e of [F, S1, S0]) onWall(W, e, e.len / 2, 0, 0.012, () => { for (const y of [2.2, 6.6]) W.box('flat', 0, y, 0, e.len, 0.035, 0.02, RC.towerLine); });
@@ -703,7 +704,7 @@ function bQuad(W, h) {
   // the piers
   for (const p of BQ.piers) {
     onWall(W, e, tz(p), 0, 0, () => {
-      W.box('stucco', 0, (h + 0.75) / 2, 0.25, BQ.pw, h + 0.75, 0.5, C.tan);
+      W.box('panel', 0, (h + 0.75) / 2, 0.25, BQ.pw, h + 0.75, 0.5, C.tan);
       for (let y = 1.2; y < h; y += 1.2) W.box('flat', 0, y, 0.505, BQ.pw, 0.04, 0.02, rev);
       for (const [y, lh] of [[2.1, 2.6], [6.9, 2.6]]) {
         W.box('flat', 0, y, 0.52, 1.44, lh + 0.14, 0.06, lvF);
@@ -726,7 +727,7 @@ function bQuad(W, h) {
     let z0 = a;
     for (let k = 0; k < n; k++) {
       const w = ws[k], c = z0 + w / 2;
-      if (k < n - 1) onWall(W, e, tz(z0 + w + 0.2), 0, 0, () => W.box('stucco', 0, (h + 0.55) / 2, 0.12, 0.4, h + 0.55, 0.24, CC.white));
+      if (k < n - 1) onWall(W, e, tz(z0 + w + 0.2), 0, 0, () => W.box('panel', 0, (h + 0.55) / 2, 0.12, 0.4, h + 0.55, 0.24, CC.white));
       const skip = z0 < -24.9;                                   // behind the entry block's AC shaft
       z0 += w + 0.4;
       if (skip) continue;
@@ -810,7 +811,7 @@ function panelWin(W, e, t, y0, y1, w, cols, rows, glassRows) {
 // electrical box with conduits into the ground and a white standpipe.
 const LC = { x0: -51.4, x1: -42.8, z0: 33.3, z: 37.9, y0: 3.0, y1: 3.8 };   // longer than the satellite's roof: Ethan
 function libFront(W) {
-  W.slab('stucco', LC.x0, LC.z0, LC.x1, LC.z, LC.y0, LC.y1, WALL.library);
+  W.slab('panel', LC.x0, LC.z0, LC.x1, LC.z, LC.y0, LC.y1, WALL.library);
   for (const px of [-50.3, -46.8, -43.3]) { W.slab('flat', px - 0.1, LC.z0 + 0.15, px + 0.1, LC.z0 + 0.35, 0, LC.y0, color('#8d9399')); addBox(px - 0.1, LC.z0 + 0.15, px + 0.1, LC.z0 + 0.35); }
   const e = rWall(LC.x1, LC.z, LC.x0, LC.z, 0, -1), t = (x) => LC.x1 - x;
   doorAt(W, e, t(-49.1), 2.2, 2.4, null, { glass: true, frameCol: C.frame });           // wider (Ethan)
@@ -879,8 +880,8 @@ function adminSouth(W, b) {
 function cafFountain(W, e, t) {
   const base = color('#e7e0cf'), steel = color('#aeb3b8'), shade = color('#8e9398');
   onWall(W, e, t, 0, 0.02, () => {
-    W.box('stucco', 0, 0.6, 0.15, 1.1, 1.2, 0.3, base);                  // the concrete base
-    W.box('stucco', 0, 1.25, 0.16, 1.14, 0.1, 0.34, base);               // its thick flat top
+    W.box('plaster', 0, 0.6, 0.15, 1.1, 1.2, 0.3, base);                  // the concrete base
+    W.box('plaster', 0, 1.25, 0.16, 1.14, 0.1, 0.34, base);               // its thick flat top
     const px = -0.14, face = 0.3;
     W.box('flat', px, 0.84, face + 0.01, 0.52, 0.62, 0.02, steel);       // back plate
     // [height of the bowl's top, width along the wall, reach from the plate, thickness, x offset]
@@ -984,7 +985,8 @@ export function buildBuildings(W) {
     if (b.style !== 'portable') addPoly(b.poly, b.style === 'theatre-lobby' ? b.h : roofY, b.h + 0.1);   // solid, and its roof can be climbed onto
     if (b.style === 'theatre-lobby') { KIT = b; lobbyGlass(W, b); KIT = null; continue; }
     if (b.style === 'portable') continue;           // portables.js
-    W.prism('stucco', b.poly, 0, roofY, wall, { top: true, topMat: 'roof', topCol: C.roof });
+    WM = { library: 'panel', libblock: 'panel', r: 'panel', bentry: 'panel', caf: 'plaster', admin: 'plaster', yard: 'plaster' }[b.style] || 'stucco';
+    W.prism(WM, b.poly, 0, roofY, wall, { top: true, topMat: 'roof', topCol: C.roof });
     // no parapet on a wall shared with a neighbour at least as tall: it would be
     // hidden, and its coping would overlap the neighbour's and flicker
     parapet(W, b.poly, b.h, wall, undefined, undefined, (e) => BUILDINGS.some((o) => o !== b && o.h >= b.h - 0.01 && sharesEdge(e, o)));

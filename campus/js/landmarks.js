@@ -58,7 +58,7 @@ export function buildLandmarks(W, group, fontFamily) {
 
   // roof edge over the sign wall, and the stepped-up volume behind it
   W.slab('flat', -47.2, z - 1.3, FRONT.entry.x + FRONT.entry.depth, z, 4.45, 4.85, fin);   // wraps round to the entrance overhang
-  W.slab('stucco', -41, -71, -30.4, -62, 4.8, 6.6, color('#efe8d6'));
+  W.slab('plaster', -41, -71, -30.4, -62, 4.8, 6.6, color('#efe8d6'));
   // the office's entrance, on its EAST face toward the flagpole (Ethan's photo from the parking lot,
   // IMG_2400, IMG_2404): recessed under a deep overhang that runs the whole face and a little past
   // its south end, thick and flush with the roofline, with ADMINISTRATION in grey letters on its
@@ -78,7 +78,7 @@ export function buildLandmarks(W, group, fontFamily) {
   const zS = -59.0;                                              // the office's south-east corner (layout COURT.step)
   W.slab('mosaic', e.x, zS - 2.5, e.x + 0.1, zS, 0, 3.3, color('#ffffff'));
   frostFrontE(W, zS - 2.6, e.z0 + 0.9, e.x, ['f', 'd', 'f', '|', 'f', 'f', 'f', '|', 'f', 'f', 'd']);
-  W.slab('stucco', e.x, e.z0 + 0.3, e.x + 0.2, e.z0 + 0.9, 0, 3.4, color('#efe8d6'));
+  W.slab('plaster', e.x, e.z0 + 0.3, e.x + 0.2, e.z0 + 0.9, 0, 3.4, color('#efe8d6'));
   for (const gz of [-70.0, -63.0]) { W.slab('glow', e.x + 1.6, gz - 0.4, e.x + 2.4, gz + 0.4, 3.36, 3.4, color('#ffe6bd')); LIGHTS.push([e.x + 2.0, gz, 3.35, 5]); }
 
   for (const [x, zz, h] of FRONT.palms) palm(W, x, zz, R, { h, y: FRONT.bed.h });   // in the bed round the wall (below)
@@ -97,7 +97,7 @@ export function buildLandmarks(W, group, fontFamily) {
   // shrubs and boulders in the south leg and the round end, flax along the north side
   {
     const sw = FRONT.screenWall, b = FRONT.bed, r = (b.zs - b.zn) / 2, cz = (b.zs + b.zn) / 2;
-    W.slab('stucco', e.x, sw.z0, sw.x1, sw.z1, 0, sw.h, color('#efe8d6'));
+    W.slab('plaster', e.x, sw.z0, sw.x1, sw.z1, 0, sw.h, color('#efe8d6'));
     W.slab('flat', ox, sw.z0 - 0.03, sw.x1 + 0.03, sw.z1 + 0.03, sw.h, sw.h + 0.1, fin);
     addBox(e.x, sw.z0, sw.x1, sw.z1);
     const out = [[b.xw, z], [b.xw, b.zn], [b.cx, b.zn]];
@@ -375,7 +375,7 @@ function court(W, group) {
   // and no-smoking signs on the passage side, and a bike rack there (IMG_2396, IMG_2398, IMG_2399)
   const [[fa, fb], [fc, fd], [fe, ff]] = COURT.fence;
   const gw = COURT.gateWall;                                           // the wall out from the office's corner
-  W.slab('stucco', gw.x0, gw.z0, gw.x1, gw.z1, 0, gw.h, color('#efe8d6')); addBox(gw.x0, gw.z0, gw.x1, gw.z1);
+  W.slab('plaster', gw.x0, gw.z0, gw.x1, gw.z1, 0, gw.h, color('#efe8d6')); addBox(gw.x0, gw.z0, gw.x1, gw.z1);
   steelFence(W, fa, fb, fc, fd, [[0.75, 1.2, true]]);                 // south from its end, the gate first
   steelFence(W, fc, fd, fe, ff, [[(fe - fc) / 2, 3.0, false]]);       // east to the yard's short side
   const ptsa = textCanvas(512, 256, (g, w, h) => {
@@ -493,7 +493,7 @@ function frostFrontE(W, zS, zN, x, parts) {
   for (const c of parts) {
     const w = want[c] * k, a = z - 0.05, b = z - w + 0.05;          // a: the part's south edge, b: its north edge
     const q = (y0, y1, col) => W.quad('glass', [x + 0.08, y0, a], [x + 0.08, y0, b], [x + 0.08, y1, b], [x + 0.08, y1, a], col, 'auto');
-    if (c === '|') W.slab('stucco', x, z - w, x + 0.2, z, 0, top, color('#efe8d6'));
+    if (c === '|') W.slab('plaster', x, z - w, x + 0.2, z, 0, top, color('#efe8d6'));
     else if (c === 'f') {
       W.slab('flat', x + 0.06, b, x + 0.09, a, 0.05, 0.85, color('#f1f1ee'));
       q(0.9, 2.15, color('#dfe6ea')); q(2.25, top - 0.06, color('#ffffff'));

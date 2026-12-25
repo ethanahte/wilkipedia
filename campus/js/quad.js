@@ -16,6 +16,7 @@ import { canvasTex, decalMat } from './toon.js';
 import { cedar, groundcover, youngTree, crapeMyrtle, grassTuft, shrub, shadeTree, flax, G } from './nature.js';
 import { addCircle, addOBB, addBox, addHeight, addPoly } from './collide.js';
 import { LIGHTS } from './lights.js';
+import { WINTER } from './season.js';
 
 const concrete = color('#d9d5cd'), concreteDark = color('#c4bfb6'), black = color('#26282b'),
   stageTop = color('#dcd8cf'), nosing = color('#55585c'),
@@ -26,6 +27,22 @@ const concrete = color('#d9d5cd'), concreteDark = color('#c4bfb6'), black = colo
 
 export const STAIR_A = Math.PI / 2;   // the south stair, in the very middle of the curve (Ethan)
 
+// Loose strips of bark lying on a bed, and the few that get kicked out over the paving (IMG_2334).
+function chips(W, x, z, R0, n) {
+  let sd = 4242; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  const cols = ['#a8774c', '#8f5f3d', '#c29a6c', '#6f452e', '#b58a60', '#9c8570'].map(color), pos = [], nor = [], col = [];
+  if (WINTER) return;                                                                     // (under the snow)
+  for (let i = 0; i < n; i++) {
+    const out = i % 14 === 0, a = r() * 6.283, d = out ? R0 + r() * r() * 1.3 : 0.9 + Math.sqrt(r()) * (R0 - 0.95), cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d;
+    const L = 0.025 + r() * 0.05, w = 0.005 + r() * 0.009, t = 0.003 + r() * 0.004, b = r() * 6.283, tilt = (r() - 0.5) * (out ? 0.05 : 0.5), ux = Math.cos(b), uz = Math.sin(b), y = 0.026 + Math.abs(tilt) * L + r() * (out ? 0 : 0.008);
+    const P = (l, s, h) => [cx + ux * l - uz * s, y + h + tilt * l, cz + uz * l + ux * s], c = cols[(r() * 6) | 0].clone().multiplyScalar(0.8 + r() * 0.35);
+    const T = [P(-L, -w * 0.4, t), P(-L * 0.6, -w, t), P(L * 0.7, -w * 0.9, t), P(L, w * 0.3, t), P(L * 0.5, w, t), P(-L * 0.8, w * 0.8, t)], up = [-ux * tilt, 1, -uz * tilt];
+    for (let k = 1; k < 5; k++) { pos.push(T[0], T[k + 1], T[k]); nor.push(up, up, up); col.push(c, c, c); }
+    T.forEach((A, k) => { const B = T[(k + 1) % 6], A0 = [A[0], y - 0.012, A[2]], B0 = [B[0], y - 0.012, B[2]], m = [(A[0] + B[0]) / 2 - cx, 0.15 * L, (A[2] + B[2]) / 2 - cz], q = Math.hypot(...m), N = m.map((v) => v / q), e = c; pos.push(A, B, B0, A, B0, A0); for (let j = 0; j < 6; j++) { nor.push(N); col.push(e); } });
+  }
+  for (let i = 0; i < pos.length; i += 48) W.tris('chip', pos.slice(i, i + 48), nor.slice(i, i + 48), null, col[i]);
+}
+
 export function buildQuad(W, decals) {
   const R = rng(2024);
   W.bevel = true;
@@ -35,6 +52,7 @@ export function buildQuad(W, decals) {
   // planting (IMG_2334). The mulch is painted on the ground (ground.js).
   cedar(W, CEDAR.x, CEDAR.z, R);
   addCircle(CEDAR.x, CEDAR.z, 0.9);
+  chips(W, CEDAR.x, CEDAR.z, CEDAR.bed, 1500);
   for (const [x, z, rot, kind] of CEDAR_PICNIC) {
     if (kind === 'blue') picnic(W, x, z, rot, color('#7fb2de'), color('#7fb2de'), color('#7fb2de'), color('#5f93c4'));
     else picnic(W, x, z, rot, green, green, green);
