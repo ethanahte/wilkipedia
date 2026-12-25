@@ -8,6 +8,7 @@ import { S as SEASONAL, WINTER } from './season.js';
 import { World, color, rng } from './geo.js';
 import { gbuffer, SOFT, TOON, canvasTex, SUN_VIEW, DAY } from './toon.js';
 import { FRONT, STAGE } from './layout.js';
+import { DUSK, MOON } from './night.js';
 
 export const SUN = new THREE.Vector3(-0.66, 0.37, 0.66).normalize();   // golden-afternoon sun, ~22° up in the south-west
 export const HORIZON = new THREE.Color('#f6dccb');
@@ -20,17 +21,31 @@ export const HORIZON = new THREE.Color('#f6dccb');
 export function makeSky() {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
-    uniforms: { sun: { value: SUN }, time: { value: 0 }, night: { value: 0 }, overcast: { value: 0 }, pixel: { value: 0 }, real: { value: 0 } },
+    uniforms: { sun: { value: SUN }, moon: { value: MOON }, time: { value: 0 }, night: { value: 0 }, overcast: { value: 0 }, pixel: { value: 0 }, real: { value: 0 }, aloft: { value: 0 } },
     vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w * 0.99999; }`,
     fragmentShader: `layout(location = 1) out highp vec4 gNormalDepth;
-      uniform vec3 sun; uniform float time, night, overcast, pixel, real; varying vec3 vDir;
+      uniform vec3 sun, moon; uniform float time, night, overcast, pixel, real, aloft; varying vec3 vDir;
       vec3 toLin(vec3 c){ return pow(c, vec3(2.2)); }
       float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + 1.0), f.x), f.y); }
       float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ v += a * noise(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
+      ${DUSK}
+      // one layer of stars: the sky in squares, some with a star at a spot of its own. Round, never smaller than the
+      // screen can show, each with its own brightness, colour and flicker.
+      vec3 stars(vec3 d, float n, float share, float size, float px){
+        vec3 a = abs(d); float f; vec2 uv;
+        if (a.x > a.y && a.x > a.z) { f = d.x > 0.0 ? 1.0 : 2.0; uv = d.yz / a.x; } else if (a.y > a.z) { f = d.y > 0.0 ? 3.0 : 4.0; uv = d.xz / a.y; } else { f = d.z > 0.0 ? 5.0 : 6.0; uv = d.xy / a.z; }
+        vec2 id = floor(uv * n), k = id + f * 37.0;
+        if (hash(k) > share) return vec3(0.0);
+        vec2 p = (id + 0.2 + 0.6 * vec2(hash(k + 11.3), hash(k + 23.7))) / n;
+        vec3 s = normalize(f < 2.5 ? vec3(f < 1.5 ? 1.0 : -1.0, p) : f < 4.5 ? vec3(p.x, f < 3.5 ? 1.0 : -1.0, p.y) : vec3(p, f < 5.5 ? 1.0 : -1.0));
+        float m = pow(hash(k + 5.1), 7.0), r = size * (0.6 + m), R = max(r, px), q = length(d - s) / R, c = hash(k + 41.9);
+        return mix(vec3(1.0, 0.82, 0.62), vec3(0.72, 0.84, 1.0), c) * exp(-q * q * 1.6) * (0.1 + 1.9 * m) * (r * r / (R * R) * 0.6 + 0.4) * (0.78 + 0.22 * sin(time * (1.5 + c * 3.0) + c * 60.0));
+      }
       void main(){
         vec3 d = normalize(vDir);
+        float px = max(length(dFdx(d)), length(dFdy(d))) * 0.85;
         float h = clamp(d.y, -0.2, 1.0);
         // a warm peach haze all round, a little rosier overhead (the diorama-game sky)
         vec3 zen = toLin(vec3(0.95, 0.78, 0.69)), mid = toLin(vec3(0.97, 0.85, 0.77)), hor = toLin(vec3(0.99, 0.91, 0.85));
@@ -55,7 +70,7 @@ export function makeSky() {
         c += toLin(vec3(1.0, 0.9, 0.72)) * (pow(s, 6.0) * 0.2 + pow(s, 60.0) * 0.45 + pow(s, 1400.0) * 6.0);
         // the natural sky, late on a clear afternoon: soft blue overhead, milky toward the horizon, gold round the sun,
         // and thin high cloud lit from the sun's side
-        if (real > 0.0) {
+        if (real > 0.0 && night < 1.0) {
           vec3 rz = toLin(vec3(0.42, 0.56, 0.73)), rm = toLin(vec3(0.66, 0.75, 0.82)), rh = toLin(vec3(0.90, 0.87, 0.80));
           vec3 rc = mix(rh, rm, smoothstep(0.0, 0.26, h)); rc = mix(rc, rz, smoothstep(0.2, 0.85, h));
           rc = mix(rc, toLin(vec3(1.0, 0.87, 0.66)) * 1.25, pow(max(dot(dh, sh), 0.0), 3.0) * (1.0 - smoothstep(0.0, 0.55, h)) * 0.8);
@@ -80,18 +95,42 @@ export function makeSky() {
           blue += toLin(vec3(1.0, 0.95, 0.8)) * (pow(s, 60.0) * 0.3 + pow(s, 1400.0) * 5.0);
           c = mix(c, blue, pixel);
         }
-        float e = asin(clamp(d.y, -1.0, 1.0));
         // rain by day: a flat grey overcast
         c = mix(c, mix(toLin(vec3(0.72, 0.76, 0.8)), toLin(vec3(0.55, 0.6, 0.66)), smoothstep(0.0, 0.8, h)), overcast * (1.0 - night) * 0.85);
-        // night: deep navy, stars, a moon glow
+        // night: the sun is just gone (night.js). Afterglow, high cloud lit from under it, stars, the moon coming up
         if (night > 0.0) {
-          vec3 nz = toLin(vec3(0.02, 0.035, 0.09)), nh = toLin(vec3(0.09, 0.12, 0.2));
-          vec3 nc = mix(nh, nz, smoothstep(0.0, 0.5, h));
-          vec2 sg = floor(vec2(atan(d.z, d.x) * 160.0, d.y * 160.0));
-          float st = step(0.9965, hash(sg)) * smoothstep(0.05, 0.3, d.y) * (1.0 - overcast);
-          nc += vec3(0.9, 0.92, 1.0) * st * (0.5 + 0.5 * sin(time * 2.0 + hash(sg + 3.0) * 30.0));
-          nc += toLin(vec3(0.55, 0.62, 0.8)) * pow(max(dot(d, normalize(vec3(0.5, 0.6, -0.4))), 0.0), 60.0) * 0.5 * (1.0 - overcast);
-          nc = mix(nc, toLin(vec3(0.07, 0.08, 0.12)), overcast * 0.85);
+          float w1 = duskWest(d), dark = smoothstep(0.1, 0.62, d.y + (1.0 - w1) * 0.22), clr = 1.0 - overcast;
+          vec3 nc = duskSky(d);
+          float cl = 0.0, lt = 0.0;
+          if (d.y > 0.012 && clr > 0.0) {
+            vec2 q = d.xz / (d.y + 0.15) * vec2(0.95, 1.0) + vec2(time * 0.002, 3.7), wv = vec2(-0.7071, 0.7071), bend = vec2(fbm(q * 1.6), fbm(q * 1.6 + 9.2)) * 0.75;
+            vec2 k = vec2(dot(q, wv), dot(q, vec2(0.7071, 0.7071)) * 0.62);                        // drawn out across the sunset
+            float n0 = fbm(k * 1.5 + bend), n1 = fbm(k * 1.5 + bend + vec2(0.16, 0.0));
+            cl = smoothstep(0.46, 0.76, n0) * smoothstep(0.012, 0.1, d.y); lt = clamp(0.5 + (n0 - n1) * 3.4, 0.0, 1.0);
+          }
+          float md = max(dot(d, moon), 0.0), open = (1.0 - cl) * clr;
+          if (d.y > 0.0) {
+            nc += (stars(d, 17.0, 0.34, 0.0011, px) + stars(d, 60.0, 0.3, 0.0006, px) * 0.5) * dark * open * (1.0 - smoothstep(0.985, 0.998, md));
+            float band = dot(d, normalize(vec3(0.62, 0.35, 0.70)));                                  // the Milky Way, faint
+            if (abs(band) < 0.36) nc += nLin(vec3(0.42, 0.44, 0.62)) * exp(-band * band * 34.0) * smoothstep(0.3, 0.8, fbm(d.xy * 7.0 + d.z * 5.0)) * dark * open * 0.42;
+          }
+          float low = 1.0 - smoothstep(0.08, 0.6, d.y);
+          vec3 under = mix(nLin(vec3(0.42, 0.48, 0.68)), nLin(vec3(1.0, 0.62, 0.50)) * 1.1, w1 * w1 * low), top = mix(nLin(vec3(0.17, 0.22, 0.42)), nLin(vec3(0.42, 0.32, 0.48)), w1 * w1 * low);
+          nc = mix(nc, mix(top, under, lt), cl * 0.82 * clr);
+          // the moon: a round disc with its grey seas, a ring of light in the air, silver on the cloud near it
+          vec3 mr = normalize(cross(moon, vec3(0.0, 1.0, 0.0))), mu = cross(mr, moon); vec2 mp = vec2(dot(d, mr), dot(d, mu)) / 0.03;
+          float disc = (1.0 - smoothstep(1.0 - px / 0.03 * 1.5, 1.0, length(mp))) * step(0.5, md);
+          vec3 face = nLin(vec3(1.0, 0.95, 0.86)) * 1.9 * mix(0.62, 1.0, smoothstep(0.62, 0.38, fbm(mp * 1.5 + 4.0))) * (1.0 - 0.25 * dot(mp, mp));
+          nc = mix(nc, face, disc * clr * (1.0 - cl * 0.55));
+          nc += nLin(vec3(0.72, 0.76, 0.9)) * (pow(md, 900.0) * 0.5 + pow(md, 90.0) * 0.16 + pow(md, 12.0) * 0.05) * (1.0 + cl * 1.2) * (1.0 - disc) * clr;
+          nc = mix(nc, mix(nLin(vec3(0.33, 0.33, 0.42)), nLin(vec3(0.17, 0.2, 0.3)), smoothstep(0.0, 0.7, h)), overcast * 0.92);
+          // the home page's island hangs in the sky, so there the dark and the stars go on below the horizon (and stay deep, for the words over it)
+          if (aloft > 0.0) {
+            float dn = smoothstep(0.16, -0.1, d.y);
+            vec3 deep = mix(nLin(vec3(0.05, 0.075, 0.17)), nLin(vec3(0.17, 0.12, 0.23)), w1 * w1 * smoothstep(-0.42, 0.0, d.y));
+            deep += (stars(d, 40.0, 0.3, 0.0008, px) + stars(d, 110.0, 0.3, 0.0004, px) * 0.5) * dn * 0.8;
+            nc = mix(nc, mix(nc * 0.45, deep, dn), aloft);
+          }
           c = mix(c, nc, night);
         }
         gl_FragColor = vec4(c, 1.0);
@@ -497,32 +536,6 @@ export function makeRipples(n = 160) {
     mat.uniforms.time.value += dt;
     mat.uniforms.center.value.copy(cam);
   };
-  return m;
-}
-
-// ── warm pools of light on the ground under every lamp, at night ──
-export function makeLightPools(lights) {
-  const g = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-  const ig = new THREE.InstancedBufferGeometry().copy(g);
-  ig.instanceCount = lights.length;
-  const data = new Float32Array(lights.length * 4);
-  lights.forEach(([x, z, h, r], i) => data.set([x, z, r, h], i * 4));
-  ig.setAttribute('light', new THREE.InstancedBufferAttribute(data, 4));
-  const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-    uniforms: { strength: { value: 0 } },
-    vertexShader: `attribute vec4 light; varying vec2 vUv; varying float vH;
-      void main(){ vUv = position.xz; vH = light.w; vec3 w = vec3(light.x, 0.04, light.y) + vec3(position.x, 0.0, position.z) * light.z;
-        gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
-    fragmentShader: ADD_OUT + `uniform float strength; varying vec2 vUv; varying float vH;
-      void main(){ float d = length(vUv); float a = pow(max(0.0, 1.0 - d), 2.2);
-        gl_FragColor = vec4(vec3(1.0, 0.72, 0.42) * a * strength * (0.6 + vH * 0.05), 1.0); gNormalDepth = vec4(0.0); }`,
-  });
-  const m = new THREE.Mesh(ig, mat);
-  m.frustumCulled = false;
-  m.userData.set = (k) => { mat.uniforms.strength.value = k; m.visible = k > 0; };
-  m.userData.set(0);
   return m;
 }
 

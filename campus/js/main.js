@@ -20,9 +20,10 @@ import { buildLandmarks } from './landmarks.js';
 import { buildPortables } from './portables.js';
 import { buildQuad } from './quad.js';
 import { buildProps } from './props.js';
-import { makeSky, makeClouds, makeBirds, makeFlags, makeLeaves, makeRain, makeRipples, makeLightPools, makeLightCones, SUN, HORIZON } from './life.js';
+import { makeSky, makeClouds, makeBirds, makeFlags, makeLeaves, makeRain, makeRipples, makeLightCones, SUN, HORIZON } from './life.js';
 import { makeSound } from './sound.js';
 import { LIGHTS } from './lights.js';
+import { NIGHT as NIGHT_K, MOON, LAMPS } from './night.js';
 import { Controls } from './controls.js';
 import { queueFloors, indexFloors, waterAt } from './collide.js';
 import { buildWater, waterNear } from './water.js';
@@ -36,7 +37,7 @@ import { clipToIsland, buildIsland, buildSolidIsland, heroPoints, PT, WAKE } fro
 const both = (a, b) => ({ mats: a.mats, under: b.under, update(dt) { a.update(dt); b.update(dt); } });
 import { makeFlow } from './flow.js';
 import { SEASON, WINTER, seasonOf } from './season.js';
-import { BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS, ISLAND, ISLAND_C } from './layout.js';
+import { BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS, ISLAND, ISLAND_C, WORLD } from './layout.js';
 
 const ROOT = document.body.dataset.root || '../';
 const QKEY = 'wilcox-campus-quality';
@@ -89,8 +90,6 @@ async function boot() {
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.06;
   const sc = sun.shadow.camera; sc.left = -75; sc.right = 75; sc.top = 75; sc.bottom = -75; sc.near = 1; sc.far = 400;
   scene.add(hemi, sun, sun.target);
-  // at night, the eight lamps nearest to where you're looking light up what's around them
-  const lamps = Array.from({ length: 8 }, () => { const l = new THREE.PointLight('#ffc98a', 0, 16, 2); scene.add(l); return l; });
 
   const post = new Post(renderer);
   const LEAVES = { high: 1, medium: 0.75, low: 0.5 };          // how much of every plant's foliage is drawn
@@ -137,7 +136,7 @@ async function boot() {
   steps.push(['Planting the cedar', () => buildQuad(W, decals)]);
   steps.push([HERO ? 'Raising the island' : 'Filling in the neighbourhood', () => { buildProps(W, scene, quality, M); water = buildWater(scene); lawn = buildLawn(scene); island = HERO ? both(buildIsland(scene), buildSolidIsland(scene, M)) : null; }]);
   let island = null, water = null, lawn = null;
-  let sky, clouds, birds, flags, leaves, rain, ripples, pools, cones;
+  let sky, clouds, birds, flags, leaves, rain, ripples, cones;
   steps.push(['Letting the clouds in', () => {
     sky = makeSky(); scene.add(sky);
     clouds = makeClouds(quality === 'low' ? 9 : 16); scene.add(clouds);
@@ -146,7 +145,7 @@ async function boot() {
     leaves = makeLeaves((quality === 'low' ? 50 : 110) * (WINTER ? 6 : SEASON === 'summer' ? 1 : 2)); scene.add(leaves);
     rain = makeRain(quality === 'low' ? 4000 : 9000); scene.add(rain);
     ripples = makeRipples(); scene.add(ripples);
-    pools = makeLightPools(LIGHTS); scene.add(pools);
+    LAMPS.build(LIGHTS, WORLD);
     cones = makeLightCones(LIGHTS); scene.add(cones);
   }]);
   const roomsGroup = new THREE.Group(); scene.add(roomsGroup);
@@ -177,7 +176,8 @@ async function boot() {
   // soft pastel daylight: a peachy-pink sky fill (every shadow goes warm mauve) and a gentle sun
   const DAY = { hemi: ['#f0cfc4', '#e3cdb0', 2.35], sun: ['#fff0dc', 2.05], fog: '#f6dccb', density: 0.0022 };
   if (WINTER) Object.assign(DAY, { hemi: ['#dfe0f2', '#dfe1ea', 2.45], sun: ['#fff6ea', 2.0] });   // cooler, so the snow reads white
-  const NIGHT = { hemi: ['#34457a', '#0f121b', 0.95], sun: ['#aebfff', 0.6], fog: '#0a0f1c', density: 0.0034 };
+  // just after sunset: a blue sky that still lights everything, and the moon's shadows (night.js)
+  const NIGHT = { hemi: ['#7f97cf', '#6d6170', 0.85], sun: ['#b9c8ff', 1.0], fog: '#59607f', density: 0.0024 };
   // the natural look (REAL in toon.js): one low, strong, warm sun and a much dimmer blue sky, so shadows are really dark
   const REAL_DAY = { hemi: ['#b3c0d2', '#97897a', 1.35], sun: ['#ffcb8c', 6.2], fog: '#dccfba', density: 0.0019 };
   if (WINTER) Object.assign(REAL_DAY, { hemi: ['#b4c6e0', '#a7a9b0', 1.25], sun: ['#ffdcb0', 4.6], fog: '#d9d5cd' });
@@ -210,21 +210,29 @@ async function boot() {
   const natural = (k) => ({ hemi: [mix2(DAY.hemi[0], REAL_DAY.hemi[0], k), mix2(DAY.hemi[1], REAL_DAY.hemi[1], k), num(DAY.hemi[2], REAL_DAY.hemi[2], k)],
     sun: [mix2(DAY.sun[0], REAL_DAY.sun[0], k), num(DAY.sun[1], REAL_DAY.sun[1], k)], fog: mix2(DAY.fog, REAL_DAY.fog, k), density: num(DAY.density, REAL_DAY.density, k) });
   const setReal = (k) => { realK = k; REAL.value = style === 'pixel' ? 0 : k; sky.material.uniforms.real.value = REAL.value; applyEnv(); };
-  const applyEnv = () => {
-    const E = env.night ? NIGHT : style === 'pixel' ? PIXEL_DAY : natural(realK);
-    hemi.color.set(E.hemi[0]); hemi.groundColor.set(E.hemi[1]); hemi.intensity = E.hemi[2];
-    sun.color.set(E.sun[0]); sun.intensity = E.sun[1] * (env.rain ? 0.55 : 1);
-    if (env.rain && !env.night) { hemi.intensity *= 0.8; }
-    scene.fog.color.set(env.rain && !env.night ? '#c3ccd6' : E.fog);
+  // nk: 0 day … 1 night. It glides, so evening falls instead of being switched on; half way, the light passes from the
+  // setting sun to the rising moon (at nothing, so no shadow jumps).
+  let nk = env.night ? 1 : 0;
+  const lightDir = new THREE.Vector3();
+  const applyLight = () => {
+    const D = style === 'pixel' ? PIXEL_DAY : natural(realK), N = NIGHT, k = nk, wet = env.rain;
+    hemi.color.set(D.hemi[0]).lerp(_c.set(N.hemi[0]), k); hemi.groundColor.set(D.hemi[1]).lerp(_c.set(N.hemi[1]), k); hemi.intensity = lerp(D.hemi[2] * (wet ? 0.8 : 1), N.hemi[2], k);
+    const moon = k > 0.5, S = moon ? N : D; sun.color.set(S.sun[0]); sun.intensity = S.sun[1] * (wet ? 0.55 : 1) * Math.abs(1 - 2 * k); lightDir.copy(moon ? MOON : SUN);
+    const day = _c.set(D.hemi[0]).multiplyScalar(D.hemi[2]), r0 = day.r, g0 = day.g, b0 = day.b, nt = _c.set(N.hemi[0]).multiplyScalar(N.hemi[2]);
+    GI.k.value.set(lerp(1, nt.r / r0, k), lerp(1, nt.g / g0, k), lerp(1, nt.b / b0, k));      // the light worked out beforehand, turned to evening
+    scene.fog.color.set(wet ? '#c3ccd6' : D.fog).lerp(_c.set(wet ? '#474c60' : N.fog), k);
     renderer.setClearColor(scene.fog.color);
-    sky.material.uniforms.night.value = env.night ? 1 : 0;
+    sky.material.uniforms.night.value = NIGHT_K.value = k; sky.material.uniforms.aloft.value = HERO ? 1 - realK : 0;
+    M.glow.color.setScalar(1 + 2.2 * k);
+    cones.userData.set(k * (wet ? 0.2 : 0.07));
+    DAYLIGHT.value = lerp(wet ? 0.25 : 1, 0, k);
+  };
+  const _c = new THREE.Color();
+  const applyEnv = () => {
+    if (!booted) nk = env.night ? 1 : 0;
+    applyLight();
     sky.material.uniforms.overcast.value = env.rain ? 1 : 0;
     clouds.visible = !env.rain;
-    M.glass.emissiveIntensity = env.night ? 2.2 : 0;
-    M.glow.color.setScalar(env.night ? 3 : 1);
-    pools.userData.set(env.night ? 1 : 0);
-    cones.userData.set(env.night ? (env.rain ? 0.26 : 0.12) : 0);
-    DAYLIGHT.value = env.night ? 0 : env.rain ? 0.25 : 1;
     for (const g of groundMeshes) if (g.material.color) g.material.color.setScalar(env.rain ? 0.82 : 1);
     document.body.dataset.night = env.night ? '1' : '0';
     document.body.dataset.rain = env.rain ? '1' : '0';
@@ -430,7 +438,7 @@ async function boot() {
     if (camera.layers.isEnabled(0)) {
       if (controls.mode !== 'fly') indexFloors(4);          // what you can stand on, a little each frame on the way in
       const q = controls.pos, on = controls.mode === 'walk', sf = on ? waterAt(q.x, q.z, q.y) : null, wet = sf != null && q.y < sf + 0.05;
-      water.update(dt, { sun: SUN, fog: scene.fog, x: q.x, z: q.z, splash: wet ? (controls.moving ? 1 : 0.25) : 0, night: env.night ? 1 : 0, rain: env.rain ? 1 : 0 });
+      water.update(dt, { sun: lightDir, fog: scene.fog, x: q.x, z: q.z, splash: wet ? (controls.moving ? 1 : 0.25) : 0, night: nk, rain: env.rain ? 1 : 0 });
     }
     PT.uScale.value = post.h * post.dpr / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
     // the air the particles sit in: the cursor stirs it, then it settles
@@ -467,17 +475,13 @@ async function boot() {
     }
     sky.position.copy(camera.position);                   // the sky dome travels with you
     sky.userData.update(dt); clouds.userData.update(dt); birds.userData.update(dt, t); flags.userData.update(dt, t);
-    const walking = controls.mode === 'walk';
-    if (env.night) {
-      const f = walking ? controls.pos : { x: controls.orbit.tx, z: controls.orbit.tz };
-      const near = LIGHTS.map((L) => [L, (L[0] - f.x) ** 2 + (L[1] - f.z) ** 2]).sort((a, b) => a[1] - b[1]);
-      lamps.forEach((l, i) => { const L = near[i]?.[0]; if (!L) { l.intensity = 0; return; } l.position.set(L[0], L[2] - 0.4, L[1]); l.intensity = 22; l.distance = L[3] * 2; });
-    } else lamps.forEach((l) => { l.intensity = 0; });
+    const walking = controls.mode === 'walk', nw = env.night ? 1 : 0;
+    if (nk !== nw) { nk += Math.sign(nw - nk) * Math.min(Math.abs(nw - nk), dt / 2.4); applyLight(); }
     leaves.userData.update(dt, t, camera.position, walking && !env.rain);
     rain.userData.update(dt, camera.position, env.rain, !walking);
     sound.update(dt, { rain: env.rain, walking, height: camera.position.y, night: env.night, water: walking ? waterNear(controls.pos.x, controls.pos.z, controls.pos.y) : null });
     ripples.userData.update(dt, walking ? controls.pos : camera.position, env.rain && walking);
-    const dens = (env.night ? NIGHT : DAY).density * (env.rain ? 1.3 : 1);
+    const dens = lerp(DAY.density, NIGHT.density, nk) * (env.rain ? 1.3 : 1);
     // from the air the land stays clear however far you zoom out (Ethan): thinner fog the
     // further the camera is, and no clouds once you're up above them
     const camFar = camera.position.length();
@@ -485,7 +489,7 @@ async function boot() {
     // reach and the shadows all follow it, so nothing switches at either end of the flight: Ethan 2026-12-24)
     const air = controls.air, rk = HERO ? 1 - smooth(air, 0.15, 0.9) : 1;
     const pk = photos === 2 && quality !== 'low' && style !== 'pixel' ? 1 : 0; PHOTO.value += Math.sign(pk - PHOTO.value) * Math.min(Math.abs(pk - PHOTO.value), dt * 1.5);   // the photographs fade in
-    const gk = light && pk && !env.night && !env.rain ? REAL.value : 0; GI.on.value += Math.sign(gk - GI.on.value) * Math.min(Math.abs(gk - GI.on.value), dt * 1.5);   // the light worked out beforehand (toon.js)
+    const gk = light && pk && !env.rain ? REAL.value : 0; GI.on.value += Math.sign(gk - GI.on.value) * Math.min(Math.abs(gk - GI.on.value), dt * 1.5);   // the light worked out beforehand (toon.js)
     if (rk !== realK && (Math.abs(rk - realK) > 0.01 || rk === 0 || rk === 1)) setReal(rk);
     scene.fog.density = dens * Math.pow(0.11 * THREE.MathUtils.clamp(420 / Math.max(camFar, 1), 0.08, 1), air) * (post.capture ? 0.3 : 1);
     const cl = (1 - smooth(camera.position.y, 150, 250) * smooth(air, 0, 0.3)) * (1 - REAL.value);   // (the natural sky draws its own)
@@ -497,15 +501,15 @@ async function boot() {
       .lerp(new THREE.Vector3(controls.orbit.tx, 0, controls.orbit.tz), air);
     const span = lerp(REAL.value > 0.5 ? 62 : 75, Math.min(260, controls.orbit.dist * 0.9), air);
     if (sc.right !== span) { sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.updateProjectionMatrix(); }
-    lightRight.crossVectors(SUN, new THREE.Vector3(0, 1, 0)).normalize(); lightUp.crossVectors(lightRight, SUN).normalize();
+    lightRight.crossVectors(lightDir, new THREE.Vector3(0, 1, 0)).normalize(); lightUp.crossVectors(lightRight, lightDir).normalize();
     // (the campus stands still, so its shadows are drawn again only when their box moves on, a couple of metres at a time:
     // that was half of every frame)
     const texel = (span * 2) / (sun.shadow.mapSize.x || 1024) * (air > 0 ? 1 : 64);
-    const a = Math.round(focus.dot(lightRight) / texel) * texel, b = Math.round(focus.dot(lightUp) / texel) * texel, c = focus.dot(SUN);
-    focus.copy(lightRight).multiplyScalar(a).addScaledVector(lightUp, b).addScaledVector(SUN, c);
-    sun.target.position.copy(focus); sun.position.copy(focus).addScaledVector(SUN, 200);
+    const a = Math.round(focus.dot(lightRight) / texel) * texel, b = Math.round(focus.dot(lightUp) / texel) * texel, c = focus.dot(lightDir);
+    focus.copy(lightRight).multiplyScalar(a).addScaledVector(lightUp, b).addScaledVector(lightDir, c);
+    sun.target.position.copy(focus); sun.position.copy(focus).addScaledVector(lightDir, 200);
     sun.target.updateMatrixWorld();
-    const key = `${focus.x.toFixed(2)}|${focus.y.toFixed(2)}|${focus.z.toFixed(2)}|${span.toFixed(1)}|${sun.shadow.map ? 1 : 0}|${scene.children.length}|${camera.layers.mask}`;
+    const key = `${focus.x.toFixed(2)}|${focus.y.toFixed(2)}|${focus.z.toFixed(2)}|${span.toFixed(1)}|${sun.shadow.map ? 1 : 0}|${scene.children.length}|${camera.layers.mask}|${nk > 0.5 ? 1 : 0}`;
     renderer.shadowMap.autoUpdate = false;
     if (key !== shadowKey || ++shadowAge > 40) { renderer.shadowMap.needsUpdate = true; shadowKey = key; shadowAge = 0; }
 
@@ -545,9 +549,9 @@ async function boot() {
       if (idle > 2.5) controls.autoRotate = true;
     }
     camera.updateMatrixWorld();                            // (this frame's view, not last frame's)
-    SUN_VIEW.value.copy(SUN).transformDirection(camera.matrixWorldInverse);
+    SUN_VIEW.value.copy(lightDir).transformDirection(camera.matrixWorldInverse);
     const focusZ = camera.position.distanceTo(_focus.set(controls.orbit.tx, 0, controls.orbit.tz));   // where the lens is sharp
-    post.render(scene, camera, fade, { night: env.night ? 1 : 0, wet: env.rain ? 1 : 0, real: REAL.value, sun: SUN, day: DAYLIGHT.value,
+    post.render(scene, camera, fade, { night: nk, wet: env.rain ? 1 : 0, real: REAL.value, sun: SUN, day: DAYLIGHT.value,
       fog: scene.fog.color, tilt, focus: focusZ, hazeFrom: focusZ * 0.9 * air,
       mist: HERO ? ISLAND_MIST : SLAB_MIST, lean: camera.layers.mask === 2 });   // (only layer 1: the particles)
   }
@@ -676,7 +680,7 @@ async function boot() {
   }
 
   // for testing in a hidden browser tab, where requestAnimationFrame may not run
-  window.__campus = { GI, sun, season: SEASON, THREE, renderer, scene, camera, controls, post, frame, rooms, applyQuality };
+  window.__campus = { NIGHT, applyLight, GI, sun, season: SEASON, THREE, renderer, scene, camera, controls, post, frame, rooms, applyQuality };
 
   if (params.get('room')) goToRoom(params.get('room'));
   if (params.get('view') === 'walk' && !params.get('room')) { controls.mode = 'walk'; controls.autoRotate = false; hud.setMode('walk'); }

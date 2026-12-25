@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { CREEK, creekAt, ISLAND, FIELDS } from './layout.js';
 import { distToLine, inPoly } from './geo.js';
 import { gbuffer, TOON, DAY, PIXEL, REAL } from './toon.js';
+import { DUSK } from './night.js';
 import { setBase, setWater } from './collide.js';
 import { SPOUTS } from './spouts.js';
 import { PT } from './island.js';
@@ -119,7 +120,8 @@ function grab(r) {
 const HEAD = `layout(location = 1) out highp vec4 gNormalDepth;
 uniform float uT, uDay, uPixel, uFogD; uniform sampler2D uN; uniform vec3 uSun, uFog; uniform vec4 uMe;
 varying vec3 vW;
-vec3 lightK(){ return mix(vec3(0.075, 0.1, 0.18), vec3(1.0, 0.95, 0.9), uDay); }
+${DUSK}
+vec3 lightK(){ return mix(vec3(0.17, 0.21, 0.33), vec3(1.0, 0.95, 0.9), uDay); }
 void finish(vec3 c, float a){
   float d = distance(cameraPosition, vW), f = 1.0 - exp(-d * d * uFogD * uFogD);
   gl_FragColor = vec4(mix(c, uFog, f), clamp(a, 0.0, 1.0)); gNormalDepth = vec4(0.0);
@@ -134,14 +136,14 @@ uniform float uReal, uNight, uRain, uGrab; uniform sampler2D tBack, tBackND; uni
 vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
 float lum(vec3 c){ return dot(c, vec3(0.3, 0.6, 0.1)); }
 // daylight on something white: in the shade, and what the sun adds
-vec3 shadeK(){ return mix(mix(vec3(0.30, 0.34, 0.39), vec3(0.42, 0.45, 0.48), uRain), vec3(0.03, 0.04, 0.075), uNight); }
-vec3 sunK(){ return mix(vec3(1.25, 0.98, 0.7) * (1.0 - uRain), vec3(0.03, 0.045, 0.08), uNight); }
+vec3 shadeK(){ return mix(mix(vec3(0.30, 0.34, 0.39), vec3(0.42, 0.45, 0.48), uRain), vec3(0.10, 0.125, 0.2), uNight); }
+vec3 sunK(){ return mix(vec3(1.25, 0.98, 0.7) * (1.0 - uRain), vec3(0.12, 0.15, 0.22), uNight); }
 vec3 sky(vec3 d){           // the sky dome's own colours (life.js), without its clouds
   float h = max(d.y, 0.0), sd = pow(max(dot(normalize(d.xz + 1e-4), normalize(uSun.xz)), 0.0), 3.0) * (1.0 - smoothstep(0.0, 0.55, h));
   vec3 c = mix(lin(vec3(0.90, 0.87, 0.80)), lin(vec3(0.66, 0.75, 0.82)), smoothstep(0.0, 0.26, h)); c = mix(c, lin(vec3(0.42, 0.56, 0.73)), smoothstep(0.2, 0.85, h));
   c = mix(c, lin(vec3(1.0, 0.87, 0.66)) * 1.25, sd * 0.8);
   c = mix(uFog, c, uReal); c = mix(c, mix(lin(vec3(0.72, 0.76, 0.8)), lin(vec3(0.55, 0.6, 0.66)), smoothstep(0.0, 0.8, h)), uRain * 0.85);
-  return mix(c, mix(lin(vec3(0.09, 0.12, 0.2)), lin(vec3(0.02, 0.035, 0.09)), smoothstep(0.0, 0.5, h)), uNight);
+  return mix(c, duskSky(vec3(d.x, h, d.z)), uNight);
 }
 vec3 toScreen(vec3 p){ vec4 q = projectionMatrix * viewMatrix * vec4(p, 1.0); return vec3(q.xy / q.w * 0.5 + 0.5, q.w); }     // where a point falls in the picture, and how deep
 vec3 fromScreen(vec2 uv, float d){ vec2 n = uv * 2.0 - 1.0; vec3 v = vec3((n.x + projectionMatrix[2][0]) / projectionMatrix[0][0], (n.y + projectionMatrix[2][1]) / projectionMatrix[1][1], -1.0) * d; return cameraPosition + v * mat3(viewMatrix); }
@@ -270,7 +272,7 @@ void main(){
   if (V.y < 0.0) N = -N;
   float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
   vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.02;
-  vec3 refl = mix(uFog, mix(vec3(0.02, 0.035, 0.09), vec3(0.42, 0.6, 0.78), uDay), smoothstep(0.0, 0.75, R.y));
+  vec3 refl = mix(uFog, mix(vec3(0.05, 0.075, 0.17), vec3(0.42, 0.6, 0.78), uDay), smoothstep(0.0, 0.75, R.y));
   vec3 col = mix(vec3(0.03, 0.42, 0.55) * lightK(), refl, clamp(F * 1.15, 0.0, 1.0));
   float alpha = mix(0.42, 0.98, F);
   // light through the ripples, wandering over the floor

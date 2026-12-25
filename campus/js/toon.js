@@ -9,6 +9,7 @@
 // Textures are painted on canvases at load, so the whole look downloads as code.
 
 import * as THREE from 'three';
+import { LAMP_FNS, ROOM_FNS, nightUniforms } from './night.js';
 import { QBOX, bedDist, lawnDist } from './layout.js';
 import { SNOW_GLSL, WINTER, SEASON } from './season.js';
 
@@ -92,7 +93,7 @@ export async function loadPhotos() {
 // gives where the branches and umbrellas let it in, and what the paving, the walls and the leaves throw back, from every
 // side, at 65 x 52 x 8 points 1.5 m apart (closer together near the ground). Each point holds the average light and which way
 // it mostly comes from, per colour. Read as one 3D texture, the three colours stacked. 0 = the plain sky light.
-export const GI = { on: { value: 0 }, tex: { value: null }, x0: -57.5, z0: -36, step: 1.5, nx: 65, nz: 52, rows: 8, top: 16 };
+export const GI = { k: { value: new THREE.Vector3(1, 1, 1) }, on: { value: 0 }, tex: { value: null }, x0: -57.5, z0: -36, step: 1.5, nx: 65, nz: 52, rows: 8, top: 16 };
 GI.set = (f32) => { const full = f32.length > 4, t = new THREE.Data3DTexture(Uint16Array.from(f32, (v) => THREE.DataUtils.toHalfFloat(v)), full ? GI.nx : 1, full ? GI.nz : 1, full ? GI.rows * 3 : 1);
   t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; GI.tex.value = t; };
 GI.set(new Float32Array(4));
@@ -103,14 +104,14 @@ export async function loadLight() {
   for (let i = 0; i < d.length; i += 4) { const a = (d[i] / 255) ** 2 * top; out[i] = a; for (let k = 1; k < 4; k++) out[i + k] = (d[i + k] / 127.5 - 1) * a; }
   GI.set(out);
 }
-const GI_FNS = `uniform highp sampler3D tGI; uniform float uGI;
+const GI_FNS = `uniform highp sampler3D tGI; uniform float uGI; uniform vec3 uGIK;
 float giOf(vec4 c, vec3 n){ return max(c.x + 2.0 * dot(c.yzw, n), c.x * 0.2); }
 vec3 giLight(vec3 was, vec3 p, vec3 n){
   if (uGI <= 0.0) return was;
   vec2 lo = p.xz - vec2(${GI.x0.toFixed(1)}, ${GI.z0.toFixed(1)}), hi = vec2(${((GI.nx - 1) * GI.step).toFixed(1)}, ${((GI.nz - 1) * GI.step).toFixed(1)}) - lo; float w = smoothstep(0.0, 4.0, min(min(lo.x, lo.y), min(hi.x, hi.y))) * (1.0 - smoothstep(14.0, 17.5, p.y)) * uGI;
   if (w <= 0.0) return was;
   vec3 q = p + n * 0.4; vec2 uv = ((q.xz - vec2(${GI.x0.toFixed(1)}, ${GI.z0.toFixed(1)})) / ${GI.step.toFixed(1)} + 0.5) / vec2(${GI.nx.toFixed(1)}, ${GI.nz.toFixed(1)}); float t = sqrt(clamp((q.y - 0.12) / 16.0, 0.0, 1.0)) * 7.0 + 0.5;
-  return mix(was, 3.14159 * vec3(giOf(texture(tGI, vec3(uv, t / 24.0)), n), giOf(texture(tGI, vec3(uv, (t + 8.0) / 24.0)), n), giOf(texture(tGI, vec3(uv, (t + 16.0) / 24.0)), n)), w);
+  return mix(was, uGIK * 3.14159 * vec3(giOf(texture(tGI, vec3(uv, t / 24.0)), n), giOf(texture(tGI, vec3(uv, (t + 8.0) / 24.0)), n), giOf(texture(tGI, vec3(uv, (t + 16.0) / 24.0)), n)), w);
 }
 `;
 export const PHOTO_FNS = `uniform float uPhoto;
@@ -205,7 +206,7 @@ export function gbuffer(mat, { noInk = false, ink = noInk ? 'none' : 'normal', p
     const real = hasNormal && /#include <lights_toon_pars_fragment>/.test(fs);
     if (n.startsWith('gFlat')) fs = fs.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  vec3 gFlat = normalize(normal);');
     if (streaks && real) fs = fs.replace('#include <normal_fragment_begin>', 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.042, 0.046), uReal);\n#include <normal_fragment_begin>');
-    if (emissiveByColor) fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= smoothstep(0.9, 1.0, vColor.r);');
+    if (emissiveByColor) fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  if (uNight > 0.0 && vColor.r > 0.9) totalEmissiveRadiance = roomGlow(vPaintPos, normalize(vPaintNrm)) * uNight * smoothstep(0.9, 1.0, vColor.r);');
     if (paint && hasNormal && /#include <project_vertex>/.test(s.vertexShader) && /#include <beginnormal_vertex>/.test(s.vertexShader)) {
       s.uniforms.tPaint = { value: paintTex() };
       s.vertexShader = 'varying vec3 vPaintPos;\nvarying vec3 vPaintNrm;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
@@ -222,7 +223,7 @@ export function gbuffer(mat, { noInk = false, ink = noInk ? 'none' : 'normal', p
       const ph = real && (wallPhoto || barkPhoto);
       if (ph) { s.uniforms.uPhoto = PHOTO; [s.uniforms.tPhC, s.uniforms.tPhN] = photo(ph); }
       if (real) {
-        s.uniforms.tGI = GI.tex; s.uniforms.uGI = GI.on;
+        s.uniforms.tGI = GI.tex; s.uniforms.uGI = GI.on; s.uniforms.uGIK = GI.k;
         s.uniforms.uReal = REAL; s.uniforms.tRelief = { value: reliefTex() };
         fs = GI_FNS + REAL_FNS + fs.replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n  #if defined(RE_IndirectDiffuse)\n  irradiance = giLight(irradiance, vPaintPos, inverseTransformDirection(geometryNormal, viewMatrix));\n  #endif')
           .replace('#include <gradientmap_pars_fragment>', RAMP(leaf))
@@ -307,13 +308,14 @@ export function gbuffer(mat, { noInk = false, ink = noInk ? 'none' : 'normal', p
     vec3 lightIn = reflectedLight.directDiffuse / max(diffuseColor.rgb, vec3(0.02));
     float fr = pow(1.0 - clamp(dot(normal, Vr), 0.0, 1.0), 5.0);
     vec3 Rw = inverseTransformDirection(reflect(-Vr, normal), viewMatrix);
-    vec3 skyR = mix(vec3(0.16, 0.15, 0.14), mix(vec3(0.95, 0.8, 0.62), vec3(0.42, 0.52, 0.66), smoothstep(0.1, 0.8, Rw.y)), smoothstep(-0.02, 0.14, Rw.y)) * mix(0.05, 1.0, uDay);
+    vec3 skyR = mix(vec3(0.16, 0.15, 0.14), mix(vec3(0.95, 0.8, 0.62), vec3(0.42, 0.52, 0.66), smoothstep(0.1, 0.8, Rw.y)), smoothstep(-0.02, 0.14, Rw.y));
+    skyR = mix(skyR, duskSky(Rw) * smoothstep(-0.05, 0.05, Rw.y), uNight);
     ${streaks ? `float sunR = pow(max(dot(reflect(-Vr, normal), uSunView), 0.0), 900.0);
     float hedge = texture2D(tPaint, vec2(atan(Rw.z, Rw.x) * 0.45, 0.3)).r * 0.5 - 0.12;                            // what stands across from it
-    skyR = mix(vec3(0.10, 0.11, 0.09) * mix(0.1, 1.0, uDay), skyR, smoothstep(hedge, hedge + 0.14, Rw.y));
+    skyR = mix(vec3(0.10, 0.11, 0.09) * mix(1.0, 0.3, uNight), skyR, smoothstep(hedge, hedge + 0.14, Rw.y));
     outgoingLight += skyR * (0.16 + 0.84 * fr) * uReal + vec3(1.0, 0.85, 0.6) * sunR * 7.0 * uDay * uReal;`
     : `float sp = pow(max(dot(normal, Hr), 0.0), ${shine.toFixed(1)});
-    outgoingLight += (lightIn * sp * ${(gloss * 1.6).toFixed(3)} + skyR * fr * ${(gloss * 1.2).toFixed(3)}) * uReal;`}
+    outgoingLight += ((lightIn * sp * (1.0 - uNight) + gLampSheen) * ${(gloss * 1.6).toFixed(3)} + skyR * fr * ${(gloss * 1.2).toFixed(3)}) * uReal;`}
   }` : ''}${rim ? `{
     vec3 Vv = normalize(vViewPosition);
     float ndv = clamp(dot(normal, Vv), 0.0, 1.0);
@@ -336,6 +338,11 @@ export function gbuffer(mat, { noInk = false, ink = noInk ? 'none' : 'normal', p
     outgoingLight = pow(gq, vec3(2.2));
   }
   #include <opaque_fragment>`);
+    }
+    if (real) {          // the lamps, at night (night.js)
+      Object.assign(s.uniforms, nightUniforms);
+      fs = LAMP_FNS + (emissiveByColor ? ROOM_FNS : '') + fs.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  if (uNight > 0.0) { vec3 vw = vViewPosition * mat3(viewMatrix); reflectedLight.directDiffuse += diffuseColor.rgb * lampLight(cameraPosition - vw, inverseTransformDirection(normal, viewMatrix), normalize(vw), ${shine.toFixed(1)}, ${leaf ? '1.0' : '0.0'}); }`);
     }
     s.fragmentShader = fs;
   };
@@ -610,16 +617,6 @@ export function makeTextures() {
   }, { repeat: [2.5, 2.5] });
 
   // Glass: sky-bright at the top, dark below, and an anime glint across it.
-  // What a lit classroom looks like through the glass at night: a warm room,
-  // a bright band of ceiling lights near the top, darker toward the sill.
-  T.glassNight = canvasTex(128, 256, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h);
-    gr.addColorStop(0, '#fff3cf'); gr.addColorStop(0.35, '#ffd28a'); gr.addColorStop(0.75, '#e79b4f'); gr.addColorStop(1, '#8a5530');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.fillStyle = 'rgba(255,255,240,0.9)'; g.fillRect(0, h * 0.08, w, 10);
-    g.fillStyle = 'rgba(70,40,25,0.35)'; for (let x = 6; x < w; x += 42) g.fillRect(x, h * 0.62, 26, h * 0.38);
-  }, { repeat: [1.6, 2.4] });
-
   T.glass = canvasTex(128, 256, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h);
     gr.addColorStop(0, '#9fc3dd'); gr.addColorStop(0.45, '#56738a'); gr.addColorStop(1, '#2f3f4d');
@@ -782,8 +779,7 @@ export function makeMaterials(T) {
     plaster: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true }), { smooth: true, relief: 0.1, wallPhoto: 'stucco' }),   // the cafeteria and the front office
     line: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true }), { detail: false }),
     chip: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true }), { detail: false, gloss: 0.03 }),   // loose bark (quad.js)
-    glass: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, map: T.glass,
-      emissive: new THREE.Color('#ffc98a'), emissiveMap: T.glassNight, emissiveIntensity: 0 }), { emissiveByColor: true, streaks: true, relief: 0 }),
+    glass: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, map: T.glass }), { emissiveByColor: true, streaks: true, relief: 0 }),
     // lamp heads and light fittings: unlit, and turned up at night so they bloom
     glow: gbuffer(new THREE.MeshBasicMaterial({ vertexColors: true }), { ink: 'none', paint: false }),
     louver: toon({ map: T.louver }),

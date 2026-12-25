@@ -1315,6 +1315,13 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     - Shadows are redrawn only when their box moves (or every 40 frames), not every frame: `shadowKey` in main.js. Shadow
       casters are double-sided, or light leaks in a saw-tooth where a roof meets a wall.
     - Frame time on Ethan's Mac: high ~17 ms, medium ~9, low ~4. The automatic step-down covers slower computers.
+  - **Night is the blue hour** (Ethan 2026-12-24: the old night was "太生硬太暗", the sky had no detail; night or dusk both fine).
+    `night.js` holds all of it: `duskSky` (blue overhead, pink where the sun went down in the south-west; also what windows, wet
+    ground and water mirror), `MOON`, `LAMPS` (every lamp in lights.js lights every surface near it, looked up from one small
+    texture, so there are no moving PointLights and no pools painted on the ground) and `ROOM_FNS` (a plain room seen through
+    each lit pane). The sky itself (stars, high cloud, moon) is in life.js. `applyLight()` in main.js eases it all by `nk`, 0 day to
+    1 night. The home page's island looks down, so there `aloft` keeps a deep, starry sky below the horizon for the words.
+    The quad ground's shader uses all 16 textures a shader may have: adding one more breaks it.
   - **B and R, close up** (same day: "按照片做窗框、百叶和接缝的凹凸，墙面保持光滑"). The helpers near the top of buildings.js, used
     while `DEEP` is on (B, its entry block, R, the cafeteria's quad side, the front office); other buildings keep the flat kit windows until their turn.
     - `courses()` lays precast panels with real joints between them: 3 cm deep (`G`), dark at the back, a sloping lower lip that
@@ -1366,10 +1373,8 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   - Default presentation: the island shown from the air, turning slowly, on a golden
     afternoon. Night and rain (the owner's earlier night-rain diorama) are one
     key away: Day/Night (N) and Rain (R), saved in localStorage
-    `wilcox-campus-sky2` only when the viewer picks them. Night = lit windows
-    (glass panes whose vertex colour is pure white glow: `emissiveByColor`),
-    the 'glow' material, additive light pools under every entry in lights.js,
-    8 real PointLights moved to the lamps nearest you, a starry sky. Rain =
+    `wilcox-campus-sky2` only when the viewer picks them. Night is described under **Night is the
+    blue hour** below. Rain =
     GPU streaks + ripples (ink mode 'add': they write zero to the G-buffer) and
     screen-space reflections on wet ground in post.js (near ground only).
   - Keys: WASD, Shift, Space jump, F fly, 1–6 viewpoints, P style, N night, R rain, M map, H hide UI.

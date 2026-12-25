@@ -124,14 +124,14 @@ void main(){
   }
   // by day the ground's underside fades into the mist: the island's rock only toward its tip, the ordinary map's
   // slab right under the ground (mist: from, to, how much)
-  if (ink > 0.0 && night < 0.5) {
+  if (ink > 0.0 && night < 1.0) {
     float dz = abs(texture2D(tND, vUv).a);
     if (dz < 3000.0) {
       float wy = (viewInv * vec4(viewPos(vUv, dz), 1.0)).y;
       // (the stored depth is half-float: ~1 part in 1000, so leave that much slack
       // below the ground or distant ground would flicker into the mist)
       float slack = dz * 0.0025;
-      col = mix(col, fogCol, smoothstep(mist.x - slack, mist.y - slack, wy) * mist.z);
+      col = mix(col, fogCol, smoothstep(mist.x - slack, mist.y - slack, wy) * mist.z * (1.0 - night));
     }
   }
   if (useBloom > 0.5) col += texture2D(tBloom, vUv).rgb * bloomK;
@@ -152,7 +152,7 @@ void main(){
     // natural look: film's curve (deep shadows, highlights that roll off instead of clipping), warm lights, neutral shade
     vec3 f = film * mix(0.86, 0.95, night);
     float l0 = dot(f, vec3(0.299, 0.587, 0.114));
-    f = mix(vec3(l0), f, 1.06) * mix(vec3(0.93, 0.98, 1.08), vec3(1.04, 1.0, 0.94), smoothstep(0.02, 0.5, l0));
+    f = mix(vec3(l0), f, 1.1 - 0.2 * night * (1.0 - smoothstep(0.08, 0.5, l0))) * mix(vec3(0.93, 0.98, 1.08), vec3(1.04, 1.0, 0.94), smoothstep(0.02, 0.5, l0));
     f = clamp((f * (2.51 * f + 0.03)) / (f * (2.43 * f + 0.59) + 0.14), 0.0, 1.0);
     f *= 1.0 - dot(q, q) * 0.38 * vig;
     col = mix(col, f, real);
@@ -325,8 +325,8 @@ export class Post {
     const u0 = this.comp.uniforms;
     u0.wet.value = this.quality === 'low' ? 0 : env.wet || 0;
     u0.night.value = env.night || 0;
-    u0.bloomK.value = env.night ? 0.95 : 0.55 - 0.3 * (env.real ?? 1);
-    const thr = env.night ? 0.55 : 0.8 + 0.5 * (env.real ?? 1); this.bright.uniforms.thresh.value = thr;
+    u0.bloomK.value = THREE.MathUtils.lerp(0.55 - 0.3 * (env.real ?? 1), 0.6, env.night || 0);
+    const thr = THREE.MathUtils.lerp(0.8 + 0.5 * (env.real ?? 1), 0.85, env.night || 0); this.bright.uniforms.thresh.value = thr;
     // this frame's camera, not last frame's: the renderer only refreshes the
     // matrices inside render(), and anything rebuilt from depth (the mist
     // under the model, the haze, reflections) must use the same camera the
@@ -381,7 +381,7 @@ export class Post {
     }
     u.fogCol.value.copy(env.fog || u.fogCol.value);
     // tilt-shift: a blurred quarter-size copy of the picture to fade into
-    u.tiltK.value = this.inkOn && !this.pixel && !this.capture ? (env.tilt || 0) * (env.night ? 0.6 : 1) * (1 - 0.55 * real) : 0;
+    u.tiltK.value = this.inkOn && !this.pixel && !this.capture ? (env.tilt || 0) * (1 - 0.4 * (env.night || 0)) * (1 - 0.55 * real) : 0;
     u.focusZ.value = env.focus || 1000;
     if (env.mist) u.mist.value.fromArray(env.mist);
     u.hazeFrom.value = env.hazeFrom || 0;
