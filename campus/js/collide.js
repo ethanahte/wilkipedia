@@ -62,7 +62,7 @@ export const waterAt = (x, z, y = 0) => water(x, z, y);      // the water's surf
 
 // ── floors: flat tops from the merged meshes, in 2 m cells ──
 const FC = 2, floors = new Map(), tri = [];
-const SOLID = new Set(['flat', 'stucco', 'panel', 'plaster', 'pine', 'roof', 'metal', 'solar', 'siding', 'mosaic', 'bark', 'coat', 'steel']);
+const SOLID = new Set(['flat', 'conc', 'stucco', 'panel', 'plaster', 'pine', 'roof', 'metal', 'solar', 'siding', 'mosaic', 'bark', 'coat', 'steel']);
 const WALLS = new Set([...SOLID, 'glass', 'louver', 'brick', 'fence']);
 const ceils = new Map(), under = [];       // undersides, stored like the floors
 const walls = new Map(), seg = [];         // ax, az, bx, bz, foot, top — by the same 2 m cells

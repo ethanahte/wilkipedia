@@ -433,22 +433,21 @@ function totem(W, x, z, R) {
 // The flower bed on the quad side of B's entry block (layout.js B_BED): mulch at grade, the totems
 // in its north end, blue-green euphorbias, feather grass, orange poppies, a red-leaf shrub, dark flax.
 export function bEntryBed(W) {
-  const R = rng(614), P = ensureCCW(B_BED.poly);
-  W.prism('flat', P, 0, 0.07, soil, { top: true, topMat: 'flat', topCol: soil });
+  const R = rng(614), P = ensureCCW(B_BED.poly);                    // (its bark: ground.js)
   for (const [x, z] of B_BED.totems) totem(W, x, z, R);
   // red-leaf trees: bigger and taller than first drawn (Ethan; IMG_2372, IMG_2374)
   const RED = [color('#8e2f33'), color('#9c3a34'), color('#7a2a33')];
   // (set clear of B's wall, the AC shaft and the totems, so no leaves cut through them)
-  youngTree(W, -52.0, -20.4, R, { h: 3.6, rx: 1.0, stake: false, y: 0.07, cols: RED }); addCircle(-52.0, -20.4, 0.15);
-  youngTree(W, -51.8, -16.4, R, { h: 3.3, rx: 1.0, stake: false, y: 0.07, cols: RED }); addCircle(-51.8, -16.4, 0.15);
+  youngTree(W, -52.0, -20.4, R, { h: 3.6, rx: 1.0, stake: false, y: 0, cols: RED }); addCircle(-52.0, -20.4, 0.15);
+  youngTree(W, -51.8, -16.4, R, { h: 3.3, rx: 1.0, stake: false, y: 0, cols: RED }); addCircle(-51.8, -16.4, 0.15);
   bedFill(W, P, R, 110, (x, z) => {
     if (B_BED.totems.some(([a, b]) => Math.hypot(a - x, b - z) < 0.45)) return;
     const r = R();
-    if (r < 0.3) shrub(W, x, z, R, { y: 0.07, s: 0.8 + R() * 0.5, cols: EUPHORBIA });
-    else if (r < 0.66) grassTuft(W, x, z, R, { y: 0.07, h: 0.75, cols: FEATHER });
+    if (r < 0.3) shrub(W, x, z, R, { y: 0, s: 0.8 + R() * 0.5, cols: EUPHORBIA });
+    else if (r < 0.66) grassTuft(W, x, z, R, { y: 0, h: 0.75, cols: FEATHER });
     else if (r < 0.84) poppies(W, x, z, R);
-    else if (x < -52) flax(W, x, z, R, { y: 0.07, h: 1.2 });
-    else shrub(W, x, z, R, { y: 0.07, s: 0.6, cols: G.leaf });
+    else if (x < -52) flax(W, x, z, R, { y: 0, h: 1.2 });
+    else shrub(W, x, z, R, { y: 0, s: 0.6, cols: G.leaf });
   });
 }
 
@@ -510,15 +509,14 @@ function bQuadBeds(W) {
   const R = rng(615);
   for (const bed of B_QUAD.beds) {
     const P = ensureCCW(bed.poly);
-    W.prism('flat', P, 0, 0.07, soil, { top: true, topMat: 'flat', topCol: soil });
-    for (const [x, z] of bed.trees) { crapeMyrtle(W, x, z, R, { h: 4.4, y: 0.07 }); addCircle(x, z, 0.2); }
+    for (const [x, z] of bed.trees) { crapeMyrtle(W, x, z, R, { h: 4.4, y: 0 }); addCircle(x, z, 0.2); }
     bedFill(W, P, R, 60, (x, z) => {
       if (x < -54.0 || bed.trees.some(([a, b]) => Math.hypot(a - x, b - z) < 0.6)) return;
       const r = R();
-      if (r < 0.3) flax(W, x, z, R, { y: 0.07, h: 1.1 + R() * 0.5 });
-      else if (r < 0.62) grassTuft(W, x, z, R, { y: 0.07, h: 0.75, cols: FEATHER });
-      else if (r < 0.82) roseBush(W, x, z, R, color('#f2c21b'), 0.07);
-      else shrub(W, x, z, R, { y: 0.07, s: 0.7, cols: G.leaf });
+      if (r < 0.3) flax(W, x, z, R, { y: 0, h: 1.1 + R() * 0.5 });
+      else if (r < 0.62) grassTuft(W, x, z, R, { y: 0, h: 0.75, cols: FEATHER });
+      else if (r < 0.82) roseBush(W, x, z, R, color('#f2c21b'), 0);
+      else shrub(W, x, z, R, { y: 0, s: 0.7, cols: G.leaf });
     });
   }
   for (const [x, z, rot] of B_QUAD.benches) bench(W, x, z, rot);

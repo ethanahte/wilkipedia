@@ -1296,12 +1296,17 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     - The cedar follows IMG_2332–2341: a double stem with a seam, two big low limbs, ragged tiers of needle boughs, roots.
       Tables, chairs and umbrellas follow IMG_2334/2336/2339 (umbrellas are nearly flat discs, dark above and pale below);
       B's canopy IMG_2391 (corrugated deck, cream beams, dark H-posts); the cafeteria walk IMG_2363/2367.
-    - **Photographed materials** (`campus/tex/`, 2.4 MB, 1024 px; Ethan approved these five on 2026-12-24): Poly Haven, CC0:
+    - **Photographed materials** (`campus/tex/`, 1024 px; 3.5 MB with the two added later the same day): Poly Haven, CC0:
       concrete_floor_worn_001 (paving), white_stucco (`plaster`: cafeteria, front office, yard walls), pine_bark (`pine`: cedar and
       conifers), japanese_zelkova_bark (`bark`: other trees), clean_asphalt. Credited on the Credits page. `photo()` /
       `loadPhotos()` / `PHOTO` in toon.js: each picture is used as a ratio to its own average, so colours stay the school's.
-      Fetched after the campus is up, on the home page only when someone flies in, never on Low or in pixel style. Ask him
-      before downloading any more.
+      Fetched after the campus is up, on the home page only when someone flies in, never on Low or in pixel style.
+      Then Ethan: free textures "很好用… 能不能下载更多的", so more CC0 ones from Poly Haven or ambientCG are welcome (tell him which, credit
+      them, keep the total small). Added: `grass` (ambientCG Grass004: every lawn, in `groundDetail`) and `rock` (Poly Haven
+      rock_face_03: the solid island's underside, over its drawn beds, in `rockMat`). `conc` is the poured-concrete material (stage, lamp bases).
+    - **Fine relief everywhere** (same day: his reference is "凹凸有致… 细节多"): every photo comes with its normal map, and small things are
+      real geometry from his photos: the stage steps' four grip grooves, its bent-pipe handrails with a loop at each end, the coping
+      and seam on its two blocks, the pour joints in its wall (IMG_2330), the collar at each lamp's foot (IMG_2335).
     - He turned down photo textures for two things. **Mulch** isn't powder: it's `mulchTex()`, long chunky torn strips (IMG_2334),
       plus loose ones as geometry (`chips` in quad.js, none in winter). **B, R and the library** are smooth painted precast with no
       grain (IMG_2342, 2377, 2385): `panel` (nothing drawn on it; reveals are `line` strips) and `stucco` (B's kit walls, a reveal
@@ -1309,16 +1314,21 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     - Shadows are redrawn only when their box moves (or every 40 frames), not every frame: `shadowKey` in main.js. Shadow
       casters are double-sided, or light leaks in a saw-tooth where a roof meets a wall.
     - Frame time on Ethan's Mac: high ~17 ms, medium ~9, low ~4. The automatic step-down covers slower computers.
-  - **The showcase patch round the cedar** (Ethan 2026-12-24: "先做广场样板… 其他地方先不动"): 17 m round the tree taken much further than
-    the rest, to see if he likes it before it spreads. Everything in it is from IMG_2332–2340.
-    - Light: `campus/light/summer.bin` / `winter.bin` (80 KB each), the sky and bounced light at 6,728 points, read by `GI` in
-      toon.js in place of the plain sky light (by day, dry, High and Medium, natural style; eased in like the photographs). Made
-      by `python3 tools/bake_light.py`, then `bake()` on the page: run it again for both when something big near the cedar moves.
-    - Ground: `HOLES` (layout.js) are cut out of every ground mesh (`groundDetail`, at most 8), and `bed()` in ground.js lays the bark
-      in them: 5 cm down in the young trees' beds, heaped 17 cm toward the cedar's trunk (`cedarMound`, walked on too).
-      The `zone` part of `groundDetail` has broom lines, slabs a hair out of level, eased joints, dirt off the beds.
-    - `quadwear.js`: the slab's cut edge, hairline cracks, gum, dry leaves, the steel cover, grey cans with their bags, the painted
-      table with its worn paint, the chain. Its random numbers are its own. In winter only the edges, table, cans and chain show.
+  - **The quad's ground, close up** (Ethan 2026-12-24: first a sample round the cedar, then "铺到整个广场… 不动其他楼"). Everything in it is
+    from his photos (IMG_2330–2340, 2349–2352, 2366, 2386). The quad really is flat: only the beds and the two lawns have relief.
+    - Light: `campus/light/summer.bin` / `winter.bin` (325 KB each, one is fetched), the sky and bounced light at 65 × 52 × 8 points, read
+      by `GI` in toon.js in place of the plain sky light (by day, dry, High and Medium, natural style). Made by
+      `python3 tools/bake_light.py`, then `bake()` on the page (minutes each): run it for both when something big on the quad moves. Points
+      inside buildings take their neighbours' light. A file whose size doesn't match `GI`'s grid is ignored.
+    - Beds are cut out of the paving by `bedMap()` in toon.js, a small distance texture over `QBOX`: `HOLES` (round: the cedar's, every young
+      tree's, the lawn trees') and `BED_POLYS` (R's Toblerone, B's entry bed, the two along B), all in layout.js. `bed()` / `barkPoly()` in
+      ground.js lay the bark a few cm down, heaped inside; add a bed to those lists and it gets its hole, edge, bark, strips and leaves.
+      Beds north of z −12 are 1.5 m across the radius and full of groundcover (IMG_2366).
+    - `groundDetail`'s `zone` (the whole quad layer) has broom lines, slabs a hair out of level, eased joints, dirt off beds and lawns. The
+      stage's top is the same concrete.
+    - `quadwear.js`: the slab's cut edge, hairline cracks, gum, dry leaves, the steel cover, the grey and dark cans with their bags (`brute()`,
+      now every can on the quad), the painted table and its chain. `paved()` says where wear may lie. Its random numbers are its own. In
+      winter only the edges, table, cans and chain show.
   - **Hero performance** (Ethan 2026-12-13: slow on Chromebooks; "优化… not get rid of any features"). Nothing is
     removed. While the camera sees only the particles (`lean` in post.render: layer mask 2), the composite skips the
     outlines, haze, mist and sunbeam passes: measured by day and night from all round, they change no pixel there.

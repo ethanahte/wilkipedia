@@ -9,13 +9,13 @@
 // shows; green picnic tables, the one red/yellow/blue table; black lamp posts
 // on concrete bases; trash cans.
 
-import { color, rng, inPoly, ensureCCW } from './geo.js';
+import { color, rng, inPoly } from './geo.js';
 import * as THREE from 'three';
-import { STAGE, CEDAR, R_FRONT, CEDAR_PICNIC, CEDAR_CANS, CEDAR_TABLES, CEDAR_TREES, QUAD_SPOTS, LAWN_TREES, LAMPS, PICNIC, PICNIC_COLOR, PICNIC_LIB, lawnHeight, cedarMound } from './layout.js';
-import { wear, brute, paintedTable, chain, inZone } from './quadwear.js';
+import { STAGE, CEDAR, R_FRONT, CEDAR_PICNIC, CEDAR_CANS, CEDAR_TABLES, CEDAR_TREES, QUAD_SPOTS, LAWN_TREES, LAMPS, PICNIC, PICNIC_COLOR, PICNIC_LIB, lawnHeight, cedarMound, HOLES, BED_POLYS, R_BED, isTreeSpot, holeY, polyBedY } from './layout.js';
+import { wear, brute, paintedTable, chain } from './quadwear.js';
 import { canvasTex, decalMat } from './toon.js';
 import { cedar, groundcover, youngTree, crapeMyrtle, grassTuft, shrub, shadeTree, flax, G } from './nature.js';
-import { addCircle, addOBB, addBox, addHeight, addPoly } from './collide.js';
+import { addCircle, addOBB, addBox, addHeight } from './collide.js';
 import { LIGHTS } from './lights.js';
 import { WINTER } from './season.js';
 
@@ -24,18 +24,19 @@ const concrete = color('#d9d5cd'), concreteDark = color('#c4bfb6'), black = colo
   GRASS = ['#8a9a5c', '#9aa465', '#7f8f55', '#a8a06a'].map(color), POPPY = [color('#f29a1d'), color('#f5b52a')],
   AUTUMN = ['#c9a13a', '#d98a32', '#9aa03e', '#c0702f'].map(color),
   RED_TIPS = ['#8e3a33', '#7a4a3a', '#5f6b3a', '#a0473c'].map(color),
-  green = color('#3f7d4f'), greenDark = color('#2f5f3c'), galv = color('#a9aeb3'), lampLight = color('#fff4cf');
+  C_SEAM = color('#6d6961'), green = color('#3f7d4f'), greenDark = color('#2f5f3c'), galv = color('#a9aeb3'), lampLight = color('#fff4cf');
 
 export const STAIR_A = Math.PI / 2;   // the south stair, in the very middle of the curve (Ethan)
 
 // Loose strips of bark lying on a bed, and the few that get kicked out over the paving (IMG_2334).
-function chips(W, x, z, R0, n) {
-  let sd = 4242; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+function chips(W, x, z, R0, n, yAt = cedarMound, bare = 0.9, poly = null) {
+  let sd = 4242 + Math.abs(Math.round(x * 97 + z * 61)); const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
   const cols = ['#a8774c', '#8f5f3d', '#c29a6c', '#6f452e', '#b58a60', '#9c8570'].map(color), pos = [], nor = [], col = [];
   if (WINTER) return;                                                                     // (under the snow)
   for (let i = 0; i < n; i++) {
-    const out = i % 14 === 0, a = r() * 6.283, d = out ? R0 + r() * r() * 1.3 : 0.9 + Math.sqrt(r()) * (R0 - 0.95), cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d;
-    const L = 0.025 + r() * 0.05, w = 0.005 + r() * 0.009, t = 0.003 + r() * 0.004, b = r() * 6.283, tilt = (r() - 0.5) * (out ? 0.05 : 0.5), ux = Math.cos(b), uz = Math.sin(b), y = 0.026 + cedarMound(cx, cz) + Math.abs(tilt) * L + r() * (out ? 0 : 0.008);
+    const out = !poly && i % 14 === 0, a = r() * 6.283, d = out ? R0 + r() * r() * 1.3 : bare + Math.sqrt(r()) * (R0 - bare - 0.05), cx = poly ? x + r() * poly.w : x + Math.cos(a) * d, cz = poly ? z + r() * poly.d : z + Math.sin(a) * d;
+    if (poly && !inPoly(cx, cz, poly.P)) continue;
+    const L = 0.025 + r() * 0.05, w = 0.005 + r() * 0.009, t = 0.003 + r() * 0.004, b = r() * 6.283, tilt = (r() - 0.5) * (out ? 0.05 : 0.5), ux = Math.cos(b), uz = Math.sin(b), y = 0.026 + (out ? 0 : yAt(cx, cz)) + Math.abs(tilt) * L + r() * (out ? 0 : 0.008);
     const P = (l, s, h) => [cx + ux * l - uz * s, y + h + tilt * l, cz + uz * l + ux * s], c = cols[(r() * 6) | 0].clone().multiplyScalar(0.8 + r() * 0.35);
     const T = [P(-L, -w * 0.4, t), P(-L * 0.6, -w, t), P(L * 0.7, -w * 0.9, t), P(L, w * 0.3, t), P(L * 0.5, w, t), P(-L * 0.8, w * 0.8, t)], up = [-ux * tilt, 1, -uz * tilt];
     for (let k = 1; k < 5; k++) { pos.push(T[0], T[k + 1], T[k]); nor.push(up, up, up); col.push(c, c, c); }
@@ -54,6 +55,8 @@ export function buildQuad(W, decals) {
   cedar(W, CEDAR.x, CEDAR.z, R);
   addCircle(CEDAR.x, CEDAR.z, 0.9);
   chips(W, CEDAR.x, CEDAR.z, CEDAR.bed, 1500);
+  HOLES.slice(1).forEach((h) => chips(W, h[0], h[1], h[2], h[2] > 1 ? 80 : 30, (x, z) => holeY(h, x, z) - 0.02, 0.12));
+  for (const P of BED_POLYS) { const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), x = Math.min(...xs), z = Math.min(...zs), w = Math.max(...xs) - x, d = Math.max(...zs) - z; chips(W, x, z, 1, w * d * 7, (a, b) => polyBedY(a, b) - 0.02, 0, { P, w, d }); }
   wear(W);
   for (const [x, z, rot, kind] of CEDAR_PICNIC) {
     if (kind === 'blue') picnic(W, x, z, rot, color('#7fb2de'), color('#7fb2de'), color('#7fb2de'), color('#5f93c4'));
@@ -66,12 +69,11 @@ export function buildQuad(W, decals) {
 
   // trees and umbrella tables where the satellite shows them
   QUAD_SPOTS.forEach(([x, z], i) => {
-    const nearCedar = Math.hypot(x, z - 8.5) < 12 && z > 7;
-    if (!nearCedar && (i % 5 === 0 || i % 5 === 2 || i % 5 === 3)) {
+    if (isTreeSpot(x, z, i)) {
       youngTree(W, x, z, R, { h: 4.2 + R() * 1.4, stake: R() < 0.6, y: lawnHeight(x, z) });
       addCircle(x, z, 0.25);
       // near the cafeteria the beds are planted with low groundcover (IMG_2362, IMG_2366)
-      if (z < -12) groundcover(W, x, z, 1.25, G.leaf[i % 4]);
+      if (z < -12) groundcover(W, x, z, 1.3, G.leaf[i % 4], { y: 0.03, n: 230, size: 0.3 });
     } else umbrellaTable(W, x, z, R);
   });
   for (const [x, z] of LAWN_TREES) { youngTree(W, x, z, R, { h: 4.6 + R(), stake: true, y: lawnHeight(x, z) }); addCircle(x, z, 0.25); }   // up on the lawn's mound
@@ -84,7 +86,7 @@ export function buildQuad(W, decals) {
   LAMPS.forEach(([x, z], i) => lamp(W, decals, x, z, i, R));
   for (const [x, z] of LAMPS) LIGHTS.push([x, z, 4.6, 6.5]);
   W.bevel = false;
-  [[-24, -1], [-9, -4], [18, 12], [-29, 18], [5, -17], [-36, -8], [23, 26]].forEach(([x, z]) => trash(W, x, z, R));
+  [[-24, -1], [-9, -4], [18, 12], [-29, 18], [5, -17], [-36, -8], [23, 26]].forEach(([x, z]) => can(W, x, z, color('#3c4247')));
 }
 
 function stage(W, R) {
@@ -104,35 +106,42 @@ function stage(W, R) {
   // the platform, and the low wall round its curve with an opening onto the landing
   const plat = [];
   for (let i = 0; i <= 40; i++) { const a = (Math.PI * i) / 40; plat.push([cx + Math.cos(a) * (r - T), cz + Math.sin(a) * (r - T)]); }
-  W.prism('flat', plat, 0, h, stageTop, { walls: false });
-  W.ring('flat', cx, cz, r - T, r, 0, h + WALL, concrete, 22, 0, A - gap);
-  W.ring('flat', cx, cz, r - T, r, 0, h + WALL, concrete, 22, A + gap, Math.PI);
-  W.ring('flat', cx, cz, r - T, r, 0, h, stageTop, 3, A - gap, A + gap);
+  W.prism('conc', plat, 0, h, stageTop, { walls: false });
+  W.ring('conc', cx, cz, r - T, r, 0, h + WALL, concrete, 22, 0, A - gap);
+  W.ring('conc', cx, cz, r - T, r, 0, h + WALL, concrete, 22, A + gap, Math.PI);
+  W.ring('conc', cx, cz, r - T, r, 0, h, stageTop, 3, A - gap, A + gap);
   // close the wall's two ends at the opening (ring() leaves its ends open)
-  W.quad('flat', P(r - T, A - gap, h), P(r, A - gap, h), P(r, A - gap, h + WALL), P(r - T, A - gap, h + WALL), concrete);
-  W.quad('flat', P(r, A + gap, h), P(r - T, A + gap, h), P(r - T, A + gap, h + WALL), P(r, A + gap, h + WALL), concrete);
+  W.quad('conc', P(r - T, A - gap, h), P(r, A - gap, h), P(r, A - gap, h + WALL), P(r - T, A - gap, h + WALL), concrete);
+  W.quad('conc', P(r, A + gap, h), P(r - T, A + gap, h), P(r - T, A + gap, h + WALL), P(r, A + gap, h + WALL), concrete);
   // square concrete blocks at both ends of the long steps, as tall as the wall
-  for (const s of [-1, 1]) W.slab('flat', cx + (s > 0 ? r - 1.2 : -r), cz - 1.2, cx + (s > 0 ? r : -r + 1.2), cz, 0, h + WALL, concreteDark);
+  // (IMG_2330: a thick coping on each, standing a little proud over a seam)
+  for (const s of [-1, 1]) {
+    const a = cx + (s > 0 ? r - 1.2 : -r), b = a + 1.2, y = h + WALL;
+    W.slab('conc', a + 0.03, cz - 1.17, b - 0.03, cz + 0.05, 0, y - 0.17, concreteDark); W.slab('line', a + 0.045, cz - 1.155, b - 0.045, cz + 0.04, y - 0.17, y - 0.155, C_SEAM); W.slab('conc', a, cz - 1.2, b, cz + 0.05, y - 0.155, y, concreteDark);
+  }
+  // the joints in the curved wall, where one pour met the next
+  for (let k = 1; k < 10; k++) { const a = (Math.PI * k) / 10; if (Math.abs(a - A) < gap + 0.05) continue; W.with(cx + Math.cos(a) * (r - T / 2), 0, cz + Math.sin(a) * (r - T / 2), -a, () => W.box('line', 0, (h + WALL + 0.003) / 2, 0, T + 0.008, h + WALL + 0.003, 0.012, C_SEAM)); }
   // three long steps between them, a dark strip on each nosing
   for (let i = 0; i < 3; i++) {
     const z0 = cz - 1.2 + i * 0.4, y = (h / 3) * (i + 1);
-    W.slab('flat', cx - r + 1.2, z0, cx + r - 1.2, cz, 0, y, concrete);
-    W.slab('flat', cx - r + 1.2, z0, cx + r - 1.2, z0 + 0.06, y, y + 0.004, nosing);
+    W.slab('conc', cx - r + 1.2, z0, cx + r - 1.2, cz, 0, y, concrete);
+    // four grooves along each nosing for grip (IMG_2330): a dark strip with fine ribs of concrete standing in it
+    W.slab('line', cx - r + 1.2, z0 + 0.03, cx + r - 1.2, z0 + 0.125, y, y + 0.002, nosing);
+    for (let k = 0; k < 5; k++) W.slab('conc', cx - r + 1.2, z0 + 0.02 + k * 0.0235, cx + r - 1.2, z0 + 0.0335 + k * 0.0235, y, y + 0.009, concrete);
   }
   // two handrails down them beside the east block (IMG_2328, IMG_2330)
   for (const x of [cx + r - 1.9, cx + r - 3.3]) {
-    W.rod('flat', [x, 0.9, cz - 1.6], [x, 0.9, cz - 1.25], 0.05, galv);
-    W.rod('flat', [x, 0.9, cz - 1.25], [x, h + 0.9, cz + 0.05], 0.05, galv);
-    W.rod('flat', [x, h + 0.9, cz + 0.05], [x, h + 0.9, cz + 0.4], 0.05, galv);
-    for (const [z, y] of [[cz - 1.6, 0], [cz + 0.4, h]]) W.cyl('flat', x, y, z, 0.03, 0.03, 0.9, 6, galv);
+    // one bent pipe: at each end it runs on level past its post, turns down and comes back to it (IMG_2330)
+    const lo = cz - 1.45, hi = cz + 0.25, y0 = 0.9, y1 = h + 0.9, L = 0.34, D = 0.27, q = 0.07;
+    const loop = (z, y, s) => [[x, y, z + s * (L - q)], [x, y - 0.02, z + s * (L - 0.02)], [x, y - q, z + s * L], [x, y - D + q, z + s * L], [x, y - D + 0.02, z + s * (L - 0.02)], [x, y - D, z + s * (L - q)], [x, y - D, z]];
+    bent(W, [...loop(lo, y0, -1).reverse(), [x, y0, lo - 0.05], [x, y0 + 0.02, lo + 0.05], [x, y1 - 0.02, hi - 0.05], [x, y1, hi + 0.05], ...loop(hi, y1, 1)], 0.05, galv);
+    for (const [z, y] of [[lo, 0], [hi, h]]) { W.cyl('steel', x, y, z, 0.022, 0.022, 0.89, 12, galv); W.cyl('steel', x, y, z, 0.034, 0.03, 0.012, 12, galv); }
     addBox(x - 0.05, cz - 1.6, x + 0.05, cz + 0.4);
   }
-  // galvanised trash cans in front of the blocks
+  // the dark cans with their clear bags in front of the blocks (IMG_2330)
   for (const s of [-1, 1]) {
     const x = cx + s * (r - 0.6), z = cz - 1.8;
-    W.cyl('flat', x, 0, z, 0.3, 0.32, 0.9, 12, galv);
-    W.cyl('flat', x, 0.9, z, 0.33, 0.33, 0.05, 12, galv);
-    addCircle(x, z, 0.36, 0.95);
+    can(W, x, z, color('#3c4247'));
   }
 
   // the ramp round the east half, with a low lip wall along its outside; its top
@@ -140,38 +149,39 @@ function stage(W, R) {
   const m = 40, aEnd = A + gap;
   for (let i = 0; i < m; i++) {
     const t0 = (aEnd * i) / m, t1 = (aEnd * (i + 1)) / m, y0 = Math.max(0.012, rampY(t0)), y1 = Math.max(0.012, rampY(t1));
-    W.quad('flat', P(r, t0, y0), P(r, t1, y1), P(ring, t1, y1), P(ring, t0, y0), concrete);
+    // (one smooth slope, not forty facets)
+    for (let k = 0; k < 5; k++) { const U = [0, 1, 0], a = t0 + (t1 - t0) * k / 5, b = t0 + (t1 - t0) * (k + 1) / 5, ya = Math.max(0.012, rampY(a)), yb = Math.max(0.012, rampY(b)); W.tris('conc', [P(r, a, ya), P(r, b, yb), P(ring, b, yb), P(r, a, ya), P(ring, b, yb), P(ring, a, ya)], [U, U, U, U, U, U], null, concrete); }
     if (eastCheek((t0 + t1) / 2, lip)) continue;
     const l0 = lipY(t0), l1 = lipY(t1);
-    W.quad('flat', P(ring, t0, l0), P(ring, t1, l1), P(lip, t1, l1), P(lip, t0, l0), concrete);
-    W.quad('flat', P(lip, t0, 0), P(lip, t0, l0), P(lip, t1, l1), P(lip, t1, 0), concreteDark);
-    W.quad('flat', P(ring, t0, y0), P(ring, t1, y1), P(ring, t1, l1), P(ring, t0, l0), concrete);
+    W.quad('conc', P(ring, t0, l0), P(ring, t1, l1), P(lip, t1, l1), P(lip, t0, l0), concrete);
+    W.quad('conc', P(lip, t0, 0), P(lip, t0, l0), P(lip, t1, l1), P(lip, t1, 0), concreteDark);
+    W.quad('conc', P(ring, t0, y0), P(ring, t1, y1), P(ring, t1, l1), P(ring, t0, l0), concrete);
   }
   // the east bed's end: a low wall along the stage's straight edge, in line with
   // the long steps and facing the quad, closing the bed and the lip (Ethan)
   const endT = 0.35;
-  W.slab('flat', cx + ring, cz - endT, cx + plant, cz, 0, lipY(0), concrete);
+  W.slab('conc', cx + ring, cz - endT, cx + plant, cz, 0, lipY(0), concrete);
 
   // the south stair: two steps up from the outer walk to the landing between two
   // cheek walls, a galvanised handrail each side (IMG_2324)
   const s1 = ring + 0.8, s2 = ring + 1.6;     // where the two steps start; the pad runs on to the outer walk
   for (const [a0, a1, y] of [[ring, s1, (2 * h) / 3], [s1, s2, h / 3]]) {
-    W.with(cx + ux * (a0 + a1) / 2, 0, cz + uz * (a0 + a1) / 2, -A, () => W.box('flat', 0, y / 2, 0, a1 - a0, y, HW * 2, concrete));
+    W.with(cx + ux * (a0 + a1) / 2, 0, cz + uz * (a0 + a1) / 2, -A, () => W.box('conc', 0, y / 2, 0, a1 - a0, y, HW * 2, concrete));
   }
   // the concrete pad at the foot of the steps, between the cheek walls (not mulch).
   // 5 cm up: the ground's painted detail layer lies at 2 cm and is pulled forward, so it hides anything lower
-  W.with(cx + ux * (s2 + plant) / 2, 0, cz + uz * (s2 + plant) / 2, -A, () => W.box('flat', 0, 0.025, 0, plant - s2, 0.05, HW * 2, concrete));
+  W.with(cx + ux * (s2 + plant) / 2, 0, cz + uz * (s2 + plant) / 2, -A, () => W.box('conc', 0, 0.025, 0, plant - s2, 0.05, HW * 2, concrete));
   // the landing's front, above the top step
-  W.quad('flat', at(ring, HW, (2 * h) / 3), at(ring, -HW, (2 * h) / 3), at(ring, -HW, h), at(ring, HW, h), concrete);
+  W.quad('conc', at(ring, HW, (2 * h) / 3), at(ring, -HW, (2 * h) / 3), at(ring, -HW, h), at(ring, HW, h), concrete);
   for (const s of [-1, 1]) {
     const from = s > 0 ? r : ring;             // the west one also closes the landing's side
     // one flat low wall each side, not stepped (Ethan)
     const y = h + 0.15;
     W.with(cx + ux * (from + plant) / 2 + px * s * (HW + 0.15), 0, cz + uz * (from + plant) / 2 + pz * s * (HW + 0.15), -A,
-      () => W.box('flat', 0, y / 2, 0, plant - from, y, T, concrete));
+      () => W.box('conc', 0, y / 2, 0, plant - from, y, T, concrete));
     const lo = at(plant - 0.5, s * 0.8, 0.9), hi = at(ring, s * 0.8, h + 0.9), top = at(ring - 0.5, s * 0.8, h + 0.9);
-    W.rod('flat', lo, hi, 0.05, galv);
-    W.rod('flat', hi, top, 0.05, galv);
+    W.rod('steel', lo, hi, 0.05, galv);
+    W.rod('steel', hi, top, 0.05, galv);
     W.cyl('flat', lo[0], 0, lo[2], 0.03, 0.03, 0.9, 6, galv);
     W.cyl('flat', top[0], h, top[2], 0.03, 0.03, 0.9, 6, galv);
   }
@@ -380,7 +390,8 @@ function picnic(W, x, z, rot, top, benchA, benchB, frame = greenDark, len = 1.85
 // round head held up in a yoke, and a school banner on two arms. The banners
 // alternate between CHARGER STRONG and WILCOX CHARGERS.
 function lamp(W, decals, x, z, i, R) {
-  W.cyl('flat', x, 0, z, 0.3, 0.26, 0.55, 20, concrete);
+  W.cyl('conc', x, 0, z, 0.3, 0.262, 0.53, 28, concrete); W.cyl('conc', x, 0.53, z, 0.262, 0.245, 0.02, 28, concrete);
+  W.cyl('steel', x, 0.55, z, 0.15, 0.145, 0.06, 20, black); W.cyl('steel', x, 0.61, z, 0.1, 0.08, 0.05, 16, black);      // the collar at the pole's foot (IMG_2335)
   W.cyl('steel', x, 0.55, z, 0.075, 0.055, 3.9, 12, black);
   for (const s of [-1, 1]) W.rod('flat', [x, 4.35, z], [x + s * 0.34, 4.75, z], 0.03, black);
   W.cyl('steel', x, 4.72, z, 0.4, 0.4, 0.12, 24, black);
@@ -420,17 +431,8 @@ const BANNERS = [banner(['CHARGER', 'STRONG']), banner(['WILCOX', 'CHARGERS'])];
 // and two big trees, the umbrella tables in its notches, the long green table,
 // benches and pots by the ASB Office.
 function frontOfR(W, R) {
-  const F = R_FRONT, BX = F.front, mulch = color('#5e4231');
-  const tw = (F.z1 - F.z0) / F.teeth;
-  const TEETH = Array.from({ length: F.teeth }, (_, i) => [F.z0 + i * tw, F.z0 + (i + 1) * tw, F.tip, F.z0 + (i + 0.5) * tw]);
-  // one outline, peaks and valleys all the way: its two ends run to a point at the strip's back
-  // line rather than stopping square (Ethan, the aerial view), with the valleys on the front line
-  const OUT = [[F.back, F.z0]];
-  TEETH.forEach(([, z1, tx, tz], i) => { OUT.push([tx, tz]); if (i < TEETH.length - 1) OUT.push([BX, z1]); });
-  OUT.push([F.back, F.z1]);
-  const P = ensureCCW(OUT), inBed = (x, z) => inPoly(x, z, P);
-  W.prism('flat', P, 0, 0.06, mulch);
-  addPoly(P);
+  const F = R_FRONT;
+  const inBed = (x, z) => inPoly(x, z, R_BED), ltx = F.tip, ltz = F.z0 + (F.teeth - 0.5) * (F.z1 - F.z0) / F.teeth;   // (the bed itself: ground.js; ltx, ltz: the last triangle's tip)
   // plants on a jittered grid: fountain grasses, red-tipped shrubs, flax (IMG_2351)
   const clear = (x, z) => !F.trees.some(([a, b]) => Math.hypot(x - a, z - b) < 1.0);
   for (let z = F.z0 + 0.4; z < F.z1 - 0.3; z += 1.05) {
@@ -450,7 +452,7 @@ function frontOfR(W, R) {
   picnic(W, lx, lz, lrot, green, green, green, greenDark, llen);
   for (const [x, z] of F.cans) can(W, x, z);
   // the benches back onto the last triangle's south slanted edge, facing out from it
-  const [, ltx, ltz] = TEETH[TEETH.length - 1], el = Math.hypot(F.back - ltx, F.z1 - ltz);
+  const el = Math.hypot(F.back - ltx, F.z1 - ltz);
   const ux = (F.back - ltx) / el, uz = (F.z1 - ltz) / el, rot = Math.atan2(-uz, ux) + Math.PI / 2;
   for (const t of F.benches) bench(W, ltx + ux * t - uz * 0.3, ltz + uz * t + ux * 0.3, rot);
   for (const [x, z, kind] of F.pots) {
@@ -477,35 +479,5 @@ function hydrant(W, x, z) {
   addCircle(x, z, 0.62, 0.86);
 }
 
-// A ribbed steel can with a rolled rim, a dark opening in its lid.
-function barrel(W, x, z, col) {
-  W.cyl('steel', x, 0, z, 0.29, 0.29, 0.05, 20, black);
-  W.cyl('steel', x, 0.05, z, 0.3, 0.32, 0.84, 20, col, { top: false });
-  for (let i = 0; i < 20; i++) { const a = i * 0.31416, c = Math.cos(a), s = Math.sin(a); W.rod('steel', [x + c * 0.302, 0.09, z + s * 0.302], [x + c * 0.32, 0.86, z + s * 0.32], 0.018, col); }
-  bent(W, Array.from({ length: 12 }, (_, i) => [x + Math.cos(i * 0.5236) * 0.325, 0.89, z + Math.sin(i * 0.5236) * 0.325]), 0.045, col, true);
-}
-function can(W, x, z) {
-  if (inZone(x, z)) { brute(W, x, z); addCircle(x, z, 0.32, 0.77); return; }
-  barrel(W, x, z, galv);
-  W.cyl('steel', x, 0.89, z, 0.32, 0.2, 0.07, 20, galv, { top: false }); W.cyl('steel', x, 0.93, z, 0.2, 0.2, 0.004, 16, color('#121314'));
-  addCircle(x, z, 0.36, 0.95);
-}
-
-function trash(W, x, z, R) {
-  const col = R() < 0.5 ? galv : color('#3a4a5a');
-  if (inZone(x, z)) { R(); brute(W, x, z, color('#3c4247')); addCircle(x, z, 0.32, 0.77); return; }      // (the dark ones: IMG_2336)
-  barrel(W, x, z, col);
-  W.blob('steel', x, 0.92, z, 0.315, 0.16, 0.315, col, 2);
-  W.with(x, 1.0, z, R() * 6, () => W.box('steel', 0.2, 0, 0, 0.16, 0.1, 0.24, color('#121314')));
-  addCircle(x, z, 0.36, 0.95);
-}
-
-// Used by the ground painter: where the plaza should show mulch rings.
-export function treeSpots() {
-  const out = [];
-  QUAD_SPOTS.forEach(([x, z], i) => {
-    const nearCedar = Math.hypot(x, z - 8.5) < 12 && z > 7;
-    if (!nearCedar && (i % 5 === 0 || i % 5 === 2 || i % 5 === 3)) out.push([x, z]);
-  });
-  return out.concat(CEDAR_TREES);
-}
+// The quad's cans: grey plastic with a clear bag (IMG_2333, 2350), and the dark ones (IMG_2336, 2366).
+function can(W, x, z, col) { brute(W, x, z, col); addCircle(x, z, 0.32, 0.77); }

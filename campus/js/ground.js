@@ -12,9 +12,8 @@ import { color, offsetLine, clipLineZ, bankLine } from './geo.js';
 import { gbuffer, groundDetail, TOON, maxAniso } from './toon.js';
 import {
   WORLD, CAMPUS, LOTS, ROADS, BUILDINGS, FIELDS, TRACK, QUAD, STAGE,
-  LAWN_W, LAWN_E, lawnHeight, CEDAR, CREEK, LAWN_TREES, TOWN, HOLES, cedarMound,
+  LAWN_W, LAWN_E, lawnHeight, CEDAR, CREEK, TOWN, HOLES, cedarMound, holeY, polyBedY, BED_POLYS, bedDist, QBOX,
 } from './layout.js';
-import { treeSpots } from './quad.js';
 import { addHeight } from './collide.js';
 import { seasonMeadow, seasonGround } from './season.js';
 
@@ -111,7 +110,7 @@ function hillPlane(x0, z0, x1, z1, y, tex, t0, hf, step, grid = null) {
   g.setIndex(idx);
   const mat = new THREE.MeshToonMaterial({ map: tex, gradientMap: TOON });
   mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -4;
-  const m = new THREE.Mesh(g, groundDetail(gbuffer(mat, { detail: false, relief: 0.5, gloss: 0.14 }), { grid, bed: [CEDAR.x, CEDAR.z, CEDAR.bed] }));
+  const m = new THREE.Mesh(g, groundDetail(gbuffer(mat, { detail: false, relief: 0.5, gloss: 0.14 }), { grid }));
   m.receiveShadow = true;
   m.matrixAutoUpdate = false;
   return m;
@@ -127,7 +126,21 @@ function bed(x, z, r, hf, tex, [x0, z0, x1, z1]) {
     if (i < RI && k < SE) { const q = i * (SE + 1) + k, w = q + SE + 1; idx.push(q, q + 1, w, q + 1, w + 1, w); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  const m = new THREE.Mesh(g, groundDetail(gbuffer(new THREE.MeshToonMaterial({ map: tex, gradientMap: TOON }), { detail: false, relief: 0.5, gloss: 0.14 }), { holes: null, bark: true }));
+  const m = new THREE.Mesh(g, groundDetail(gbuffer(new THREE.MeshToonMaterial({ map: tex, gradientMap: TOON }), { detail: false, relief: 0.5, gloss: 0.14 }), { bark: true }));
+  m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
+}
+
+// The bark in one of the planted beds (BED_POLYS): a fine grid heaped up inside; the shader trims it to the bed's edge.
+function barkPoly(poly, tex, [x0, z0, x1, z1]) {
+  const S = 0.3, xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]), a0 = Math.min(...xs) - S, b0 = Math.min(...zs) - S, nx = Math.ceil((Math.max(...xs) + S - a0) / S), nz = Math.ceil((Math.max(...zs) + S - b0) / S);
+  const pos = [], nor = [], uv = [], idx = [], at = (i, j) => [a0 + i * S, b0 + j * S], near = [];
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const [x, z] = at(i, j), e = 0.1, dx = (polyBedY(x + e, z) - polyBedY(x - e, z)) / (2 * e), dz = (polyBedY(x, z + e) - polyBedY(x, z - e)) / (2 * e), l = Math.hypot(dx, 1, dz);
+    pos.push(x, polyBedY(x, z), z); nor.push(-dx / l, 1 / l, -dz / l); uv.push((x - x0) / (x1 - x0), 1 - (z - z0) / (z1 - z0)); near.push(bedDist(x, z) < 0.03);
+  }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; if (near[a] || near[b] || near[c] || near[d]) idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, groundDetail(gbuffer(new THREE.MeshToonMaterial({ map: tex, gradientMap: TOON }), { detail: false, relief: 0.5, gloss: 0.14 }), { bark: true }));
   m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
 }
 
@@ -138,7 +151,7 @@ export function planStreets() {
 }
 
 // Flat ground over a polygon, textured by world position like plane().
-function groundPoly(poly, y, tex, t0) {
+function groundPoly(poly, y, tex, t0, grid = null) {
   const [tx0, tz0, tx1, tz1] = t0;
   const tris = THREE.ShapeUtils.triangulateShape(poly.map(([x, z]) => new THREE.Vector2(x, z)), []);
   const pos = [], uv = [], nor = [];
@@ -155,7 +168,7 @@ function groundPoly(poly, y, tex, t0) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  const m = new THREE.Mesh(g, groundDetail(gbuffer(new THREE.MeshToonMaterial({ map: tex, gradientMap: TOON }), { detail: false, relief: 0.5, gloss: 0.14 })));
+  const m = new THREE.Mesh(g, groundDetail(gbuffer(new THREE.MeshToonMaterial({ map: tex, gradientMap: TOON }), { detail: false, relief: 0.5, gloss: 0.14 }), { grid }));
   m.receiveShadow = true;
   m.matrixAutoUpdate = false;
   return m;
@@ -241,17 +254,22 @@ export function buildGround(scene, q = 1) {
   scene.add(groundPoly([...clipLineZ(offsetLine(CREEK.pts, ws), c0, c1), ...clipLineZ(offsetLine(CREEK.pts, -ws), c0, c1).reverse()], 0, worldTex, WB));
 
   // ── quad detail ──
-  const Q = { x0: -56, z0: -31, x1: 36.5, z1: 38 };
+  const Q = { x0: QBOX[0], z0: QBOX[1], x1: QBOX[2], z1: QBOX[3] }, GRID = [Q.x0, Q.z0, 3.05, 4.5];
   const QW = Math.round(1850 * q), QH = Math.round(QW * (Q.z1 - Q.z0) / (Q.x1 - Q.x0));
   const qc = makeCanvas(QW, QH), qg = qc.getContext('2d');
   const qp = painter(qg, Q.x0, Q.z0, Q.x1, Q.z1, QW, QH);
   quadPaint(qp, qg, QW, QH, Q);
   seasonGround(qg, QW, QH, qp.sx);
   MAPS.quad = { tex: texFrom(qc), b: [Q.x0, Q.z0, Q.x1, Q.z1] };
-  scene.add(hillPlane(Q.x0, Q.z0, Q.x1, Q.z1, 0.02, MAPS.quad.tex, [Q.x0, Q.z0, Q.x1, Q.z1], lawnHeight, 0.5, [Q.x0, Q.z0, 3.05, 4.5]));
+  scene.add(hillPlane(Q.x0, Q.z0, Q.x1, Q.z1, 0.02, MAPS.quad.tex, [Q.x0, Q.z0, Q.x1, Q.z1], lawnHeight, 0.5, GRID));
   addHeight((x, z) => { const h = lawnHeight(x, z); return h > 0.005 ? h + 0.02 : null; });
 
-  HOLES.forEach(([x, z, r], i) => scene.add(bed(x, z, r + 0.004, i ? (a, b) => { const f = Math.hypot(a - x, b - z) / r; return -0.055 + 0.06 * Math.max(0, 1 - f * 1.3); } : (a, b) => 0.02 + cedarMound(a, b), MAPS.quad.tex, MAPS.quad.b)));
+  HOLES.forEach((h, i) => scene.add(bed(h[0], h[1], h[2] + 0.004, i ? (a, b) => holeY(h, a, b) : (a, b) => 0.02 + cedarMound(a, b), MAPS.quad.tex, MAPS.quad.b)));
+  for (const P of BED_POLYS) scene.add(barkPoly(P, MAPS.quad.tex, MAPS.quad.b));
+  { // the top of the stage is the same poured concrete, joints and all (IMG_2330)
+    const top = groundPoly(Array.from({ length: 41 }, (_, i) => { const a = (Math.PI * i) / 40; return [STAGE.x + Math.cos(a) * (STAGE.r - 0.3), STAGE.z + Math.sin(a) * (STAGE.r - 0.3)]; }), STAGE.h + 0.008, MAPS.quad.tex, MAPS.quad.b, GRID);
+    Object.assign(top.material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); scene.add(top);
+  }
   addHeight((x, z) => { const h = cedarMound(x, z); return h > 0.005 ? h + 0.02 : null; });
 
   // ── stadium detail ──
@@ -313,21 +331,9 @@ function quadPaint(p, g, W, H, Q) {
   p.sector(cx, cz, STAGE.r, STAGE.plant, Math.PI / 2, Math.PI, '#6f4f3a');    // right up to the wall on the west
   // the cedar's bed
   p.circle(CEDAR.x, CEDAR.z, CEDAR.bed, '#74492f');                 // reddish bark mulch (IMG_2334)
-  // mulch rings for the young trees
-  // round beds for the young trees; near the cafeteria they're planted with groundcover (IMG_2362, IMG_2366)
-  const LITTER = ['#a8893f', '#c49a45', '#7f8f3e', '#b86d3a', '#8a6a3a'];
-  for (const [x, z] of treeSpots()) {
-    const rr = z < -12 ? 1.5 : 1.15;
-    p.circle(x, z, rr + 0.07, 'rgba(58,44,34,0.9)');                  // the mulch sits a little below the slab: a dark edge
-    p.circle(x, z, rr, z < -12 ? '#6d8446' : '#7d5f47');
-    p.circle(x, z, rr * 0.55, z < -12 ? 'rgba(80,110,60,0.5)' : 'rgba(96,74,52,0.55)');   // lighter where it's heaped round the trunk
-    const real = HOLES.some(([a, b]) => a === x && b === z);          // (round the cedar the leaves are real ones: quadwear.js)
-    for (let k = 0; k < 20; k++) {                                     // fallen leaves, in the bed and a couple blown just past it
-      const a = r() * Math.PI * 2, d = Math.sqrt(r()) * (rr + (k < 18 ? -0.1 : 0.6));
-      const lr = 0.035 + r() * 0.035; if (!real) p.circle(x + Math.cos(a) * d, z + Math.sin(a) * d, lr, k < 18 ? LITTER[k % LITTER.length] : 'rgba(150,120,70,0.6)');
-    }
-  }
-  for (const [x, z] of LAWN_TREES) p.circle(x, z, 0.7, '#7d5f47');
+  // under the bark of every other bed (the bark itself, its edge and its leaves are real: bed(), barkPoly(), quadwear.js)
+  for (const [x, z, R] of HOLES.slice(1)) p.circle(x, z, R + 0.05, '#7d5f47');
+  for (const P of BED_POLYS) { p.poly(P, '#7d5f47'); p.line([...P, P[0]], 0.1, '#7d5f47'); }
 }
 
 function stadiumPaint(p, g, W, H) {

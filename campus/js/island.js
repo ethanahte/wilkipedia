@@ -16,7 +16,7 @@ import { ISLAND, ISLAND_C, CREEK, FIELDS, TOWN } from './layout.js';
 import { rng, World } from './geo.js';
 import { cards } from './nature.js';
 import { crownGeometry } from './props.js';
-import { gbuffer, groundDetail, DAY, TOON } from './toon.js';
+import { gbuffer, groundDetail, DAY, TOON, PHOTO, PHOTO_FNS, photo } from './toon.js';
 import { LIGHTS } from './lights.js';
 import { SPOUTS } from './spouts.js';
 import { S as SEASONAL, SEASON, WINTER, SNOW, snowAt } from './season.js';
@@ -568,12 +568,16 @@ const sm = (a, b, t) => THREE.MathUtils.smoothstep(t, a, b);
 
 function rockMat() {
   const m = unclipped(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, side: THREE.DoubleSide }), { detail: false });
+  const [rkC, rkN] = photo('rock');                  // (photographed rock face, Poly Haven, over the drawn beds)
   const prev = m.onBeforeCompile, moss = new THREE.Color(SEASONAL.lip);
   m.onBeforeCompile = (s, r) => {
     prev(s, r);
-    s.uniforms.uMoss = { value: moss }; s.uniforms.uRockDay = DAY;
+    s.uniforms.uMoss = { value: moss }; s.uniforms.uRockDay = DAY; s.uniforms.uPhoto = PHOTO; s.uniforms.tRkC = rkC; s.uniforms.tRkN = rkN;
     // (the hollow-ness of each spot comes in as the vertex colour: r = how sheltered, g = its own shade)
-    const fns = `uniform vec3 uMoss; uniform float uRockDay;
+    const fns = PHOTO_FNS + `uniform vec3 uMoss; uniform float uRockDay; uniform sampler2D tRkC, tRkN; float gRk = 0.0;
+vec3 rkW(vec3 an) { vec3 w = pow(an, vec3(5.0)); return w / (w.x + w.y + w.z); }
+vec3 rkC(vec3 p, vec3 w) { return phRatio(tRkC, p.zy) * w.x + phRatio(tRkC, p.xz) * w.y + phRatio(tRkC, p.xy) * w.z; }
+vec3 rkS(vec3 p, vec3 w) { vec2 a = phSlope(tRkN, p.zy) * w.x, b = phSlope(tRkN, p.xz) * w.y, c = phSlope(tRkN, p.xy) * w.z; return vec3(b.x + c.x, a.y + c.y, a.x + b.y); }
 float tri3(vec3 p, vec3 an) { return (texture2D(tPaint, p.xz).r * an.y + texture2D(tPaint, p.xy).r * an.z + texture2D(tPaint, p.zy).r * an.x) / (an.x + an.y + an.z); }
 float rockH(vec3 p, vec3 an) { return tri3(p * vec3(0.05, 0.11, 0.05), an) * 1.5 + tri3(p * vec3(0.17, 0.4, 0.17) + 3.1, an) * 0.7; }
 `;
@@ -594,6 +598,8 @@ float rockH(vec3 p, vec3 an) { return tri3(p * vec3(0.05, 0.11, 0.05), an) * 1.5
     c *= mix(1.12, 0.3, smoothstep(0.18, 0.85, vColor.r)) * (0.86 + 0.28 * vColor.g);               // hollows dark, edges light
     c *= mix(vec3(1.0), vec3(0.66, 0.62, 0.74), smoothstep(-10.0, -150.0, p.y));                    // cooler and deeper toward the tip
     float green = smoothstep(0.42, 0.72, nn.y + (mid - 0.5) * 0.9) + smoothstep(-13.0, -4.0, p.y + (big - 0.5) * 14.0) * smoothstep(0.5, 0.62, mid) * 0.75;
+    gRk = uPhoto * (1.0 - clamp(green, 0.0, 1.0));
+    { vec3 w = rkW(an); c *= mix(vec3(1.0), clamp(rkC(p / 9.0, w) * mix(vec3(1.0), rkC(p.zyx / 41.0, w), 0.6), 0.3, 2.0), gRk); }
     c = mix(c, uMoss * (0.62 + 0.7 * fine), clamp(green, 0.0, 1.0));
     diffuseColor.rgb = c;
   }
@@ -607,13 +613,14 @@ float rockH(vec3 p, vec3 an) { return tri3(p * vec3(0.05, 0.11, 0.05), an) * 1.5
     vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
     normal = normalize(mix(normal, normalize(cross(dx, dy)) * sign(dot(cross(dx, dy), normal)), 0.45));   // broken faces, not draped cloth
     normal = normalize(abs(det) * normal - k * sign(det) * (hx * r1 + hy * r2));
+    { vec3 w = rkW(an); normal = normalize(normal - mat3(viewMatrix) * (rkS(vPaintPos / 9.0, w) + rkS(vPaintPos.zyx / 41.0, w).zyx * 0.8) * 0.9 * gRk * faceDirection); }
   }`)
       // the underside never sees the sun: light bounced off the clouds keeps it warm and readable
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(0.10, 0.11, 0.2), vec3(0.34, 0.26, 0.25) * (0.75 + 0.45 * clamp(-normalize(vPaintNrm).y, 0.0, 1.0)), uRockDay);`);
   };
   const key = m.customProgramCacheKey.bind(m);
-  m.customProgramCacheKey = () => 'rock1|' + key();
+  m.customProgramCacheKey = () => 'rock2|' + key();
   return m;
 }
 

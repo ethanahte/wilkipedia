@@ -13,7 +13,7 @@ import { WORLD, CREEK, creekAt, FIELDS, lawnHeight } from './layout.js';
 import { distToLine, rng } from './geo.js';
 import { WINTER, SEASON } from './season.js';
 
-const SIZE = 24;
+const SIZE = 16;                                     // (beyond it the photographed turf carries on: groundDetail in toon.js)
 
 // metres to the creek's edge (negative inside it), over the whole island: the ground is cut away there
 function creekTex() {
@@ -43,7 +43,7 @@ export function buildLawn(scene) {
   const P = [], K = [];
   for (let b = 0; b < 3; b++) {
     const a = b * 2.1 + 0.4, ca = Math.cos(a), sa = Math.sin(a), ox = (b - 1) * 0.035, oz = ((b * 7) % 3 - 1) * 0.03, tall = [1, 0.8, 0.9][b];
-    const at = (side, t) => { const w = 0.011 * (1 - t * t * 0.9) * side, out = 0.35 * t * t; return [ox - sa * w + ca * out * 0.12, t * tall, oz + ca * w + sa * out * 0.12, t]; };
+    const at = (side, t) => { const w = 0.0036 * (1 - t * t * 0.9) * side, out = 0.35 * t * t; return [ox - sa * w + ca * out * 0.12, t * tall, oz + ca * w + sa * out * 0.12, t]; };
     const q = [[-1, 0], [1, 0], [1, 0.55], [-1, 0], [1, 0.55], [-1, 0.55], [-1, 0.55], [1, 0.55], [0, 1]];
     for (const [s, t] of q) { const v = at(s, t); P.push(v[0], v[1], v[2]); K.push(v[3]); }
   }
@@ -90,19 +90,19 @@ vec2 uvB(vec2 p, vec4 b) { vec2 u = (p - b.xy) / (b.zw - b.xy); return vec2(u.x,
   // mown turf is short, the meadow longer, with patches
   float patchy = 0.75 + 0.5 * sin(wp.x * 0.7 + sin(wp.y * 0.43) * 2.0) * sin(wp.y * 0.61);
   float tall = mix(0.05, 0.12 * patchy, smoothstep(0.12, 0.34, gc.r)) * (0.65 + 0.7 * aOff.w) * grass * (1.0 - smoothstep(0.6, 1.0, away));
-  float ca = cos(aOff.z), sa = sin(aOff.z), wide = 1.0 + 1.6 * smoothstep(0.1, 0.7, away);
+  float ca = cos(aOff.z), sa = sin(aOff.z), wide = 1.0 + 0.9 * smoothstep(0.1, 0.7, away);
   vec3 q = position; q.xz = mat2(ca, sa, -sa, ca) * q.xz * wide * step(0.004, tall);
   vec2 lean = vec2(sin(uTime * 1.3 + wp.x * 0.35 + wp.y * 0.2), cos(uTime * 1.1 + wp.y * 0.3)) * 0.16;
   // pressed flat and aside where you're standing
   vec2 fd = wp - uFeet.xz; float fl = length(fd), under = (1.0 - smoothstep(0.12, 0.55, fl)) * step(abs(uFeet.y - gy), 0.3);
   lean += fd / max(fl, 0.05) * under * 1.4;
   vec3 transformed = vec3(wp.x + q.x + lean.x * q.y * tall, gy + q.y * tall * (1.0 - under * 0.6), wp.y + q.z + lean.y * q.y * tall);
-  vBlade = gc * mix(0.62, 1.22 + (aOff.w - 0.5) * 0.35, aT);`);
+  vBlade = gc * mix(0.4, 0.92 + (aOff.w - 0.5) * 0.5, aT);`);
     s.fragmentShader = 'varying vec3 vBlade;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = vBlade;')
       // both sides of a blade are lit like the ground it grows from
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); nonPerturbedNormal = normal;');
   };
-  mat.customProgramCacheKey = () => 'lawn1';
+  mat.customProgramCacheKey = () => 'lawn2';
   const m = new THREE.Mesh(g, mat);
   m.frustumCulled = false; m.receiveShadow = true; m.userData.noHero = true; m.name = 'lawn'; m.visible = false;
   scene.add(m);

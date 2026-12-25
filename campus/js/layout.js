@@ -250,14 +250,15 @@ export const QUAD_SPOTS = [[-39.8, -23.1], [-39.2, 25.2], [-38.6, -13.9], [-36.9
   [9.9, -16.8], [13.3, -17.8], [15.3, 30.9], [16.5, -20.3], [20.9, -16.2], [26.9, -22.1], [27.3, 25.2],
   // the ring of umbrella tables just south of the cedar
   [-0.4, 8.6], [7.6, 8.6], [11.4, 8.3], [15, 8.8], [19, 8.4]];
-// The holes in the paving round the cedar: its own bed, then the young trees' (their bark lies below the slab).
-// [x, z, radius]. The trees are the ones quad.js plants; ground.js cuts the holes, quadwear.js gives them their edge.
+// The round holes in the quad's paving: the cedar's bed, the young trees' (their bark lies below the slab) and the lawn
+// trees'. [x, z, radius]. The trees are the ones quad.js plants; ground.js lays the bark, quadwear.js gives them their edge.
 export const isTreeSpot = (x, z, i) => !(Math.hypot(x, z - 8.5) < 12 && z > 7) && (i % 5 === 0 || i % 5 === 2 || i % 5 === 3);
-export const HOLES = [[CEDAR.x, CEDAR.z, CEDAR.bed], ...[...QUAD_SPOTS.filter(([x, z], i) => isTreeSpot(x, z, i)), ...CEDAR_TREES]
-  .filter(([x, z]) => Math.hypot(x, z) < 17 && z >= -12).map(([x, z]) => [x, z, 1.2])];
+const CAF_BEDS = -12;                                                  // north of this the beds are wider and planted (IMG_2366)
+export const HOLES = [[CEDAR.x, CEDAR.z, CEDAR.bed], ...[...QUAD_SPOTS.filter(([x, z], i) => isTreeSpot(x, z, i)), ...CEDAR_TREES].map(([x, z]) => [x, z, z < CAF_BEDS ? 1.5 : 1.2])];
 // how high the cedar's bark is heaped toward its trunk
 export const cedarMound = (x, z) => { const f = Math.hypot(x - CEDAR.x, z - CEDAR.z) / CEDAR.bed; return f < 1 ? 0.17 * (1 - f * f) + 0.018 * Math.sin(x * 2.3 + z) * Math.sin(z * 2.9 - x * 0.7) * (1 - f) : 0; };
 export const LAWN_TREES = [[2, 20], [9, 16.5], [15, 23.5], [4.5, 27], [-30, 25], [-26, 29.5]];
+HOLES.push(...LAWN_TREES.map(([x, z]) => [x, z, 0.7]));
 export const LAMPS = [[-12, 1.3], [-27, 11.5], [-2, -13], [22, -8], [-38, -18], [26, 20], [-4, 30.8], [-30.5, 32], [-18.3, 3.3], [30, -24], [3.3, -3.6]];   // [-18.3, 3.3]: the one with the flag, due north of the stage (IMG_2324, satellite); [3.3, -3.6]: at the cedar's bed (IMG_2335)
 // (no table stands on a lawn or at a lamp: Ethan)
 export const PICNIC = [[20, 30, -0.2], [-8, -6, 0], [-26, 4, 1.57]];
@@ -320,6 +321,30 @@ export const B_QUAD = {
   benches: [[-49.24, -10.57, -0.538], [-50.83, -7.89, -0.538]],
   table: [-50.8, 9.3],             // an umbrella table well south of (left of) B's quad-side doors (Ethan, IMG_2377)
 };
+
+// The planted beds sunk in the quad's paving (IMG_2349, 2386): R's Toblerone, B's entry bed and the two along B.
+const rBed = () => { const F = R_FRONT, w = (F.z1 - F.z0) / F.teeth, P = [[F.back, F.z0]]; for (let i = 0; i < F.teeth; i++) { P.push([F.tip, F.z0 + (i + 0.5) * w]); if (i < F.teeth - 1) P.push([F.front, F.z0 + (i + 1) * w]); } P.push([F.back, F.z1]); return P; };
+const turned = (P) => (P.reduce((t, [x, z], i) => { const [a, b] = P[(i + 1) % P.length]; return t + x * b - a * z; }, 0) > 0 ? P : [...P].reverse());
+export const R_BED = turned(rBed());
+export const BED_POLYS = [R_BED, B_BED.poly, ...B_QUAD.beds.map((b) => b.poly)].map(turned);
+export const QBOX = [-56, -31, 36.5, 38];                              // the quad's own layer of ground (ground.js)
+const sd = (P, x, z) => (inside(P, x, z) ? -1 : 1) * edgeDist(P, x, z);
+// metres to the nearest bed cut in the paving, below zero inside one
+export function bedDist(x, z) {
+  let d = 99;
+  for (const [a, b, r] of HOLES) d = Math.min(d, Math.hypot(x - a, z - b) - r);
+  for (const P of BED_POLYS) d = Math.min(d, sd(P, x, z));
+  return d;
+}
+// and to the lawns and the stage with its planting
+export function lawnDist(x, z) {
+  const [a, b, c, d] = LAWN_W.box, { x: cx, z: cz, r, plant, walk } = STAGE, q = Math.hypot(x - cx, z - cz);
+  const box = (x0, z0, x1, z1) => { const u = Math.max(x0 - x, x - x1), v = Math.max(z0 - z, z - z1); return u > 0 && v > 0 ? Math.hypot(u, v) : Math.max(u, v); };
+  return Math.min(Math.max(box(a, b, c, d), walk - q), sd(LAWN_E, x, z), Math.max(q - plant, cz - z), box(cx - r, cz - 1.25, cx + r, cz));
+}
+// how high the bark lies in a bed: a few cm under the slab at its edge, heaped inside
+export const polyBedY = (x, z) => -0.045 + Math.min(0.1, Math.max(0, -bedDist(x, z)) * 0.17) + 0.008 * Math.sin(x * 3.1 + z) * Math.sin(z * 2.7 - x);
+export const holeY = ([a, b, r], x, z) => -0.055 + 0.06 * Math.max(0, 1 - (Math.hypot(a - x, b - z) / r) * 1.3) + lawnHeight(x, z);
 
 export const FRONT = {
   wallZ: -74.3,

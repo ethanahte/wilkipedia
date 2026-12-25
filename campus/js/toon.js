@@ -9,8 +9,8 @@
 // Textures are painted on canvases at load, so the whole look downloads as code.
 
 import * as THREE from 'three';
-import { HOLES } from './layout.js';
-import { SNOW_GLSL, WINTER } from './season.js';
+import { QBOX, bedDist, lawnDist } from './layout.js';
+import { SNOW_GLSL, WINTER, SEASON } from './season.js';
 
 export let maxAniso = 4;
 export const setAniso = (n) => { maxAniso = n; };
@@ -80,7 +80,7 @@ export const REAL = { value: 1 };
 // stains while the colour stays the school's.
 export const PHOTO = { value: 0 };
 const PH = {};
-const photo = (name) => PH[name] || (PH[name] = [128, 255].map((b) => { const t = new THREE.DataTexture(new Uint8Array([128, 128, b, 255]), 1, 1); t.needsUpdate = true; return { value: t }; }));
+export const photo = (name) => PH[name] || (PH[name] = [128, 255].map((b) => { const t = new THREE.DataTexture(new Uint8Array([128, 128, b, 255]), 1, 1); t.needsUpdate = true; return { value: t }; }));
 export async function loadPhotos() {
   await Promise.all(Object.keys(PH).flatMap((name) => [name, `${name}-n`].map(async (f, i) => {
     const t = await new THREE.TextureLoader().loadAsync(new URL(`../tex/${f}.jpg`, import.meta.url).href);
@@ -88,17 +88,18 @@ export async function loadPhotos() {
     PH[name][i].value = t;
   })));
 }
-// GI: the light that isn't straight from the sun, worked out beforehand round the cedar (tools/bake_light.py): what the sky
+// GI: the light that isn't straight from the sun, worked out beforehand all over the quad (tools/bake_light.py): what the sky
 // gives where the branches and umbrellas let it in, and what the paving, the walls and the leaves throw back, from every
-// side, at 29 x 29 x 8 points 1.5 m apart (closer together near the ground). Each point holds the average light and which way
+// side, at 65 x 52 x 8 points 1.5 m apart (closer together near the ground). Each point holds the average light and which way
 // it mostly comes from, per colour. Read as one 3D texture, the three colours stacked. 0 = the plain sky light.
-export const GI = { on: { value: 0 }, tex: { value: null }, x0: -20, z0: -20, step: 1.5, n: 29, rows: 8, top: 16 };
-GI.set = (f32) => { const t = new THREE.Data3DTexture(Uint16Array.from(f32, (v) => THREE.DataUtils.toHalfFloat(v)), f32.length > 4 ? GI.n : 1, f32.length > 4 ? GI.n : 1, f32.length > 4 ? GI.rows * 3 : 1);
+export const GI = { on: { value: 0 }, tex: { value: null }, x0: -57.5, z0: -36, step: 1.5, nx: 65, nz: 52, rows: 8, top: 16 };
+GI.set = (f32) => { const full = f32.length > 4, t = new THREE.Data3DTexture(Uint16Array.from(f32, (v) => THREE.DataUtils.toHalfFloat(v)), full ? GI.nx : 1, full ? GI.nz : 1, full ? GI.rows * 3 : 1);
   t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; GI.tex.value = t; };
 GI.set(new Float32Array(4));
 export async function loadLight() {
   const res = await fetch(new URL(`../light/${WINTER ? 'winter' : 'summer'}.bin`, import.meta.url)); if (!res.ok) throw new Error('no light');
-  const b = await res.arrayBuffer(), top = new Float32Array(b, 0, 1)[0], d = new Uint8Array(b, 4), out = new Float32Array(d.length);
+  const b = await res.arrayBuffer(), top = new Float32Array(b, 0, 1)[0], d = new Uint8Array(b, 4); if (d.length !== GI.nx * GI.nz * GI.rows * 12) throw new Error('another grid');      // (an older file still in someone's cache)
+  const out = new Float32Array(d.length);
   for (let i = 0; i < d.length; i += 4) { const a = (d[i] / 255) ** 2 * top; out[i] = a; for (let k = 1; k < 4; k++) out[i + k] = (d[i + k] / 127.5 - 1) * a; }
   GI.set(out);
 }
@@ -106,13 +107,13 @@ const GI_FNS = `uniform highp sampler3D tGI; uniform float uGI;
 float giOf(vec4 c, vec3 n){ return max(c.x + 2.0 * dot(c.yzw, n), c.x * 0.2); }
 vec3 giLight(vec3 was, vec3 p, vec3 n){
   if (uGI <= 0.0) return was;
-  vec2 lo = p.xz + 20.0, hi = 22.0 - p.xz; float w = smoothstep(0.0, 5.0, min(min(lo.x, lo.y), min(hi.x, hi.y))) * (1.0 - smoothstep(14.0, 17.5, p.y)) * uGI;
+  vec2 lo = p.xz - vec2(${GI.x0.toFixed(1)}, ${GI.z0.toFixed(1)}), hi = vec2(${((GI.nx - 1) * GI.step).toFixed(1)}, ${((GI.nz - 1) * GI.step).toFixed(1)}) - lo; float w = smoothstep(0.0, 4.0, min(min(lo.x, lo.y), min(hi.x, hi.y))) * (1.0 - smoothstep(14.0, 17.5, p.y)) * uGI;
   if (w <= 0.0) return was;
-  vec3 q = p + n * 0.4; vec2 uv = ((q.xz + 20.0) / 1.5 + 0.5) / 29.0; float t = sqrt(clamp((q.y - 0.12) / 16.0, 0.0, 1.0)) * 7.0 + 0.5;
+  vec3 q = p + n * 0.4; vec2 uv = ((q.xz - vec2(${GI.x0.toFixed(1)}, ${GI.z0.toFixed(1)})) / ${GI.step.toFixed(1)} + 0.5) / vec2(${GI.nx.toFixed(1)}, ${GI.nz.toFixed(1)}); float t = sqrt(clamp((q.y - 0.12) / 16.0, 0.0, 1.0)) * 7.0 + 0.5;
   return mix(was, 3.14159 * vec3(giOf(texture(tGI, vec3(uv, t / 24.0)), n), giOf(texture(tGI, vec3(uv, (t + 8.0) / 24.0)), n), giOf(texture(tGI, vec3(uv, (t + 16.0) / 24.0)), n)), w);
 }
 `;
-const PHOTO_FNS = `uniform float uPhoto;
+export const PHOTO_FNS = `uniform float uPhoto;
 vec3 phRatio(sampler2D t, vec2 uv){ return texture2D(t, uv).rgb / max(textureLod(t, vec2(0.5), 10.0).rgb, vec3(0.02)); }
 vec3 barkTone(vec3 c){ return pow(mix(vec3(dot(c, vec3(0.33))), c, 0.3), vec3(1.35)); }      // (greyer, its furrows deeper)
 vec2 phSlope(sampler2D t, vec2 uv){ vec3 n = texture2D(t, uv).xyz * 2.0 - 1.0; return -n.xy / max(n.z, 0.35); }
@@ -467,23 +468,29 @@ function mulchTex() {
 }
 // Apply it to a ground material (after gbuffer()). grid: [x0, z0, dx, dz] of the slab joints.
 // bed: [x, z, r], a round planted bed the joints stop at (they showed through the snow lying on it).
-// holes: where the paving is cut away over a bed (ground.js lays the bark in it).
-export function groundDetail(mat, { grid = null, bed = [0, 0, 0], holes = HOLES, bark = false } = {}) {
-  const cut = Array.from({ length: 8 }, (_, i) => new THREE.Vector3(...(holes?.[i] || [0, 0, 0])));
+// The beds are cut out of it wherever bedMap() says (ground.js lays the bark in them); bark: this is that bark.
+let BEDS = null;
+function bedMap() {                       // metres to the nearest bed's edge, and to the nearest lawn's or the stage's: 15 cm apart
+  if (BEDS) return BEDS;
+  const [x0, z0, x1, z1] = QBOX, w = Math.round((x1 - x0) / 0.15), h = Math.round((z1 - z0) / 0.15), d = new Uint16Array(w * h * 2), H = THREE.DataUtils.toHalfFloat;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = x0 + ((i + 0.5) / w) * (x1 - x0), z = z0 + ((j + 0.5) / h) * (z1 - z0), k = (j * w + i) * 2; d[k] = H(bedDist(x, z)); d[k + 1] = H(lawnDist(x, z)); }
+  BEDS = new THREE.DataTexture(d, w, h, THREE.RGFormat, THREE.HalfFloatType); BEDS.magFilter = BEDS.minFilter = THREE.LinearFilter; BEDS.unpackAlignment = 4; BEDS.needsUpdate = true;
+  return BEDS;
+}
+export function groundDetail(mat, { grid = null, bark = false } = {}) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (s, r) => {
     prev?.(s, r);
     s.uniforms.tDetail = { value: detailTex() }; s.uniforms.uRealG = REAL; s.uniforms.uPixel = PIXEL;
     s.uniforms.uPhoto = PHOTO; s.uniforms.tMulch = { value: mulchTex() };
-    [s.uniforms.tCoC, s.uniforms.tCoN] = photo('concrete'); [s.uniforms.tAsC, s.uniforms.tAsN] = photo('asphalt');
-    s.uniforms.uBed = { value: new THREE.Vector3(...bed) };
-    s.uniforms.uHoles = { value: cut };
+    [s.uniforms.tCoC, s.uniforms.tCoN] = photo('concrete'); [s.uniforms.tAsC, s.uniforms.tAsN] = photo('asphalt'); [s.uniforms.tGrC, s.uniforms.tGrN] = photo('grass');
+    s.uniforms.tBeds = { value: bedMap() }; s.uniforms.uQBox = { value: new THREE.Vector4(...QBOX) };
     s.uniforms.uGrid = { value: grid ? new THREE.Vector4(...grid) : new THREE.Vector4(0, 0, 0, 0) };
     s.vertexShader = 'varying vec3 vGW;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    s.fragmentShader = PHOTO_FNS + 'uniform sampler2D tCoC;\nuniform sampler2D tCoN;\nuniform sampler2D tAsC;\nuniform sampler2D tAsN;\nuniform sampler2D tMulch;\nvec3 gMix = vec3(0.0);\nuniform sampler2D tDetail;\nuniform vec4 uGrid;\nuniform vec3 uBed;\nuniform vec3 uHoles[8];\nvec2 gSl = vec2(0.0);\nuniform float uRealG;\nvarying vec3 vGW;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    s.fragmentShader = PHOTO_FNS + 'uniform sampler2D tCoC;\nuniform sampler2D tCoN;\nuniform sampler2D tAsC;\nuniform sampler2D tAsN;\nuniform sampler2D tMulch;\nuniform sampler2D tGrC;\nuniform sampler2D tGrN;\nfloat gGr = 0.0;\nvec3 gMix = vec3(0.0);\nuniform sampler2D tDetail;\nuniform vec4 uGrid;\nuniform sampler2D tBeds;\nuniform vec4 uQBox;\nvec2 gSl = vec2(0.0);\nuniform float uRealG;\nvarying vec3 vGW;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   {
     // gMix: how much of this point is concrete, asphalt, bark
-    vec2 gp = vGW.xz, sl = (phSlope(tCoN, gp / 3.0) * 0.9 * gMix.x + phSlope(tAsN, gp / 2.1) * 0.9 * gMix.y) * uPhoto * uRealG;
+    vec2 gp = vGW.xz, sl = (phSlope(tCoN, gp / 3.0) * 1.35 * gMix.x + (phSlope(tGrN, gp / 1.4) * 0.8 + phSlope(tGrN, vec2(gp.y, -gp.x) / 5.3) * 0.35) * gGr + phSlope(tAsN, gp / 2.1) * 0.9 * gMix.y) * uPhoto * uRealG;
     if (gMix.z > 0.0) {
       vec2 q = gp / 1.4; float e = 1.0 / 1024.0;
       vec2 hs = vec2(texture2D(tMulch, q + vec2(e, 0.0)).a - texture2D(tMulch, q - vec2(e, 0.0)).a, texture2D(tMulch, q + vec2(0.0, e)).a - texture2D(tMulch, q - vec2(0.0, e)).a);
@@ -495,25 +502,33 @@ export function groundDetail(mat, { grid = null, bed = [0, 0, 0], holes = HOLES,
     vec3 c = diffuseColor.rgb;
     float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / max(mx, 1e-4);
     float grass = smoothstep(0.03, 0.12, c.g - max(c.r, c.b));
+    ${SEASON === 'autumn' && !bark ? 'grass = max(grass, step(c.r * 0.62, c.g) * step(c.b, c.g * 0.55) * step(0.03, c.g) * step(mx, 0.6));' : ''}      // (gone dry: as lawn.js reads it)
     float soil = smoothstep(0.015, 0.06, c.r - c.g) * (1.0 - smoothstep(0.25, 0.45, mx));
     float hard = (1.0 - smoothstep(0.14, 0.28, sat)) * (1.0 - grass);
     ${bark ? 'float sn = smoothstep(0.12, 0.34, mn); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.92), sn); hard = 0.0; grass = 0.0; soil = 1.0 - sn;' : ''}      // (a bed: bark, or snow lying on it)
     float dry = 1.0 - smoothstep(0.7, 0.82, mn), tar = 1.0 - smoothstep(0.2, 0.34, mx);   // (not snow; dark grey is asphalt)
     gMix = vec3(hard * (1.0 - tar) * dry, hard * tar, soil * (1.0 - uPixel));
+    gGr = grass;
     vec2 wp = vGW.xz;
-    float rimD = 9.0; for (int i = 0; i < 8; i++) if (uHoles[i].z > 0.0) rimD = min(rimD, distance(wp, uHoles[i].xy) - uHoles[i].z);
-    if (rimD < 0.0) discard;
-    float zone = uGrid.z > 0.0 ? (1.0 - smoothstep(13.0, 19.0, distance(wp, uBed.xy))) * uRealG * (1.0 - uPixel) : 0.0;   // the worked-over ground round the cedar
+    vec4 qe = vec4(wp - uQBox.xy, uQBox.zw - wp); vec2 bd = min(min(qe.x, qe.y), min(qe.z, qe.w)) > 0.0 ? textureLod(tBeds, qe.xy / (uQBox.zw - uQBox.xy), 0.0).rg : vec2(9.0);
+    float rimD = bd.r;
+    ${bark ? 'if (rimD > 0.03) discard;' : 'if (rimD < 0.0) discard;'}
+    // the quad's worked-over concrete, easing into the plain ground at its open sides
+    float zone = uGrid.z > 0.0 ? smoothstep(0.0, 1.2, qe.x) * smoothstep(0.0, 3.0, min(qe.y, min(qe.z, qe.w))) * uRealG * (1.0 - uPixel) : 0.0;
     float fw = max(length(dFdx(wp)), length(dFdy(wp)));            // metres per screen pixel
     float near = 1.0 - smoothstep(0.02, 0.12, fw);
     vec4 f1 = texture2D(tDetail, wp * 0.33), f2 = texture2D(tDetail, wp * 0.085 + 0.31), f3 = texture2D(tDetail, wp * 0.5);
     float k = 1.0 + hard * ((f1.r - 0.5) * 0.5 * near * (1.0 - 0.8 * uPhoto * uRealG) + (f2.r - 0.5) * 0.36)
-                  + grass * ((f3.g - 0.5) * 1.1 * mix(0.4, 1.0, near) + (f2.g - 0.5) * 0.5)
+                  + grass * (1.0 - 0.6 * uPhoto * uRealG) * ((f3.g - 0.5) * 1.1 * mix(0.4, 1.0, near) + (f2.g - 0.5) * 0.5)
                   + soil * (f3.b - 0.5) * 1.1 * mix(0.35, 1.0, near);
     diffuseColor.rgb *= k;
     // the photographs, each laid twice (once much larger and turned) so the tile never shows
     if (uPhoto * uRealG > 0.0) {
       vec2 wq = vec2(wp.y, -wp.x);
+      if (grass > 0.0) {      // mown turf (ambientCG): its blades close up, its thin and thick patches further off
+        vec3 gr = phRatio(tGrC, wp / 1.4) * mix(vec3(1.0), phRatio(tGrC, wq / 5.3), 0.45);
+        diffuseColor.rgb *= mix(vec3(1.0), clamp(gr, 0.25, 2.4), grass * uPhoto * uRealG);
+      }
       vec3 co = pow(phRatio(tCoC, wp / 3.0) * mix(vec3(1.0), phRatio(tCoC, wq / 13.0), 0.7), vec3(1.5)), as = phRatio(tAsC, wp / 2.1) * mix(vec3(1.0), phRatio(tAsC, wq / 9.0), 0.6);
       co = mix(co, vec3(1.0 + (dot(co, vec3(0.333)) - 1.0) * 0.55), zone);
       diffuseColor.rgb *= mix(vec3(1.0), co, gMix.x * uPhoto * uRealG) * mix(vec3(1.0), as, gMix.y * uPhoto * uRealG);
@@ -526,7 +541,7 @@ export function groundDetail(mat, { grid = null, bed = [0, 0, 0], holes = HOLES,
       float d = min(d2.x, d2.y), w = 0.012 * (1.0 - zone * (0.35 + 0.4 * f1.r)) + fw * mix(0.5, 0.3, zone), e = min(fq.x, fq.y);
       float groove = 1.0 - smoothstep(w, w * 2.2, d);
       float lip = smoothstep(w, w * 1.6, e) * (1.0 - smoothstep(w * 1.6, w * 3.4, e));
-      float pave = step(uBed.z, distance(wp, uBed.xy)) * hard * smoothstep(0.35, 0.5, mx) * (1.0 - smoothstep(0.05, 0.14, fw));
+      float pave = hard * smoothstep(0.35, 0.5, mx) * (1.0 - smoothstep(0.05, 0.14, fw));
       vec2 cell = floor((wp - uGrid.xy) / uGrid.zw);
       float tone = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;   // each slab poured a shade apart
       diffuseColor.rgb *= (1.0 - (0.5 + 0.2 * zone) * groove * pave) * (1.0 + 0.14 * lip * pave) * (1.0 + tone * 0.08 * hard * smoothstep(0.35, 0.5, mx));
@@ -538,10 +553,10 @@ export function groundDetail(mat, { grid = null, bed = [0, 0, 0], holes = HOLES,
         // no slab is quite level, and none quite flat
         vec2 tl = fract(sin(vec2(dot(cell, vec2(41.3, 17.7)), dot(cell, vec2(12.1, 63.9)))) * 9631.7) - 0.5;
         gSl += (tl * 0.035 + 0.014 * vec2(sin(wp.x * 0.9 + 1.3 * sin(wp.y * 0.7)), sin(wp.y * 1.1 + wp.x * 0.4))) * zh;
-        gSl += vec2(fq.x < d2.x + 1e-4 ? 1.0 : -1.0, fq.y < d2.y + 1e-4 ? 1.0 : -1.0) * (1.0 - smoothstep(w, w + 0.03, vec2(d2))) * -0.12 * zh * pave;   // eased at the joints
+        gSl += vec2(fq.x < d2.x + 1e-4 ? 1.0 : -1.0, fq.y < d2.y + 1e-4 ? 1.0 : -1.0) * (1.0 - smoothstep(w, w + 0.03, vec2(d2))) * -0.3 * zh * pave;   // eased at the joints
         // where water stood, where it runs off the beds, and the traffic between
         float wet = smoothstep(0.52, 0.66, texture2D(tDetail, wp * 0.037 + 0.71).r) * 0.16 + smoothstep(0.55, 0.7, texture2D(tDetail, wp * 0.13 + 0.2).r) * 0.08;
-        wet += exp(-rimD * 3.2) * (0.16 + 0.35 * f1.r * f1.r);
+        wet += (exp(-rimD * 3.2) + step(0.0, bd.g) * exp(-bd.g * 3.6) * 0.8) * (0.16 + 0.35 * f1.r * f1.r);
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.58, 0.53, 0.46), wet * zh);
       }
     }
@@ -760,6 +775,7 @@ export function makeMaterials(T) {
   const toon = (o = {}) => gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, ...o }));
   const M = {
     flat: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true }), { soil: true, relief: 0.14 }),
+    conc: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true }), { relief: 0.2, wallPhoto: 'concrete' }),   // concrete poured in place: the stage, the lamps' bases
     stucco: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, map: T.stucco }), { smooth: true, relief: 0.07, gloss: 0.14 }),
     // R, the library, B's entry and quad face: smooth painted precast, nothing drawn on it (IMG_2342, 2385); the reveals are `line`s
     panel: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true }), { smooth: true, relief: 0.05, gloss: 0.18 }),

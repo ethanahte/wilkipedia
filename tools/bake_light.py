@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Work out the bounced light round the cedar (campus/light/summer.bin, winter.bin).
+"""Work out the bounced light on the quad (campus/light/summer.bin, winter.bin).
 
     python3 tools/bake_light.py          then open the two addresses it prints, one after the other
 
-The page itself does the work (tools/bake_light.js): from 6,728 points round the cedar it looks at the 3D campus in every
+The page itself does the work (tools/bake_light.js): from 27,040 points over the whole quad it looks at the 3D campus in every
 direction and adds up the light arriving there, twice over, so light that has bounced twice is in it. Run it again when
-something big near the cedar moves (the tree, the umbrellas, the ground's colours). This only serves the files and takes
+something big on the quad moves (a tree, the umbrellas, the ground's colours); each takes some minutes. This only serves the files and takes
 the results back; it listens on this computer alone.
 """
 import http.server, pathlib, re

@@ -1,23 +1,21 @@
-// The ground round the cedar, close up (Ethan 2026-12-24: "先做广场样板"), all of it from his photos:
+// The quad's ground, close up (Ethan 2026-12-24: first round the cedar, then "铺到整个广场"), all of it from his photos:
 //   sunken beds   the young trees stand in round holes in the slab, the bark a few cm below it and the cut edge of the
-//                 concrete showing (IMG_2336, 2339); the cedar's bark is heaped a little toward its trunk (IMG_2332)
+//                 concrete showing (IMG_2336, 2339), and so do the planted beds along R and B (IMG_2349, 2386); the cedar's bark is heaped a little toward its trunk (IMG_2332)
 //   wear          hairline cracks, old gum, dry leaves, a small steel cover by the lamp (IMG_2334, 2335, 2339)
 //   brute()       the grey plastic cans with a clear bag folded over the rim; one is chained to the painted table (IMG_2333)
 //   paintedTable  the blue table: a painted concrete slab and benches on round posts, the paint chipped (IMG_2333)
 
 import * as THREE from 'three';
-import { CEDAR, CEDAR_TABLES, QUAD_SPOTS, CEDAR_CANS, LAWN_W, LAWN_E, HOLES } from './layout.js';
+import { CEDAR_TABLES, QUAD_SPOTS, HOLES, BED_POLYS, LAWN_TREES, BUILDINGS, B_QUAD, R_FRONT, isTreeSpot, bedDist, lawnDist, lawnHeight, holeY, polyBedY } from './layout.js';
 import { inPoly } from './geo.js';
 import { SEASON, WINTER } from './season.js';
 
 const C = (h) => new THREE.Color(h);
 const seeded = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
-export const ZONE = 17;                              // metres round the cedar that this covers
-export const inZone = (x, z, r = ZONE) => Math.hypot(x - CEDAR.x, z - CEDAR.z) < r;
-
-const [lx0, lz0, lx1, lz1] = LAWN_W.box;
-const paved = (x, z, m = 0.05) => inZone(x, z) && !inPoly(x, z, LAWN_E) && !(x > lx0 && x < lx1 && z > lz0 && z < lz1)
-  && HOLES.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + m);
+const HALL = [-54.6, -30, 35, 37.8];                 // from B to R, from the cafeteria's walk to the library
+const built = BUILDINGS.map((b) => b.poly);
+const paved = (x, z, m = 0.05) => x > HALL[0] && x < HALL[2] && z > HALL[1] && z < HALL[3] && bedDist(x, z) > m && lawnDist(x, z) > Math.max(m, 0) && !built.some((P) => inPoly(x, z, P));
+const inHall = (r) => [HALL[0] + r() * (HALL[2] - HALL[0]), HALL[1] + r() * (HALL[3] - HALL[1])];
 
 // a flat irregular patch lying on something, y up
 function patch(W, x, y, z, r, col, rnd, { n = 7, sx = 1, turn = 0, rough = 0.35, mat = 'chip' } = {}) {
@@ -32,23 +30,24 @@ function patch(W, x, y, z, r, col, rnd, { n = 7, sx = 1, turn = 0, rough = 0.35,
 export function wear(W) {
   const r = seeded(9091), Y = 0.0225;
   // the cut edge of the slab round each sunken bed
-  for (const [x, z, R] of HOLES.slice(1)) {
-    const pos = [], nor = [], n = 56, at = (a, y) => [x + Math.cos(a) * R, y, z + Math.sin(a) * R];
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * 6.28319, b = ((i + 1) / n) * 6.28319, N = [[-Math.cos(a), 0, -Math.sin(a)], [-Math.cos(b), 0, -Math.sin(b)]];
-      pos.push(at(a, -0.09), at(b, -0.09), at(b, 0.021), at(a, -0.09), at(b, 0.021), at(a, 0.021)); nor.push(N[0], N[1], N[1], N[0], N[1], N[0]);
-    }
-    const soil = [], sn = [];                         // earth splashed up it, higher in places
-    for (let i = 0; i < n; i++) { const a = (i / n) * 6.28319, b = ((i + 1) / n) * 6.28319, h = (q) => -0.035 + 0.012 * Math.sin(q * 5 + x) + 0.01 * Math.sin(q * 11 + z), q = (t, y) => [x + Math.cos(t) * (R - 0.003), y, z + Math.sin(t) * (R - 0.003)];
-      soil.push(q(a, -0.09), q(b, -0.09), q(b, h(b)), q(a, -0.09), q(b, h(b)), q(a, h(a))); for (let k = 0; k < 6; k++) sn.push([-Math.cos(a), 0, -Math.sin(a)]); }
-    W.tris('line', pos, nor, null, C('#8f887d')); W.tris('line', soil, sn, null, C('#4a3c30'));
-  }
+  const rim = (A, B, grass) => {                      // from A to B, each [x, z, inward x, inward z]
+    const nA = [A[2], 0, A[3]], nB = [B[2], 0, B[3]], at = (p, y, k) => [p[0] + p[2] * k, y + lawnHeight(p[0], p[1]), p[1] + p[3] * k];
+    const strip = (ya, yb, k, col) => W.tris('line', [at(A, -0.09, k), at(B, -0.09, k), at(B, yb, k), at(A, -0.09, k), at(B, yb, k), at(A, ya, k)], [nA, nB, nB, nA, nB, nA], null, C(col));
+    strip(0.021, 0.021, 0, grass ? '#4f4230' : '#8f887d');
+    const h = (p) => -0.033 + 0.012 * Math.sin(p[0] * 4.1 + p[1] * 3.3) + 0.01 * Math.sin(p[0] * 9.7 - p[1] * 8.9);        // earth splashed up it, higher in places
+    if (!grass) strip(h(A), h(B), 0.003, '#4a3c30');
+  };
+  HOLES.forEach(([x, z, R], k) => { if (!k) return; const e = (i) => { const a = (i / 56) * 6.28319, c = Math.cos(a), s = Math.sin(a); return [x + c * R, z + s * R, -c, -s]; }; for (let i = 0; i < 56; i++) rim(e(i), e(i + 1), k >= HOLES.length - LAWN_TREES.length); });
+  for (const P of BED_POLYS) P.forEach(([x, z], i) => {
+    const [a, b] = P[(i + 1) % P.length], l = Math.hypot(a - x, b - z), n = Math.ceil(l / 0.3), e = (k) => [x + ((a - x) * k) / n, z + ((b - z) * k) / n, -(b - z) / l, (a - x) / l];
+    for (let k = 0; k < n; k++) rim(e(k), e(k + 1));
+  });
   if (WINTER) return;                                 // (the rest is under the snow)
   // hairline cracks: they start at a bed or a joint and wander off
-  for (let k = 0; k < 13; k++) {
+  for (let k = 0; k < 70; k++) {
     let a = r() * 6.283, x, z;
-    if (k < 6) { const h = HOLES[k % HOLES.length]; x = h[0] + Math.cos(a) * (h[2] + 0.02); z = h[1] + Math.sin(a) * (h[2] + 0.02); }
-    else { x = (r() - 0.5) * 26; z = (r() - 0.6) * 24; }
+    if (k < 30) { const h = HOLES[k % HOLES.length]; x = h[0] + Math.cos(a) * (h[2] + 0.02); z = h[1] + Math.sin(a) * (h[2] + 0.02); }
+    else [x, z] = inHall(r);
     let w = 0.0022 + r() * 0.0022; const n = 10 + (r() * 22 | 0), col = C('#5f5a52');
     for (let i = 0; i < n; i++) {
       a += (r() - 0.5) * 0.9; const L = 0.05 + r() * 0.13, x1 = x + Math.cos(a) * L, z1 = z + Math.sin(a) * L, w1 = w * (i === n - 1 ? 0.1 : 0.8 + r() * 0.4);
@@ -60,19 +59,24 @@ export function wear(W) {
     }
   }
   // old gum, trodden flat: thickest where people sit
-  const seats = [...CEDAR_TABLES, ...QUAD_SPOTS.filter(([x, z]) => inZone(x, z))], GUM = ['#6d6962', '#5c5852', '#7d7870', '#857a74', '#4f4c47'].map(C);
-  for (let i = 0; i < 420; i++) {
-    const s = seats[(r() * seats.length) | 0], near = i % 3, a = r() * 6.283, d = 0.9 + r() * 1.9;
-    const x = near ? s[0] + Math.cos(a) * d : (r() - 0.5) * 30, z = near ? s[1] + Math.sin(a) * d : (r() - 0.6) * 28;
+  const seats = [...CEDAR_TABLES, ...QUAD_SPOTS.filter(([x, z], i) => !isTreeSpot(x, z, i)), ...R_FRONT.tables, B_QUAD.table], GUM = ['#6d6962', '#5c5852', '#7d7870', '#857a74', '#4f4c47'].map(C);
+  for (let i = 0; i < 2400; i++) {
+    const s = seats[(r() * seats.length) | 0], near = i % 2, a = r() * 6.283, d = 0.9 + r() * 1.9;
+    const [x, z] = near ? [s[0] + Math.cos(a) * d, s[1] + Math.sin(a) * d] : inHall(r);
     if (paved(x, z)) patch(W, x, Y, z, 0.007 + r() * r() * 0.018, GUM[(r() * 5) | 0], r, { n: 7, sx: 0.8 + r() * 0.5, turn: r() * 3 });
   }
   // dry leaves: blown against the beds and under the tables, more of them in autumn
   const LEAF = (SEASON === 'autumn' ? ['#b5612a', '#c98a35', '#8f4326', '#a87b3c', '#d0a043'] : SEASON === 'spring' ? ['#e8c6cd', '#d9b98a', '#a98c5a', '#efdcdc', '#8f8a4a'] : ['#a98c5a', '#c2a878', '#8a6b40', '#94894a', '#b59a68']).map(C);
-  for (let i = 0; i < (SEASON === 'autumn' ? 620 : 240); i++) {
+  for (let i = 0; i < (SEASON === 'autumn' ? 2600 : 1100); i++) {
     const h = i % 4 ? HOLES[(r() * HOLES.length) | 0] : [...seats[(r() * seats.length) | 0], 0.4], a = r() * 6.283, d = h[2] + r() * r() * 2.6, x = h[0] + Math.cos(a) * d, z = h[1] + Math.sin(a) * d;
     fall(x, z);
   }
-  for (const [x, z, R] of HOLES.slice(1)) for (let i = 0; i < (SEASON === 'autumn' ? 46 : 20); i++) { const a = r() * 6.283, d = 0.15 + Math.sqrt(r()) * (R - 0.2); fall(x + Math.cos(a) * d, z + Math.sin(a) * d, -0.055 + 0.06 * Math.max(0, 1 - (d / R) * 1.3) + 0.006); }
+  const many = SEASON === 'autumn' ? 2.3 : 1;
+  for (const h of HOLES.slice(1)) for (let i = 0; i < 14 * h[2] * many; i++) { const [x, z, R] = h, a = r() * 6.283, d = 0.15 + Math.sqrt(r()) * (R - 0.2), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; fall(px, pz, holeY(h, px, pz) + 0.006); }
+  for (const P of BED_POLYS) { // in the planted beds, and blown up against their edge outside
+    const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), x0 = Math.min(...xs) - 0.8, z0 = Math.min(...zs) - 0.8, w = Math.max(...xs) + 0.8 - x0, d = Math.max(...zs) + 0.8 - z0;
+    for (let i = 0; i < w * d * 2.2 * many; i++) { const x = x0 + r() * w, z = z0 + r() * d; if (inPoly(x, z, P)) fall(x, z, polyBedY(x, z) + 0.006); else if (r() < 0.6) fall(x, z); }
+  }
   function fall(x, z, y0) {
     if (y0 === undefined && !paved(x, z, -0.02)) return;
     const Y = y0 ?? 0.0225;
