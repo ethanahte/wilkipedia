@@ -20,10 +20,10 @@ export const HORIZON = new THREE.Color('#f6dccb');
 export function makeSky() {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
-    uniforms: { sun: { value: SUN }, time: { value: 0 }, night: { value: 0 }, overcast: { value: 0 }, pixel: { value: 0 } },
+    uniforms: { sun: { value: SUN }, time: { value: 0 }, night: { value: 0 }, overcast: { value: 0 }, pixel: { value: 0 }, real: { value: 0 } },
     vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w * 0.99999; }`,
     fragmentShader: `layout(location = 1) out highp vec4 gNormalDepth;
-      uniform vec3 sun; uniform float time, night, overcast, pixel; varying vec3 vDir;
+      uniform vec3 sun; uniform float time, night, overcast, pixel, real; varying vec3 vDir;
       vec3 toLin(vec3 c){ return pow(c, vec3(2.2)); }
       float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -53,6 +53,24 @@ export function makeSky() {
         c = mix(c, mix(toLin(vec3(1.0, 0.96, 0.93)), toLin(vec3(1.0, 0.95, 0.88)), side), w * 0.55);
         // the sun: a wide warm halo, a tighter glow and a small white disc
         c += toLin(vec3(1.0, 0.9, 0.72)) * (pow(s, 6.0) * 0.2 + pow(s, 60.0) * 0.45 + pow(s, 1400.0) * 6.0);
+        // the natural sky, late on a clear afternoon: soft blue overhead, milky toward the horizon, gold round the sun,
+        // and thin high cloud lit from the sun's side
+        if (real > 0.0) {
+          vec3 rz = toLin(vec3(0.42, 0.56, 0.73)), rm = toLin(vec3(0.66, 0.75, 0.82)), rh = toLin(vec3(0.90, 0.87, 0.80));
+          vec3 rc = mix(rh, rm, smoothstep(0.0, 0.26, h)); rc = mix(rc, rz, smoothstep(0.2, 0.85, h));
+          rc = mix(rc, toLin(vec3(1.0, 0.87, 0.66)) * 1.25, pow(max(dot(dh, sh), 0.0), 3.0) * (1.0 - smoothstep(0.0, 0.55, h)) * 0.8);
+          float cl = 0.0, lt = 0.0;
+          if (d.y > 0.015) {
+            vec2 q = d.xz / (d.y + 0.16) * 1.1 + vec2(time * 0.002, 0.0);
+            float n0 = fbm(q + fbm(q * 1.7) * 0.5), n1 = fbm(q + sh * 0.12 + fbm(q * 1.7) * 0.5);
+            cl = smoothstep(0.5, 0.78, n0) * smoothstep(0.015, 0.14, d.y);
+            lt = clamp(0.62 + (n0 - n1) * 3.2, 0.0, 1.0);
+          }
+          rc = mix(rc, mix(toLin(vec3(0.72, 0.72, 0.77)), toLin(vec3(1.0, 0.95, 0.87)) * 1.15, lt), cl * 0.8);
+          rc = mix(rc, mix(rc, vec3(1.0), 0.35), w * 0.4);
+          rc += toLin(vec3(1.0, 0.82, 0.55)) * (pow(s, 8.0) * 0.22 + pow(s, 80.0) * 0.8 + pow(s, 2200.0) * 14.0);
+          c = mix(c, rc, real);
+        }
         // the pixel style's sky: a clear, deep summer blue (Summerhouse), white wisps
         if (pixel > 0.0) {
           vec3 bz = toLin(vec3(0.14, 0.33, 0.8)), bm = toLin(vec3(0.27, 0.52, 0.92)), bh = toLin(vec3(0.5, 0.7, 0.94));

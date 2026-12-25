@@ -81,7 +81,7 @@ function plane(x0, z0, x1, z1, y, tex, t0) {
   // a detail layer lies 2 cm over the ground: also pull it forward in depth, or
   // at a distance / a glancing angle the two can't be told apart and flicker
   if (y > 0) { mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -4; }
-  const m = new THREE.Mesh(g, groundDetail(gbuffer(mat, { detail: false })));
+  const m = new THREE.Mesh(g, groundDetail(gbuffer(mat, { detail: false, relief: 0.5, gloss: 0.14 })));
   m.receiveShadow = true;
   m.matrixAutoUpdate = false;
   return m;
@@ -111,7 +111,7 @@ function hillPlane(x0, z0, x1, z1, y, tex, t0, hf, step, grid = null) {
   g.setIndex(idx);
   const mat = new THREE.MeshToonMaterial({ map: tex, gradientMap: TOON });
   mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -4;
-  const m = new THREE.Mesh(g, groundDetail(gbuffer(mat, { detail: false }), { grid }));
+  const m = new THREE.Mesh(g, groundDetail(gbuffer(mat, { detail: false, relief: 0.5, gloss: 0.14 }), { grid }));
   m.receiveShadow = true;
   m.matrixAutoUpdate = false;
   return m;
@@ -141,7 +141,7 @@ function groundPoly(poly, y, tex, t0) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  const m = new THREE.Mesh(g, groundDetail(gbuffer(new THREE.MeshToonMaterial({ map: tex, gradientMap: TOON }), { detail: false })));
+  const m = new THREE.Mesh(g, groundDetail(gbuffer(new THREE.MeshToonMaterial({ map: tex, gradientMap: TOON }), { detail: false, relief: 0.5, gloss: 0.14 })));
   m.receiveShadow = true;
   m.matrixAutoUpdate = false;
   return m;

@@ -72,17 +72,54 @@ export function shuffleSprays(g) {
   }
   g.userData.sprays = at[0].count; return g;
 }
-// A round limb between two points, thinner at its far end.
-export function limb(W, a, b, r0, r1, col, seg = 6) {
-  const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), l = d.length(); if (l < 0.01) return;
-  const m = new THREE.Matrix4().compose(A, new THREE.Quaternion().setFromUnitVectors(_up, d.normalize()), new THREE.Vector3(1, 1, 1));
-  W.withM(m, () => W.cyl('flat', 0, 0, 0, r0, r1, l, seg, col, { top: false }));
+// ── wood ──
+// A trunk or branch as one continuous skin along a curve (never cylinders stuck together: Ethan 2026-12-24). pts: where
+// it goes; r(t): how thick, t 0 at the foot to 1 at the tip; lobe(a, t): swells it round its girth (roots, flutes).
+// The bark picture goes round it a whole number of times, at the same size along as across.
+const _crv = (pts) => new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
+export function tube(W, pts, r, col, { seg = 8, rings = pts.length * 3, lobe = null, mat = 'bark' } = {}) {
+  const c = _crv(pts), P = [], T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), q = new THREE.Vector3(), L = c.getLength();
+  if (!(L > 0.01)) return;
+  const n = Math.max(1, Math.round((6.283 * r(0.3)) / 0.8)), dens = (n * 1.2) / Math.max(0.05, 6.283 * r(0.3)), V = [];
+  c.getTangent(0, T); N.set(1, 0, 0); if (Math.abs(T.x) > 0.9) N.set(0, 0, 1);
+  for (let i = 0; i <= rings; i++) {
+    const t = i / rings; c.getPoint(t, q); c.getTangent(t, T);
+    N.addScaledVector(T, -N.dot(T)).normalize(); B.crossVectors(N, T);
+    const row = [], R = r(t);
+    for (let j = 0; j < seg; j++) { const a = (j / seg) * 6.28319, k = R * (lobe ? lobe(a, t) : 1), x = Math.cos(a) * k, z = Math.sin(a) * k; row.push([q.x + N.x * x + B.x * z, q.y + N.y * x + B.y * z, q.z + N.z * x + B.z * z]); }
+    P.push(row); V.push(t * L * dens);
+  }
+  const nor = P.map((row, i) => row.map((_, j) => {
+    const a = row[(j + 1) % seg], b = row[(j + seg - 1) % seg], u = P[Math.min(rings, i + 1)][j], d = P[Math.max(0, i - 1)][j];
+    const ax = a[0] - b[0], ay = a[1] - b[1], az = a[2] - b[2], ux = u[0] - d[0], uy = u[1] - d[1], uz = u[2] - d[2];
+    const x = uy * az - uz * ay, y = uz * ax - ux * az, z = ux * ay - uy * ax, l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l];
+  }));
+  const pos = [], nn = [], uv = [], U = (j) => (j / seg) * n * 1.2;
+  for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) {
+    const k = (j + 1) % seg, A = P[i][j], Bq = P[i][k], C = P[i + 1][k], D = P[i + 1][j];
+    pos.push(A, C, Bq, A, D, C); nn.push(nor[i][j], nor[i + 1][k], nor[i][k], nor[i][j], nor[i + 1][j], nor[i + 1][k]);
+    uv.push([U(j), V[i]], [U(j + 1), V[i + 1]], [U(j + 1), V[i]], [U(j), V[i]], [U(j), V[i + 1]], [U(j + 1), V[i + 1]]);
+  }
+  W.tris(mat, pos, nn, uv, col);
 }
-// A trunk: it flares at the foot and is never quite straight. Returns its top.
-function trunk(W, x, y, z, h, r0, r1, col, seg = 8) {
-  const r = own(x + 3, z), b = [x + (r() - 0.5) * h * 0.07, y + h * 0.5, z + (r() - 0.5) * h * 0.07], t = [x + (r() - 0.5) * h * 0.05, y + h, z + (r() - 0.5) * h * 0.05];
-  W.cyl('flat', x, y - 0.05, z, r0 * 1.55, r0, h * 0.09 + 0.08, seg, col, { top: false });
-  limb(W, [x, y + h * 0.08, z], b, r0, (r0 + r1) / 2, col, seg); limb(W, b, t, (r0 + r1) / 2, r1, col, seg);
+// A limb between two points, thinner at its far end; `sag` bows it (up in the middle if positive).
+export function limb(W, a, b, r0, r1, col, seg = 6, sag = 0) {
+  const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + sag, (a[2] + b[2]) / 2];
+  tube(W, sag ? [a, m, b] : [a, b], (t) => r0 + (r1 - r0) * t, col, { seg, rings: sag ? 4 : 1 });
+}
+// Roots spreading into the ground round a trunk's foot.
+const rootLobe = (r, n, deep, h) => {
+  const at = Array.from({ length: n }, (_, i) => [(i + (r() - 0.5) * 0.7) * (6.283 / n), 0.6 + r() * 0.8]), ph = r() * 6.283;
+  return (a, t) => {
+    let k = 0; const f = Math.exp(-(t / h));
+    for (const [c, w] of at) { const d = Math.cos(a - c - t * 0.8); k += w * Math.pow(Math.max(0, d), 7); }
+    return 1 + f * f * deep * (0.35 + k) + 0.05 * Math.sin(a * 5 + ph + t * 3) + 0.03 * Math.sin(a * 9 - ph + t * 7);
+  };
+};
+// A trunk: it flares into its roots and is never quite straight. Returns its top.
+function trunk(W, x, y, z, h, r0, r1, col, seg = 10) {
+  const r = own(x + 3, z), w = h * 0.045, pt = (f) => [x + (r() - 0.5) * w * 2 * f, y + h * f, z + (r() - 0.5) * w * 2 * f], t = pt(1);
+  tube(W, [[x, y - 0.08, z], pt(0.3), pt(0.65), t], (k) => r0 + (r1 - r0) * k, col, { seg, rings: r0 > 0.15 ? 14 : 8, lobe: rootLobe(r, 5, 0.6, 0.16) });
   return t;
 }
 // A crown: clumps of leaves of different sizes out on their own limbs, uneven all round, with gaps between them.
@@ -94,7 +131,8 @@ export function crown(W, x, y, z, rx, ry, col, { n = 8, per = 30, size = 0.8, fr
     const k = 0.5 + r() * 0.14, s = 0.36 + r() * 0.16;
     const c = [x + Math.cos(a) * q * rx * k, y + u * ry * 0.58, z + Math.sin(a) * q * rx * k], sx = rx * s, sy = Math.min(ry * s, sx * 1.25);
     const f = typeof from[0] === 'number' ? from : from[i % from.length], mid = [(f[0] * 0.45 + c[0] * 0.55), f[1] + (c[1] - f[1]) * 0.42, f[2] * 0.45 + c[2] * 0.55];
-    limb(W, f, mid, th, th * 0.65, bark, 5); limb(W, mid, c, th * 0.65, th * 0.3, bark, 4);
+    tube(W, [f, mid, c], (t) => th * (1 - 0.75 * t), bark, { seg: th > 0.08 ? 7 : 5, rings: 5 });
+    if (!WINTER) for (let k2 = 0; k2 < 3; k2++) { const a2 = r() * 6.283; limb(W, [f[0] * 0.3 + c[0] * 0.7, f[1] * 0.3 + c[1] * 0.7, f[2] * 0.3 + c[2] * 0.7], [c[0] + Math.cos(a2) * sx * 0.7, c[1] + (r() - 0.3) * sy * 0.8, c[2] + Math.sin(a2) * sx * 0.7], th * 0.35, th * 0.08, bark, 3); }
     if (WINTER) continue;
     tint.copy(col).multiplyScalar(0.88 + r() * 0.26);
     cards(W, ...c, sx, sy, sx, tint, r, Math.round(per * (0.7 + s)), size, { about });
@@ -114,10 +152,15 @@ export function branches(W, x, y0, z, cy, rx, ry, th, col, n = 9) {
     const a = (i / n) * 6.283 + r() * 0.6, up = -0.35 + 1.25 * ((i * 0.618) % 1), out = Math.sqrt(Math.max(0.12, 1 - up * up)) * (0.75 + r() * 0.25);
     const base = [x, y0 + (cy - y0) * (0.2 + 0.8 * ((i * 0.382) % 1)), z];
     const tip = [x + Math.cos(a) * rx * out, cy + ry * up, z + Math.sin(a) * rx * out];
-    W.rod('flat', base, tip, th, col);
+    limb(W, base, tip, th * 0.62, th * 0.16, col, 5, rx * 0.09);
     for (let k = 0; k < 4; k++) {
       const t = 0.35 + k * 0.17, from = base.map((v, q) => v + (tip[q] - v) * t), b = a + (k % 2 ? 1 : -1) * (0.5 + r() * 0.6), L = rx * (0.55 - k * 0.07);
-      W.rod('flat', from, [from[0] + Math.cos(b) * L, from[1] + ry * (0.15 + r() * 0.35), from[2] + Math.sin(b) * L], th * 0.5, col);
+      const lift = 4 * t * (1 - t) * rx * 0.075, to = [from[0] + Math.cos(b) * L, from[1] + ry * (0.15 + r() * 0.35), from[2] + Math.sin(b) * L];
+      from[1] += lift; limb(W, from, to, th * 0.34, th * 0.08, col, 4, -L * 0.06);
+      for (let j = 1; j < 4; j++) {                                                      // and its twigs
+        const u = j * 0.28, p = from.map((v, q) => v + (to[q] - v) * u), e = b + (j % 2 ? 1 : -1) * (0.5 + 0.13 * j), l = L * (0.5 - j * 0.08);
+        limb(W, p, [p[0] + Math.cos(e) * l, p[1] + l * 0.55, p[2] + Math.sin(e) * l], th * 0.16, th * 0.05, col, 3);
+      }
     }
   }
 }
@@ -145,22 +188,51 @@ export function shadeTree(W, x, z, R, { h = 9, y = 0, cols = G.dark } = {}) {
   crown(W, x, cy, z, cr * 1.5, cr * 1.2, col, { n: 13, per: Math.round(20 + cr * 7), size: 1.05 + cr * 0.12, from: top, th: 0.13, bark: G.barkDark });
 }
 
-// Tall conifer (the pines and redwoods along the edges of campus): drooping branches hung with needles, all the way up.
-export function conifer(W, x, z, R, { h = 16, y = 0 } = {}) {
-  const col = pick(G.dark, R), r = own(x, z), deep = darker(col, 0.55);
-  W.cyl('flat', x, y - 0.05, z, 0.5, 0.34, 0.5, 8, G.barkDark, { top: false });
-  W.cyl('flat', x, y + 0.4, z, 0.34, 0.05, h * 0.95, 8, G.barkDark);
-  // every branch starts at its own height, so they overlap into one ragged spire instead of a stack of rings
-  const N = 74;
-  for (let i = 0; i < N; i++) {
-    const t = Math.pow(i / N, 0.86), a = i * 2.4 + (r() - 0.5) * 0.7, L = ((1 - t) * h * 0.19 + 0.45) * (0.72 + r() * 0.5), yy = y + h * (0.15 + t * 0.81), dip = L * (0.2 + (1 - t) * 0.12);
-    limb(W, [x, yy + 0.2, z], [x + Math.cos(a) * L, yy - dip, z + Math.sin(a) * L], 0.045, 0.012, G.barkDark, 3);
-    for (let j = 1; j <= 2; j++) {
-      const f = 0.38 * j + 0.1, w = L * (0.34 - 0.07 * j);
-      cards(W, x + Math.cos(a) * L * f, yy + 0.15 - dip * f, z + Math.sin(a) * L * f, w, 0.2, w, j === 1 ? deep : col, r, 2 + j, 1.25 + L * 0.16, { variant: 1, droop: 0.2 });
+// One flat branchlet of needles, lying along `dir` from its foot and hanging a little at the tip. (12 corners, like
+// every other spray.) `top`: how much its face takes the sky's light rather than the crown's.
+function frond(W, foot, dir, L, wide, hang, col, out, roll = 0) {
+  _b.set(...dir).normalize(); _t.crossVectors(_up, _b); if (_t.lengthSq() < 0.01) _t.set(1, 0, 0); _t.normalize(); _n.crossVectors(_b, _t).normalize();
+  _t.addScaledVector(_n, roll).normalize(); _n.crossVectors(_b, _t).normalize();
+  const [u0, u1] = UV[1], H = wide / 2, at = (s, l, d) => [foot[0] + _t.x * s * H + _b.x * l * L, foot[1] + _t.y * s * H + _b.y * l * L - d, foot[2] + _t.z * s * H + _b.z * l * L];
+  const A = at(-1, 0, 0.08 * L), B = at(1, 0, 0.08 * L), C = at(1, 1, hang + 0.1 * L), D = at(-1, 1, hang + 0.1 * L), M = at(0, 0.55, hang * 0.25);
+  const nr = (s, l) => { let x = _n.x * 0.75 + out[0] * 0.55 + _t.x * s * 0.3 + _b.x * l * 0.3, y = _n.y * 0.75 + out[1] * 0.55 + 0.1, z = _n.z * 0.75 + out[2] * 0.55 + _t.z * s * 0.3 + _b.z * l * 0.3; const q = Math.hypot(x, y, z) || 1; return [x / q, y / q, z / q]; };
+  const a = nr(-1, 0), b = nr(1, 0), c = nr(1, 1), d = nr(-1, 1), m = nr(0, 0.5), um = (u0 + u1) / 2, uM = [um, 0.55];
+  W.tris('foliage', [A, B, M, B, C, M, C, D, M, D, A, M], [a, b, m, b, c, m, c, d, m, d, a, m],
+    [[u0, 0], [u1, 0], uM, [u1, 0], [u1, 1], uM, [u1, 1], [u0, 1], uM, [u0, 1], [u0, 0], uM], col);
+}
+// A conifer's bough: it leaves the trunk, arches and droops, with side shoots getting shorter toward its tip, each
+// carrying flat sprays of needles; hanging sprays under it fill the shade.
+function bough(W, r, from, a, L, { rise = 0.12, dip = 0.3, th = 0.08, col, deep, size = 1, dense = 1, floor = -1e3, axis }) {
+  const at = (t, side = 0) => { const d = L * t, bend = a + side; return [from[0] + Math.cos(bend) * d, Math.max(floor, from[1] + L * (rise * Math.sin(Math.min(1, t * 1.25) * 2.2) - dip * t * t * t)), from[2] + Math.sin(bend) * d]; };
+  const sw = (r() - 0.5) * 0.35, pts = [0, 0.3, 0.62, 1].map((t) => at(t, sw * t));
+  tube(W, pts, (t) => th * Math.pow(1 - t * 0.93, 0.8), G.barkDark, { seg: th > 0.07 ? 7 : 4, rings: 7 });
+  const tint = new THREE.Color(), n = Math.max(4, Math.round((L / 0.34) * dense));
+  for (let i = 0; i <= n; i++) {
+    const t = 0.2 + (i / n) * 0.8, p = at(t, sw * t), side = i === n ? 0 : i % 2 ? 1 : -1, l = i === n ? 0.7 * size : Math.min(L * 0.5, (0.35 + L * 0.42 * Math.pow(1 - t, 0.7)) * (0.75 + r() * 0.5)), b = a + sw * t + side * (1.0 - t * 0.35 + (r() - 0.5) * 0.3);
+    const m = Math.max(1, Math.round(l / (0.42 * size)));
+    if (l > 0.8) limb(W, p, [p[0] + Math.cos(b) * l * 0.85, Math.max(floor, p[1] - l * 0.1), p[2] + Math.sin(b) * l * 0.85], th * 0.24, th * 0.06, G.barkDark, 3);
+    for (let k = 0; k < m; k++) {
+      const u = m === 1 ? 0 : (k / m) * l, f = [p[0] + Math.cos(b) * u, Math.max(floor, p[1] - u * 0.12 + (r() - 0.5) * 0.08), p[2] + Math.sin(b) * u], c = b + (r() - 0.5) * 0.9, sz = size * (0.8 + r() * 0.5);
+      const o = [f[0] - axis[0], (f[1] - axis[1]) * 0.5, f[2] - axis[2]], q = Math.hypot(...o) || 1, out = o.map((v) => v / q);
+      const tip = t * 0.5 + (k / m) * 0.5;                                               // new growth is paler, and out at the ends
+      tint.copy(deep).lerp(col, 0.45 + tip * 0.85).multiplyScalar(0.85 + r() * 0.3);
+      frond(W, f, [Math.cos(c), 0.1 - r() * 0.3, Math.sin(c)], sz, sz * 0.95, sz * (0.1 + r() * 0.22), tint, out, (r() - 0.5) * 0.7);
+      if (k % 2 === 0) { tint.copy(deep).multiplyScalar(0.7 + r() * 0.3); frond(W, [f[0], f[1] - 0.05, f[2]], [Math.cos(c + 0.6), -0.75 - r() * 0.8, Math.sin(c + 0.6)], sz * 0.75, sz * 0.8, 0.02, tint, out, (r() - 0.5) * 1.6); }
     }
   }
-  cards(W, x, y + h * 0.98, z, 0.25, 0.5, 0.25, col, r, 7, 1.0, { variant: 1 });
+}
+
+// Tall conifer (the pines and redwoods along the edges of campus): drooping boughs of needles, all the way up.
+export function conifer(W, x, z, R, { h = 16, y = 0 } = {}) {
+  const col = pick(G.dark, R).clone().multiplyScalar(1.7), r = own(x, z), deep = darker(col, 0.5), rt = 0.34 * Math.min(1.3, h / 14);
+  tube(W, [[x, y - 0.1, z], [x + (r() - 0.5) * 0.25, y + h * 0.35, z + (r() - 0.5) * 0.25], [x + (r() - 0.5) * 0.2, y + h * 0.7, z + (r() - 0.5) * 0.2], [x, y + h, z]], (t) => rt * (1 - t * 0.94) + 0.01, G.barkDark, { seg: 9, rings: 18, lobe: rootLobe(r, 6, 0.7, 0.05) });
+  // every bough starts at its own height, so they overlap into one ragged spire instead of a stack of rings
+  const N = 58, axis = [x, y + h * 0.4, z];
+  for (let i = 0; i < N; i++) {
+    const t = Math.pow(i / N, 0.86), L = ((1 - t) * h * 0.19 + 0.45) * (0.72 + r() * 0.5);
+    bough(W, r, [x, y + h * (0.14 + t * 0.82), z], i * 2.4 + (r() - 0.5) * 0.7, L, { rise: 0.05, dip: 0.34, th: 0.02 + L * 0.013, col, deep, size: 0.75 + L * 0.13, dense: 0.62, axis });
+  }
+  for (let k = 0; k < 5; k++) frond(W, [x, y + h * (0.93 + k * 0.012), z], [Math.cos(k * 1.3) * 0.35, 1, Math.sin(k * 1.3) * 0.35], 0.8, 0.5, 0, col, [0, 1, 0]);
 }
 
 export function crapeMyrtle(W, x, z, R, { h = 4, y = 0 } = {}) {
@@ -249,8 +321,13 @@ function fan(W, col) {
 export function palm(W, x, z, R, { h = 15, y = 0 } = {}) {
   const lean = (R() - 0.5) * 0.5;
   const tx = x + Math.sin(lean) * 0.6, tz = z + Math.cos(lean) * 0.6;
-  W.cyl('flat', x, y, z, 0.32, 0.22, h - 1.4, 8, G.palmTrunk);
-  W.cyl('flat', x, y + h - 2.6, z, 0.3, 0.55, 1.6, 8, G.skirt);
+  const q = own(x, z), bx = (q() - 0.5) * 0.5, bz = (q() - 0.5) * 0.5;
+  tube(W, [[x, y - 0.1, z], [x + bx * 0.5, y + h * 0.35, z + bz * 0.5], [x + bx * 0.6, y + h * 0.7, z + bz * 0.6], [x, y + h - 0.5, z]], (t) => 0.2 + 0.06 * (1 - t), G.palmTrunk, { seg: 10, rings: 22, lobe: (a, t) => 1 + 0.75 * Math.exp(-t * 26) + 0.03 * Math.sin(t * h * 22) });
+  // the skirt: last years' fans, dead and folded down against the trunk
+  for (let i = 0; i < 30; i++) {
+    const a = i * 2.4, yy = y + h - 0.9 - (i / 30) * 1.7;
+    W.withM(new THREE.Matrix4().makeTranslation(x + Math.cos(a) * 0.18, yy, z + Math.sin(a) * 0.18).multiply(new THREE.Matrix4().makeRotationY(-a)).multiply(new THREE.Matrix4().makeRotationZ(-1.2 - q() * 0.22)).multiply(new THREE.Matrix4().makeScale(0.72, 0.72, 0.5)).multiply(new THREE.Matrix4().makeTranslation(0.55, 0, 0)), () => fan(W, darker(G.skirt, 0.75 + q() * 0.5)));
+  }
   const cy = y + h;
   for (let i = 0; i < 18; i++) {
     const a = (i / 18) * Math.PI * 2 + R() * 0.3;
@@ -260,59 +337,59 @@ export function palm(W, x, z, R, { h = 15, y = 0 } = {}) {
       .multiply(new THREE.Matrix4().makeRotationZ(up))
       .multiply(new THREE.Matrix4().makeTranslation(1.25, 0, 0));
     W.withM(m, () => {
-      W.box('flat', -0.7, 0, 0, 1.3, 0.06, 0.06, G.palmTrunk);          // petiole
+      limb(W, [-1.35, 0, 0], [-0.05, 0, 0], 0.045, 0.02, G.palmTrunk, 5, 0.06);          // petiole
       fan(W, pick(G.palm, R));
     });
   }
-  W.blob('flat', x, cy - 0.6, z, 0.3, 0.35, 0.3, G.skirt);
 }
 
-// The deodar cedar in the middle of the quad: about 21 m tall and nearly as
-// wide at the bottom, with a clear trunk to ~3 m, and broad, uneven, drooping
-// shelves of blue-green foliage that thin out toward a nodding tip.
-// The quad's big cedar (Ethan's photos IMG_2332–2337): a short, thick trunk that
-// forks about 3 m up into three leaning leaders, and a broad, irregular crown of
-// flat, layered sprays held high enough for picnic tables to sit underneath:
-// about 15 m across (the satellite) and 17 m tall.
+// The quad's big cedar (Ethan's photos IMG_2332–2342): a short, thick trunk that forks about 3 m up into three leaning
+// leaders, and a broad, irregular crown of flat, layered boughs with sky between them, held high enough for picnic tables
+// to sit underneath: about 15 m across (the satellite) and 17 m tall. Drawn as it grows: one skin of bark from the roots
+// into the fork, leaders that sweep out and then up, boughs that arch and droop, needles on every shoot.
 export function cedar(W, x, z, R) {
-  const FORK = 3.1, TOP = 17;
-  W.cyl('flat', x, 0, z, 0.95, 0.62, 0.6, 12, G.barkDark);                  // root flare
-  W.cyl('flat', x, 0.5, z, 0.62, 0.52, FORK - 0.4, 12, G.barkDark);
-  const a0 = R() * Math.PI * 2, leaders = [];
-  for (let i = 0; i < 3; i++) {
-    const a = a0 + (i * Math.PI * 2) / 3 + (R() - 0.5) * 0.5, lean = 0.22 + R() * 0.18, L = 10 + R() * 3;
-    const mid = [x + Math.cos(a) * Math.sin(lean) * L * 0.45, FORK + Math.cos(lean) * L * 0.45, z + Math.sin(a) * Math.sin(lean) * L * 0.45];
-    const tip = [x + Math.cos(a) * Math.sin(lean) * L * 0.8, FORK + Math.cos(lean) * L, z + Math.sin(a) * Math.sin(lean) * L * 0.8];
-    W.rod('flat', [x, FORK - 0.3, z], mid, 0.36, G.barkDark);
-    W.rod('flat', mid, tip, 0.2, G.barkDark);
-    leaders.push({ a, mid, tip });
+  const FORK = 3.1, TOP = 17, r = own(x + 5, z + 2), bark = color('#8d7564');
+  for (let i = 0; i < 400; i++) R();                                                    // (the plants after it stay where they were)
+  // the trunk, up to where it parts; its top is as wide as the three leaders standing in it
+  tube(W, [[x, -0.12, z], [x + 0.05, 0.9, z - 0.04], [x - 0.02, 2.1, z + 0.05], [x, FORK + 0.35, z]], (t) => 0.66 - 0.16 * Math.sin(t * 2.4) + 0.05 * t, bark, { seg: 30, rings: 22, lobe: ((f) => (a, t) => f(a, t) * (1 + 0.13 * Math.cos(2 * (a - 0.9 - t * 0.5)) - 0.1 * Math.pow(Math.max(0, Math.cos(a - 2.4 - t * 0.5)), 10)))(rootLobe(r, 7, 0.62, 0.17)) });   // (two stems grown into one, a seam between them: IMG_2334)
+  // the two big low limbs that leave the trunk under the fork, swing out level and then climb (IMG_2333, 2334, 2337)
+  const low = [[-1.75, 2.15, 0.23, 4.9], [1.5, 2.7, 0.17, 4.3]].map(([a, y, th, out]) => {
+    const p = (d, h, k = 0) => [x + Math.cos(a + k) * d, h, z + Math.sin(a + k) * d], pts = [p(0.2, y - 0.25), p(0.75, y + 0.12), p(1.7, y + 0.55, 0.05), p(2.8, y + 1.6, 0.12), p(out * 0.8, y + 3.2, 0.1), p(out, y + 5, 0.05)];
+    tube(W, pts, (t) => th * (1 - t * 0.8), bark, { seg: 12, rings: 22, lobe: (q, t) => 1 + 0.05 * Math.sin(q * 3 + t * 8) }); return { a, c: _crv(pts), th };
+  });
+  // surface roots, running out and diving into the mulch
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9 + (r() - 0.5) * 0.5, L = 1.5 + r() * 1.1, b = a + (r() - 0.5) * 0.7, p = (d, c, y) => [x + Math.cos(c) * d, y, z + Math.sin(c) * d];
+    tube(W, [p(0.45, a, 0.34), p(0.95, a, 0.09), p(L * 0.75, (a + b) / 2, 0.02), p(L, b, -0.12)], (t) => 0.17 * (1 - t * 0.7), bark, { seg: 8, rings: 9 });
   }
-  // the crown's outline: widest in its lowest tiers, tapering to a rounded top
-  const span = (y) => 8.2 * Math.pow(Math.max(0, 1 - (y - 4) / (TOP - 3.4)), 0.72) + 0.7;
-  const SPRAY = [...G.cedar, color('#7d9660'), color('#6b8a57'), color('#86a063')];
-  // flat, layered tiers with sky between them; the outer sprays droop at their tips
-  const TIERS = [4.3, 5.9, 7.5, 9.1, 10.8, 12.6, 14.4, 16.0];
+  const a0 = 0.7, leaders = [0, 1, 2].map((i) => {
+    const a = a0 + i * 2.094 + (r() - 0.5) * 0.4, h = [TOP, 14.6, 13.4][i], o = [1.5, 2.6, 2.9][i], w = (r() - 0.5) * 0.5, p = (d, y, k = 0) => [x + Math.cos(a + k) * d, y, z + Math.sin(a + k) * d];
+    const pts = [p(0.1, FORK - 0.9), p(0.27, FORK + 0.3), p(o * 0.42, FORK + 2.1, w * 0.4), p(o * 0.78, FORK + (h - FORK) * 0.45, w), p(o * 0.95, FORK + (h - FORK) * 0.75, w * 0.6), p(o, h, w)];
+    const th = [0.4, 0.35, 0.33][i], rad = (t) => th * Math.pow(1 - t * 0.96, 0.85) + 0.015;
+    tube(W, pts, rad, bark, { seg: 14, rings: 26, lobe: (q, t) => 1 + 0.06 * Math.sin(q * 3 + t * 9 + i) + 0.04 * Math.sin(q * 7 - t * 14) });
+    const c = _crv(pts);
+    return { a, h, rad, at: (y) => { let lo = 0, hi = 1; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (c.getPoint(m).y < y) lo = m; else hi = m; } const q = c.getPoint(lo); return [[q.x, q.y, q.z], lo]; } };
+  });
+  // the outline: widest in its lowest tiers, tapering to a rounded top, and not the same on every side
+  const span = (y, a) => (7.3 * Math.pow(Math.max(0, 1 - (y - 4) / (TOP - 3.2)), 0.8) + 0.75) * (1 + 0.12 * Math.sin(a * 2 + 1.1) + 0.08 * Math.sin(a * 3 + y));
+  const SPRAY = ['#7f9c78', '#8aa87e', '#6f9076', '#9bb07a', '#7a9a80', '#a3b484'].map(color), axis = [x, 7, z];
+  const LAMP = Math.atan2(-3.6, 3.3);                                                    // the lamp post at the edge of the bed: no bough through it
+  const TIERS = [4.35, 5.7, 7.0, 8.3, 9.6, 10.9, 12.2, 13.4, 14.5, 15.5, 16.3];
   TIERS.forEach((ty, t) => {
-    const sp = span(ty), n = Math.max(3, Math.round(sp * 1.35)), off = R() * Math.PI * 2;
+    const n = Math.round(3 + span(ty, 0) * 0.95), off = t * 2.1;
     for (let i = 0; i < n; i++) {
-      const a = off + ((i + (R() - 0.5) * 0.6) * Math.PI * 2) / n;
-      const d = sp * (0.55 + R() * 0.4), y = ty + (R() - 0.5) * 0.7;
-      const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, sc = (0.8 + R() * 0.4) * (t < 5 ? 1 : 0.8);
-      const col = SPRAY[Math.floor(R() * SPRAY.length)];
-      const m = new THREE.Matrix4().makeTranslation(px, y, pz)
-        .multiply(new THREE.Matrix4().makeRotationY(-a + (R() - 0.5) * 0.6))
-        .multiply(new THREE.Matrix4().makeRotationZ(-0.15 - R() * 0.15));
-      W.withM(m, () => {
-        cards(W, 0, 0.12, 0, 1.6 * sc, 0.22 * sc, 1.2 * sc, darker(col, 0.55), R, Math.round(12 * sc), 1.3, { variant: 1, droop: 0.2 });   // the shade inside it
-        cards(W, 0, 0.08, 0, 2.2 * sc, 0.55 * sc, 1.6 * sc, col, R, Math.round(24 * sc), 1.8, { variant: 1, droop: 0.7 });
-      });
-      // every spray hangs off a limb from the nearest leader
-      const L = leaders.reduce((b, l) => (Math.cos(l.a - a) > Math.cos(b.a - a) ? l : b));
-      const tt = Math.min(1, Math.max(0, (y - FORK) / (L.tip[1] - FORK)));
-      const from = tt < 0.45 ? [x + (L.mid[0] - x) * tt / 0.45, FORK + (L.mid[1] - FORK) * tt / 0.45, z + (L.mid[2] - z) * tt / 0.45]
-        : [L.mid[0] + (L.tip[0] - L.mid[0]) * (tt - 0.45) / 0.55, L.mid[1] + (L.tip[1] - L.mid[1]) * (tt - 0.45) / 0.55, L.mid[2] + (L.tip[2] - L.mid[2]) * (tt - 0.45) / 0.55];
-      W.rod('flat', from, [px - Math.cos(a) * 0.9, y - 0.1, pz - Math.sin(a) * 0.9], Math.max(0.06, 0.16 - t * 0.012), G.barkDark);
+      const a = off + ((i + (r() - 0.5) * 0.55) / n) * 6.283, y = ty + (r() - 0.5) * 0.8;
+      if (t < 1 && Math.abs(Math.atan2(Math.sin(a - LAMP), Math.cos(a - LAMP))) < 0.3) continue;
+      // from the leader standing nearest that way
+      const live = leaders.filter((l) => l.h > y + 0.3), L = live.reduce((b, l) => (Math.cos(l.a - a) > Math.cos(b.a - a) ? l : b), live[0]); if (!L) continue;
+      const [from, u] = L.at(y - 0.25), tx = x + Math.cos(a) * span(y, a), tz = z + Math.sin(a) * span(y, a), dx = tx - from[0], dz = tz - from[2], len = Math.hypot(dx, dz) * (0.62 + r() * 0.52);   // (ragged: some boughs reach well past the rest)
+      const col = pick(SPRAY, r);
+      bough(W, r, from, Math.atan2(dz, dx), Math.max(0.9, len), { rise: 0.1 + r() * 0.05, dip: 0.2 + r() * 0.08, th: Math.min(L.rad(u) * 0.62, 0.035 + len * 0.021), col, deep: darker(col, 0.58), size: 0.95, dense: 0.95, floor: 3.25, axis });
     }
   });
-
+  for (const l of low) for (let k = 0; k < 9; k++) {
+    const t = 0.42 + k * 0.07, p = l.c.getPoint(t), a = l.a + (k % 2 ? 1 : -1) * (1.15 - k * 0.09) + (r() - 0.5) * 0.3, col = pick(SPRAY, r);
+    bough(W, r, [p.x, p.y, p.z], a, 1.7 + r() * 1.5, { rise: 0.12, dip: 0.24, th: 0.055, col, deep: darker(col, 0.58), size: 0.9, dense: 0.95, floor: 3.25, axis });
+  }
+  for (const l of leaders) { const [p] = l.at(l.h - 0.2); for (let k = 0; k < 9; k++) frond(W, [p[0], p[1] - k * 0.14, p[2]], [Math.cos(k * 2.4), 0.9 - k * 0.1, Math.sin(k * 2.4)], 0.9, 0.7, 0.2, SPRAY[k % 5], [0, 1, 0]); }
 }

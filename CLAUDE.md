@@ -1269,6 +1269,25 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     (`cards()`, each a folded twig standing by its foot) on real `limb()`s, uneven, with gaps. Never put a `blob` in a crown.
     `shuffleSprays` lets Medium and Low draw 75% / 50% of the leaves (`LEAVES` in main.js); High is about twice Medium's cost.
     The quad's umbrellas are one curved cloth with an underside, a hem and ribs (`umbrella()` in quad.js), not stacked cones.
+  - **The natural look** (Ethan 2026-12-24: "东西不要用几何形状拼起来… 比较廉价… 真的要画出树的感觉"; his reference is
+    norio.github.io/tokyo-platform: learn from its light and materials, never copy its files). The default style now; it
+    replaces the older pastel "Look" notes below for daylight. Both maps. Still all procedural: no Blender, no photo textures.
+    - `REAL` (toon.js, 1 = natural, 0 = the painted ramp; `setReal` / `natural` in main.js): true N·L light, a low strong warm
+      sun over a dim blue sky (`REAL_DAY`), a filmic tone curve, half-size contact shade (`AO` in post.js), a real sky
+      (life.js), and no ink outlines or puff clouds. The home page's particles keep the painted light: it's 0 up there and
+      eases to 1 as you land. Pixel style keeps its own light.
+    - `gbuffer()` options: `relief`, `gloss`, `shine`, `leaf` (light through leaves), `snow` (below 1 = snow only on flat tops).
+      Materials added: `bark`, `mesh` (steel mesh, alpha-tested), `steel`, `coat` (powder-coated, double-sided). A new solid
+      material goes in `SOLID` in collide.js.
+    - Shape: `W.bevel` rounds every box's edges (on in quad.js and landmarks.js; turn it off when done), `tube()` / `limb()` make one
+      continuous bark skin along a curve, `bent()` a bent steel tube, `sheet()` a mesh panel with a rolled rim. Never build a
+      trunk, limb or chair out of straight cylinders and boxes.
+    - The cedar follows IMG_2332–2341: a double stem with a seam, two big low limbs, ragged tiers of needle boughs, roots.
+      Tables, chairs and umbrellas follow IMG_2334/2336/2339 (umbrellas are nearly flat discs, dark above and pale below);
+      B's canopy IMG_2391 (corrugated deck, cream beams, dark H-posts); the cafeteria walk IMG_2363/2367.
+    - Shadows are redrawn only when their box moves (or every 40 frames), not every frame: `shadowKey` in main.js. Shadow
+      casters are double-sided, or light leaks in a saw-tooth where a roof meets a wall.
+    - Frame time on Ethan's Mac: high ~15 ms, medium ~7, low ~4. The automatic step-down covers slower computers.
   - **Hero performance** (Ethan 2026-12-13: slow on Chromebooks; "优化… not get rid of any features"). Nothing is
     removed. While the camera sees only the particles (`lean` in post.render: layer mask 2), the composite skips the
     outlines, haze, mist and sunbeam passes: measured by day and night from all round, they change no pixel there.

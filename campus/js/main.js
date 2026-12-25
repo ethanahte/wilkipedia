@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { shuffleSprays } from './nature.js';
 import { World, distToLine, inPoly } from './geo.js';
-import { makeTextures, makeMaterials, setAniso, setHardLight, SUN_VIEW, DAY as DAYLIGHT, PIXEL } from './toon.js';
+import { makeTextures, makeMaterials, setAniso, setHardLight, SUN_VIEW, DAY as DAYLIGHT, PIXEL, REAL } from './toon.js';
 import { buildGround } from './ground.js';
 import { buildBuildings } from './buildings.js';
 import { buildLandmarks } from './landmarks.js';
@@ -56,7 +56,7 @@ function autoQuality() {
   return 'high';
 }
 const DPR = { high: 2, medium: 1.5, low: 1 };
-const SHADOW = { high: 2048, medium: 1024, low: 0 };
+const SHADOW = { high: 4096, medium: 1024, low: 0 };
 
 // Let the loading bar paint between steps (with a timer fallback: background tabs don't run rAF).
 const tick = () => new Promise((r) => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 60); });
@@ -169,6 +169,9 @@ async function boot() {
   const DAY = { hemi: ['#f0cfc4', '#e3cdb0', 2.35], sun: ['#fff0dc', 2.05], fog: '#f6dccb', density: 0.0022 };
   if (WINTER) Object.assign(DAY, { hemi: ['#dfe0f2', '#dfe1ea', 2.45], sun: ['#fff6ea', 2.0] });   // cooler, so the snow reads white
   const NIGHT = { hemi: ['#34457a', '#0f121b', 0.95], sun: ['#aebfff', 0.6], fog: '#0a0f1c', density: 0.0034 };
+  // the natural look (REAL in toon.js): one low, strong, warm sun and a much dimmer blue sky, so shadows are really dark
+  const REAL_DAY = { hemi: ['#b3c0d2', '#97897a', 1.35], sun: ['#ffcb8c', 6.2], fog: '#dccfba', density: 0.0019 };
+  if (WINTER) Object.assign(REAL_DAY, { hemi: ['#b4c6e0', '#a7a9b0', 1.25], sun: ['#ffdcb0', 4.6], fog: '#d9d5cd' });
   // the pixel style's daylight: a clear blue summer day, bright sun, hard shadows
   const PIXEL_DAY = { hemi: ['#d4ddef', '#dccfae', 1.75], sun: ['#fff4dc', 2.7], fog: '#86b1ea', density: 0.0015 };
   // Two looks: 'diorama' (the soft peach miniature) and 'pixel' (pixel art, like
@@ -183,7 +186,7 @@ async function boot() {
   const applyStyle = () => {
     const px = style === 'pixel';
     post.setPixel(px);
-    PIXEL.value = px ? 1 : 0;
+    PIXEL.value = px ? 1 : 0; REAL.value = px ? 0 : realK; sky.material.uniforms.real.value = REAL.value;
     setHardLight(px);
     sky.material.uniforms.pixel.value = px ? 1 : 0;
     const [l, m, d] = CLOUD_TONES[style];
@@ -192,8 +195,14 @@ async function boot() {
     document.body.dataset.style = style;
     hud.setStyle(style);
   };
+  // the light between the painted look (0: the home page's island from the air) and the natural one (1)
+  let realK = HERO ? 0 : 1;
+  const mix2 = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString(), num = (a, b, k) => a + (b - a) * k;
+  const natural = (k) => ({ hemi: [mix2(DAY.hemi[0], REAL_DAY.hemi[0], k), mix2(DAY.hemi[1], REAL_DAY.hemi[1], k), num(DAY.hemi[2], REAL_DAY.hemi[2], k)],
+    sun: [mix2(DAY.sun[0], REAL_DAY.sun[0], k), num(DAY.sun[1], REAL_DAY.sun[1], k)], fog: mix2(DAY.fog, REAL_DAY.fog, k), density: num(DAY.density, REAL_DAY.density, k) });
+  const setReal = (k) => { realK = k; REAL.value = style === 'pixel' ? 0 : k; sky.material.uniforms.real.value = REAL.value; applyEnv(); };
   const applyEnv = () => {
-    const E = env.night ? NIGHT : style === 'pixel' ? PIXEL_DAY : DAY;
+    const E = env.night ? NIGHT : style === 'pixel' ? PIXEL_DAY : natural(realK);
     hemi.color.set(E.hemi[0]); hemi.groundColor.set(E.hemi[1]); hemi.intensity = E.hemi[2];
     sun.color.set(E.sun[0]); sun.intensity = E.sun[1] * (env.rain ? 0.55 : 1);
     if (env.rain && !env.night) { hemi.intensity *= 0.8; }
@@ -226,9 +235,7 @@ async function boot() {
   };
 
   // start: the campus as a diorama, turning slowly; ?room= or Walk takes you in
-  const [fx, fz] = FRONT.flag;
-  controls.setWalk(fx + 1.5, fz - 2.2, 0.35 + Math.PI, 0);
-  controls.yaw = Math.PI - 0.25;
+  controls.setWalk(-9.5, -67, Math.atan2(17, -13), 0.02);   // on the drive, looking at the flag and the front office (clear of the flag's flower bed)
   controls.mode = 'fly';
   const HERO_ORBIT = { tx: 70, tz: 105, dist: 780, el: 0.3, az: 0.75 };
   Object.assign(controls.orbit, HERO ? HERO_ORBIT : { tx: 75, tz: 78, dist: 440, el: 0.6, az: 0.75 });
@@ -391,7 +398,7 @@ async function boot() {
     cur.on = true;
   });
   canvas.addEventListener('pointerleave', () => { cur.on = false; });
-  let t = 0, pickT = 0, mapT = 0, slow = 0, running = 0, tilt = 0, paused = false, heroShift = HERO ? 1 : 0, idle = 0;
+  let t = 0, pickT = 0, mapT = 0, slow = 0, running = 0, tilt = 0, shadowKey = '', shadowAge = 0, paused = false, heroShift = HERO ? 1 : 0, idle = 0;
   const HERO_DPR = [1.25, 1, 0.85, 0.75];
   let heroDt = 0.016, heroT = 0;
   const _focus = new THREE.Vector3();
@@ -457,23 +464,29 @@ async function boot() {
     const camFar = camera.position.length();
     // (`air`: 0 on foot, 1 in the air, and everything in between on the way. The haze, the lens blur, the outlines'
     // reach and the shadows all follow it, so nothing switches at either end of the flight: Ethan 2026-12-24)
-    const air = controls.air;
+    const air = controls.air, rk = HERO ? 1 - smooth(air, 0.15, 0.9) : 1;
+    if (rk !== realK && (Math.abs(rk - realK) > 0.01 || rk === 0 || rk === 1)) setReal(rk);
     scene.fog.density = dens * Math.pow(0.11 * THREE.MathUtils.clamp(420 / Math.max(camFar, 1), 0.08, 1), air) * (post.capture ? 0.3 : 1);
-    const cl = 1 - smooth(camera.position.y, 150, 250) * smooth(air, 0, 0.3);
+    const cl = (1 - smooth(camera.position.y, 150, 250) * smooth(air, 0, 0.3)) * (1 - REAL.value);   // (the natural sky draws its own)
     clouds.userData.fade.value = cl; clouds.visible = !env.rain && cl > 0.01;
     lawn.update(dt, camera.layers.isEnabled(0) && controls.mode !== 'fly' && camera.position.y < 14, camera.position, controls.pos, controls.yaw);
     island?.under?.(controls.mode !== 'walk' || !controls.grounded || camera.position.y < -0.5);   // the rock can't be seen from on top of it
     // the sun's shadow box follows what you're looking at, snapped to its texels so edges don't crawl
     const focus = controls.pos.clone().addScaledVector(new THREE.Vector3(-Math.sin(controls.yaw), 0, -Math.cos(controls.yaw)), 30)
       .lerp(new THREE.Vector3(controls.orbit.tx, 0, controls.orbit.tz), air);
-    const span = lerp(75, Math.min(260, controls.orbit.dist * 0.9), air);
+    const span = lerp(REAL.value > 0.5 ? 62 : 75, Math.min(260, controls.orbit.dist * 0.9), air);
     if (sc.right !== span) { sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.updateProjectionMatrix(); }
     lightRight.crossVectors(SUN, new THREE.Vector3(0, 1, 0)).normalize(); lightUp.crossVectors(lightRight, SUN).normalize();
-    const texel = (span * 2) / (sun.shadow.mapSize.x || 1024);
+    // (the campus stands still, so its shadows are drawn again only when their box moves on, a couple of metres at a time:
+    // that was half of every frame)
+    const texel = (span * 2) / (sun.shadow.mapSize.x || 1024) * (air > 0 ? 1 : 64);
     const a = Math.round(focus.dot(lightRight) / texel) * texel, b = Math.round(focus.dot(lightUp) / texel) * texel, c = focus.dot(SUN);
     focus.copy(lightRight).multiplyScalar(a).addScaledVector(lightUp, b).addScaledVector(SUN, c);
     sun.target.position.copy(focus); sun.position.copy(focus).addScaledVector(SUN, 200);
     sun.target.updateMatrixWorld();
+    const key = `${focus.x.toFixed(2)}|${focus.y.toFixed(2)}|${focus.z.toFixed(2)}|${span.toFixed(1)}|${sun.shadow.map ? 1 : 0}|${scene.children.length}|${camera.layers.mask}`;
+    renderer.shadowMap.autoUpdate = false;
+    if (key !== shadowKey || ++shadowAge > 40) { renderer.shadowMap.needsUpdate = true; shadowKey = key; shadowAge = 0; }
 
     pickT -= dt;
     if (pickT <= 0) {
@@ -513,7 +526,7 @@ async function boot() {
     camera.updateMatrixWorld();                            // (this frame's view, not last frame's)
     SUN_VIEW.value.copy(SUN).transformDirection(camera.matrixWorldInverse);
     const focusZ = camera.position.distanceTo(_focus.set(controls.orbit.tx, 0, controls.orbit.tz));   // where the lens is sharp
-    post.render(scene, camera, fade, { night: env.night ? 1 : 0, wet: env.rain ? 1 : 0, sun: SUN, day: DAYLIGHT.value,
+    post.render(scene, camera, fade, { night: env.night ? 1 : 0, wet: env.rain ? 1 : 0, real: REAL.value, sun: SUN, day: DAYLIGHT.value,
       fog: scene.fog.color, tilt, focus: focusZ, hazeFrom: focusZ * 0.9 * air,
       mist: HERO ? ISLAND_MIST : SLAB_MIST, lean: camera.layers.mask === 2 });   // (only layer 1: the particles)
   }

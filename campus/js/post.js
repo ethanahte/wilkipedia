@@ -26,7 +26,8 @@ const VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(positi
 
 const COMPOSITE = `
 precision highp float;
-uniform sampler2D tColor, tND, tBloom, tRays, tSoft;
+uniform sampler2D tColor, tND, tBloom, tRays, tSoft, tAO;
+uniform float real, useAO;
 uniform vec2 texel;
 uniform vec3 mist;
 uniform float ink, inkW, bloomK, useBloom, farFade, wet, night, raysK, hazeK, tiltK, focusZ, pixel, hazeFrom, vig;
@@ -46,6 +47,12 @@ void main(){
   vec3 col = texture2D(tColor, vUv).rgb;
   // a pixel the GPU got wrong (NaN/inf) would print black: show the haze instead
   if (any(isnan(col)) || any(isinf(col))) col = fogCol;
+  if (useAO > 0.5) {
+    // where things meet, the light can't get in: darker and a touch warmer, less so in full sun
+    float ao = texture2D(tAO, vUv).r, lm = dot(col, vec3(0.3, 0.59, 0.11));
+    ao = mix(ao, 1.0, smoothstep(0.6, 2.2, lm) * 0.55);
+    col *= mix(vec3(1.0), pow(vec3(ao), vec3(1.0, 1.06, 1.12)), real);
+  }
   float edge = 0.0;
   if (ink > 0.0) {
     vec4 c = ND(vec2(0.0)), l = ND(vec2(-1.0, 0.0)), r = ND(vec2(1.0, 0.0)), u = ND(vec2(0.0, 1.0)), d = ND(vec2(0.0, -1.0));
@@ -71,7 +78,7 @@ void main(){
     float toward = pow(max(dot(dirW, sunDir), 0.0), 5.0);
     // (from the air it starts at the campus, not at the camera, so the land isn't hazed over)
     float thick = dz > 3000.0 ? 0.0 : 1.0 - exp(-max(dz - hazeFrom, 0.0) * 0.0035);
-    col += vec3(1.0, 0.78, 0.5) * toward * thick * hazeK * 0.35;
+    col += vec3(1.0, 0.78, 0.5) * toward * thick * hazeK * mix(0.35, 0.5, real);
   }
   // wet ground: march the mirrored ray through the depth buffer and borrow the
   // colour it hits (screen-space reflection). Strongest in puddles.
@@ -106,7 +113,7 @@ void main(){
   }
   // ink is a darker shade of whatever it outlines, never pure black; by day it's
   // barely there (a soft painted edge), at night it's crisper
-  col = mix(col, col * mix(vec3(0.62, 0.52, 0.52), vec3(0.26, 0.24, 0.36), night), edge * ink * mix(0.55, 1.0, night) * (1.0 - pixel));
+  col = mix(col, col * mix(vec3(0.62, 0.52, 0.52), vec3(0.26, 0.24, 0.36), night), edge * ink * mix(0.55, 1.0, night) * (1.0 - pixel) * (1.0 - real));
   // pixel art: a firm dark outline, one art-pixel wide
   col = mix(col, col * vec3(0.2, 0.2, 0.32), step(0.45, edge) * ink * pixel);
   // tilt-shift: soften toward the top and bottom of the frame
@@ -130,6 +137,7 @@ void main(){
   if (useBloom > 0.5) col += texture2D(tBloom, vUv).rgb * bloomK;
   // the light shafts, golden where they're thick
   if (raysK > 0.0) { float r = texture2D(tRays, vUv).r; r = r / (1.0 + r); col += mix(vec3(1.0, 0.84, 0.6), vec3(1.0, 0.95, 0.85), r) * r * raysK; }
+  vec3 film = col;
   // grade (the anime background look): richer colour, lavender-blue shadows, warm golden light
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(lum), col, mix(mix(0.92, 1.3, pixel), 1.14, night));   // day: pastel (diorama) or punchy (pixel)
@@ -140,6 +148,15 @@ void main(){
   col = mix(col, col * vec3(0.92, 0.97, 1.12), night * (1.0 - smoothstep(0.1, 0.5, lum)));
   vec2 q = vUv - 0.5;
   col *= 1.0 - dot(q, q) * mix(0.22, 0.42, night) * (1.0 - pixel) * vig;
+  if (real > 0.0) {
+    // natural look: film's curve (deep shadows, highlights that roll off instead of clipping), warm lights, neutral shade
+    vec3 f = film * mix(0.86, 0.95, night);
+    float l0 = dot(f, vec3(0.299, 0.587, 0.114));
+    f = mix(vec3(l0), f, 1.06) * mix(vec3(0.93, 0.98, 1.08), vec3(1.04, 1.0, 0.94), smoothstep(0.02, 0.5, l0));
+    f = clamp((f * (2.51 * f + 0.03)) / (f * (2.43 * f + 0.59) + 0.14), 0.0, 1.0);
+    f *= 1.0 - dot(q, q) * 0.38 * vig;
+    col = mix(col, f, real);
+  }
   if (any(isnan(col))) col = fogCol;
   col = toSRGB(col);
   if (pixel < 0.5) col += (hash(floor(gl_FragCoord.xy)) - 0.5) * 0.022;
@@ -170,6 +187,41 @@ void main(){
     acc += texture2D(tSrc, uv).r * w; w *= 0.955;
   }
   gl_FragColor = vec4(vec3(acc / 24.0), 1.0);
+}`;
+
+// Contact shade (ambient occlusion), half size: for each point, how much of what's within a metre stands over it.
+const AO = `
+uniform sampler2D tND; uniform mat4 projInv; uniform vec2 res; uniform float pxPerM; varying vec2 vUv;
+vec3 vp(vec2 uv, float d){ vec4 v = projInv * vec4(uv * 2.0 - 1.0, 0.5, 1.0); v.xyz /= v.w; return v.xyz * (d / -v.z); }
+void main(){
+  vec4 c = texture2D(tND, vUv); float d = abs(c.a);
+  if (d > 160.0) { gl_FragColor = vec4(1.0, 1.0, 0.0, 1.0); return; }
+  vec3 P = vp(vUv, d), N = normalize(c.rgb * 2.0 - 1.0);
+  float leafy = step(c.a, 0.0);
+  // a turning spiral; its start differs in every 4x4 block, which the blur then averages away
+  vec2 g = floor(gl_FragCoord.xy); float rot = fract(52.9829189 * fract(dot(g, vec2(0.06711056, 0.00583715)))) * 6.2831853;
+  float R = mix(0.9, 2.4, smoothstep(6.0, 70.0, d)), rad = min(R * pxPerM / d, res.y * 0.22), occ = 0.0;
+  for (int i = 0; i < 14; i++) {
+    float k = (float(i) + 0.5) / 14.0, a = rot + float(i) * 2.399963;
+    vec2 uv = vUv + vec2(cos(a), sin(a)) * (rad * k * k + 1.0) / res;
+    float sd = abs(texture2D(tND, uv).a);
+    vec3 v = vp(uv, sd) - P; float vv = dot(v, v);
+    float f = max(1.0 - vv / (R * R), 0.0);
+    occ += f * f * max(dot(v, N) / sqrt(vv + 1e-4) - 0.12 - d * 0.0006, 0.0);
+  }
+  float ao = clamp(1.0 - occ * 2.5 / 14.0 * mix(1.7, 1.0, leafy), 0.0, 1.0);
+  gl_FragColor = vec4(mix(ao, 1.0, smoothstep(90.0, 160.0, d)), 1.0, 0.0, 1.0);
+}`;
+const AOBLUR = `
+uniform sampler2D tSrc, tND; uniform vec2 res; varying vec2 vUv;
+void main(){
+  float d = abs(texture2D(tND, vUv).a), s = 0.0, w = 0.0;
+  for (int y = -2; y <= 1; y++) for (int x = -2; x <= 1; x++) {
+    vec2 uv = vUv + (vec2(float(x), float(y)) + 0.5) / res;
+    float k = max(1.0 - abs(abs(texture2D(tND, uv).a) - d) / (0.04 * d + 0.05), 0.0) + 1e-3;
+    s += texture2D(tSrc, uv).r * k; w += k;
+  }
+  gl_FragColor = vec4(vec3(s / w), 1.0);
 }`;
 
 const BRIGHT = `
@@ -208,11 +260,13 @@ export class Post {
       viewInv: { value: new THREE.Matrix4() }, viewUp: { value: new THREE.Vector3() },
       tRays: { value: null }, raysK: { value: 0 }, hazeK: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) },
       tSoft: { value: null }, tiltK: { value: 0 }, focusZ: { value: 1000 }, hazeFrom: { value: 0 }, vig: { value: 1 }, fogCol: { value: new THREE.Color() },
-      pixel: { value: 0 },
+      pixel: { value: 0 }, real: { value: 0 }, tAO: { value: null }, useAO: { value: 0 },
     });
     this.pixel = false;
     this.rayMask = mk(RAYMASK, { tND: { value: null }, tColor: { value: null }, sunUV: { value: new THREE.Vector2() }, aspect: { value: 1 } });
     this.rayBlur = mk(RAYBLUR, { tSrc: { value: null }, sunUV: { value: new THREE.Vector2() }, span: { value: 1 } });
+    this.ao = mk(AO, { tND: { value: null }, projInv: { value: new THREE.Matrix4() }, res: { value: new THREE.Vector2() }, pxPerM: { value: 1 } });
+    this.aoBlur = mk(AOBLUR, { tSrc: { value: null }, tND: { value: null }, res: { value: new THREE.Vector2() } });
     this._sun = new THREE.Vector3(); this._fwd = new THREE.Vector3();
     this.bright = mk(BRIGHT, { tColor: { value: null }, thresh: { value: 0.85 } });
     this.blur = mk(BLUR, { tSrc: { value: null }, dir: { value: new THREE.Vector2() } });
@@ -223,7 +277,7 @@ export class Post {
   setPixel(on) { this.pixel = !!on; this.comp.uniforms.pixel.value = this.pixel ? 1 : 0; }
 
   dispose() {
-    for (const k of ['gbuf', 'bA', 'bB', 'rA', 'rB', 'sA', 'sB']) { this[k]?.dispose(); this[k] = null; }
+    for (const k of ['gbuf', 'bA', 'bB', 'rA', 'rB', 'sA', 'sB', 'aA', 'aB']) { this[k]?.dispose(); this[k] = null; }
   }
 
   setSize(w, h, dpr) {
@@ -245,6 +299,9 @@ export class Post {
     this.rB = new THREE.WebGLRenderTarget(bw, bh, { type, depthBuffer: false });
     this.sA = new THREE.WebGLRenderTarget(bw, bh, { type, depthBuffer: false });
     this.sB = new THREE.WebGLRenderTarget(bw, bh, { type, depthBuffer: false });
+    const aw = Math.max(1, W >> 1), ah = Math.max(1, H >> 1);
+    for (const k of ['aA', 'aB']) this[k] = new THREE.WebGLRenderTarget(aw, ah, { depthBuffer: false });
+    this.ao.uniforms.res.value.set(aw, ah); this.aoBlur.uniforms.res.value.set(aw, ah);
     this.rayMask.uniforms.aspect.value = W / H;
     this.inkOn = ink;
     const u = this.comp.uniforms;
@@ -268,8 +325,8 @@ export class Post {
     const u0 = this.comp.uniforms;
     u0.wet.value = this.quality === 'low' ? 0 : env.wet || 0;
     u0.night.value = env.night || 0;
-    u0.bloomK.value = env.night ? 0.95 : 0.55;
-    this.bright.uniforms.thresh.value = env.night ? 0.55 : 0.8;
+    u0.bloomK.value = env.night ? 0.95 : 0.55 - 0.3 * (env.real ?? 1);
+    const thr = env.night ? 0.55 : 0.8 + 0.5 * (env.real ?? 1); this.bright.uniforms.thresh.value = thr;
     // this frame's camera, not last frame's: the renderer only refreshes the
     // matrices inside render(), and anything rebuilt from depth (the mist
     // under the model, the haze, reflections) must use the same camera the
@@ -284,6 +341,16 @@ export class Post {
     u.tColor.value = this.gbuf.textures[0];
     u.tND.value = this.gbuf.textures[1] || this.gbuf.textures[0];
     u.farFade.value = farFade;
+    const real = u.real.value = this.pixel ? 0 : env.real ?? 1;
+    u.useAO.value = this.inkOn && !env.lean && real > 0 ? 1 : 0;
+    if (u.useAO.value) {
+      const a = this.ao.uniforms;
+      a.tND.value = this.aoBlur.uniforms.tND.value = u.tND.value; a.projInv.value.copy(camera.projectionMatrixInverse);
+      a.pxPerM.value = camera.projectionMatrix.elements[5] * a.res.value.y / 2;
+      this.pass(this.ao, this.aA);
+      this.aoBlur.uniforms.tSrc.value = this.aA.texture; this.pass(this.aoBlur, this.aB);
+      u.tAO.value = this.aB.texture;
+    }
     // sunbeams: where the sun is on screen, and how much it faces us
     u.raysK.value = 0; u.hazeK.value = 0;
     // lean: the home page's particle island alone (env.lean). Measured by day and night from all round: the outlines,
@@ -314,7 +381,7 @@ export class Post {
     }
     u.fogCol.value.copy(env.fog || u.fogCol.value);
     // tilt-shift: a blurred quarter-size copy of the picture to fade into
-    u.tiltK.value = this.inkOn && !this.pixel && !this.capture ? (env.tilt || 0) * (env.night ? 0.6 : 1) : 0;
+    u.tiltK.value = this.inkOn && !this.pixel && !this.capture ? (env.tilt || 0) * (env.night ? 0.6 : 1) * (1 - 0.55 * real) : 0;
     u.focusZ.value = env.focus || 1000;
     if (env.mist) u.mist.value.fromArray(env.mist);
     u.hazeFrom.value = env.hazeFrom || 0;
@@ -327,7 +394,7 @@ export class Post {
         this.blur.uniforms.tSrc.value = this.sB.texture; this.blur.uniforms.dir.value.set(0, this.bloomTexel.y * 1.5); this.pass(this.blur, this.sA);
       }
       u.tSoft.value = this.sA.texture;
-      this.bright.uniforms.thresh.value = env.night ? 0.55 : 0.8;
+      this.bright.uniforms.thresh.value = thr;
     }
     if (u.useBloom.value > 0.5) {
       this.bright.uniforms.tColor.value = this.gbuf.textures[0];

@@ -31,6 +31,7 @@ function textCanvas(w, h, draw) { return canvasTex(w, h, draw, { mips: true }); 
 
 export function buildLandmarks(W, group, fontFamily) {
   const R = rng(9);
+  W.bevel = true;
   const serif = `"${fontFamily}", Georgia, "Times New Roman", serif`;
 
   // ── the front of the school ──
@@ -172,28 +173,36 @@ export function buildLandmarks(W, group, fontFamily) {
   const yv = 3.95, ye = 4.6, th = 0.12;                         // underside at the valley and at the edges
   const under = (d) => yv + (ye - yv) * (Math.abs(d) / hw);     // underside height d metres from the valley
   const post = color('#3d4044'), soffit = color('#e9e7e2'), metal = color('#9ea3a8');
+  // (IMG_2391: the deck is corrugated steel, ribs running lengthwise; the beams and the edge channel are cream, the posts
+  // dark H-sections with a light on their face)
+  const cream = color('#e6dfcd'), deck = color('#b9bbbb'), ribs = (w, l) => [[0, 0], [w * 3.2, 0], [w * 3.2, l], [0, l]], L = c1 - c0;
   for (const s of [-1, 1]) {                                     // the two wings: s -1 north, +1 south
-    const zE = zp + s * hw;
-    const top = (a, b, c, d) => W.quad('metal', a, b, c, d, metal, 'auto');
-    const bot = (a, b, c, d) => W.quad('flat', a, b, c, d, soffit, 'auto');
+    const zE = zp + s * hw, wl = Math.hypot(hw, ye - yv);
     if (s < 0) {
-      top([c0, yv + th, zp], [c1, yv + th, zp], [c1, ye + th, zE], [c0, ye + th, zE]);
-      bot([c0, yv, zp], [c0, ye, zE], [c1, ye, zE], [c1, yv, zp]);
+      W.quad('metal', [c0, ye + th, zE], [c0, yv + th, zp], [c1, yv + th, zp], [c1, ye + th, zE], metal, ribs(wl, L));
+      W.quad('metal', [c0, yv, zp], [c0, ye, zE], [c1, ye, zE], [c1, yv, zp], deck, ribs(wl, L));
     } else {
-      top([c1, yv + th, zp], [c0, yv + th, zp], [c0, ye + th, zE], [c1, ye + th, zE]);
-      bot([c1, yv, zp], [c1, ye, zE], [c0, ye, zE], [c0, yv, zp]);
+      W.quad('metal', [c0, yv + th, zp], [c0, ye + th, zE], [c1, ye + th, zE], [c1, yv + th, zp], metal, ribs(wl, L));
+      W.quad('metal', [c0, ye, zE], [c0, yv, zp], [c1, yv, zp], [c1, ye, zE], deck, ribs(wl, L));
     }
-    W.slab('flat', c0, Math.min(zE, zE - s * 0.1), c1, Math.max(zE, zE - s * 0.1), ye - 0.1, ye + th + 0.12, soffit);   // fascia
+    // the edge: a channel, its web set back between two lips, and a thin grey flashing over it
+    W.slab('flat', c0, Math.min(zE, zE - s * 0.05), c1, Math.max(zE, zE - s * 0.05), ye - 0.12, ye + th + 0.1, cream);
+    for (const [a, b] of [[ye - 0.15, ye - 0.11], [ye + th + 0.08, ye + th + 0.12]]) W.slab('flat', c0, Math.min(zE + s * 0.05, zE - s * 0.1), c1, Math.max(zE + s * 0.05, zE - s * 0.1), a, b, cream);
+    W.slab('steel', c0, Math.min(zE + s * 0.07, zE - s * 0.12), c1, Math.max(zE + s * 0.07, zE - s * 0.12), ye + th + 0.12, ye + th + 0.135, metal);
   }
-  W.slab('flat', c0, zp - 0.14, c1, zp + 0.14, yv - 0.3, yv + 0.02, post);                       // the beam along the valley
+  W.slab('flat', c0, zp - 0.1, c1, zp + 0.1, yv - 0.34, yv + 0.02, cream);                       // the beam along the valley
   // one post every 6 m; none in front of B's doors (Ethan) — the roof's west end rests on the block
   for (let x = c0 + 7.0; x < c1 - 2; x += 6) {
-    W.slab('flat', x - 0.15, zp - 0.15, x + 0.15, zp + 0.15, 0, yv - 0.3, post);                  // the post
-    for (const s of [-1, 1]) {
-      W.rod('flat', [x, yv - 0.8, zp + s * 0.1], [x, under(1.7) - 0.02, zp + s * 1.7], 0.14, post);   // the Y's arm
-      W.rod('flat', [x, under(0.2), zp + s * 0.2], [x, under(hw - 0.2), zp + s * (hw - 0.2)], 0.1, post);  // rib under the wing
+    W.slab('steel', x - 0.17, zp - 0.02, x + 0.17, zp + 0.02, 0, yv - 0.02, post);                // the post: a web between two flanges
+    for (const s of [-1, 1]) W.slab('steel', x + s * 0.17 - 0.02, zp - 0.17, x + s * 0.17 + 0.02, zp + 0.17, 0, yv - 0.02, post);
+    W.slab('steel', x - 0.24, zp - 0.24, x + 0.24, zp + 0.24, 0, 0.03, post);
+    for (const a of [-0.2, 0.2]) for (const b of [-0.2, 0.2]) W.cyl('steel', x + a, 0.03, zp + b, 0.022, 0.02, 0.035, 6, metal);
+    for (const s of [-1, 1]) {                                                                      // a beam under each wing, to its edge
+      const a = [x, under(0.05) - 0.15, zp + s * 0.05], b = [x, under(hw - 0.05) - 0.12, zp + s * (hw - 0.05)];
+      W.rod('flat', a, b, 0.2, cream);
     }
-    W.slab('glow', x - 0.05, zp + 0.15, x + 0.05, zp + 0.2, 1.9, 2.6, color('#ffe6bd'));          // the light on the post
+    W.slab('steel', x - 0.07, zp + 0.17, x + 0.07, zp + 0.21, 1.86, 2.64, color('#26282b'));
+    W.slab('glow', x - 0.045, zp + 0.21, x + 0.045, zp + 0.225, 1.9, 2.6, color('#ffe6bd'));          // the light on the post
     LIGHTS.push([x, zp + 0.5, 2.3, 4]);
   }
   // (B's entrance itself, on its entry block, is buildings.js bEntry())
@@ -203,14 +212,22 @@ export function buildLandmarks(W, group, fontFamily) {
   const wz0 = -30.4, wz1 = -27.0;
   // it starts at the west wing's corner, where B's canopy ends and the snack bar begins (IMG_2371)
   const wx0 = -17.8;
-  for (let x = -14; x < 62; x += 7.5) { W.slab('glow', x - 0.3, -28.9, x + 0.3, -28.5, 3.45, 3.49, color('#ffe6bd')); LIGHTS.push([x, -28.7, 3.45, 4]); }
+  const fixture = (x, z) => { W.slab('steel', x - 0.2, z - 0.2, x + 0.2, z + 0.2, 3.39, 3.5, color('#4c463d')); W.slab('glow', x - 0.14, z - 0.14, x + 0.14, z + 0.14, 3.37, 3.39, color('#ffe6bd')); };   // (IMG_2367)
+  for (let x = -14; x < 62; x += 7.5) { fixture(x, -28.7); LIGHTS.push([x, -28.7, 3.45, 4]); }
   W.slab('flat', wx0, wz0, 62.6, wz1, 3.5, 3.78, fin);
-  W.slab('flat', wx0, wz1 - 0.05, 62.6, wz1 + 0.05, 3.2, 3.8, color('#e3dccb'));
+  // its edge steps in: a gutter with a rolled lip, and under it a deep beam the posts carry (IMG_2363)
+  W.slab('flat', wx0, wz1 - 0.14, 62.6, wz1 + 0.02, 3.56, 3.82, color('#e3dccb')); W.slab('flat', wx0, wz1 - 0.02, 62.6, wz1 + 0.06, 3.78, 3.84, color('#e3dccb'));
+  W.slab('flat', wx0, wz1 - 0.32, 62.6, wz1 - 0.16, 3.24, 3.52, color('#ddd5c2')); W.slab('flat', wx0, wz1 - 0.36, 62.6, wz1 - 0.12, 3.22, 3.255, color('#ddd5c2'));
   // it reaches back over the snack bar's recess and the door niche beside it (layout.js CAF-w)
   W.slab('flat', -17.8, -32.4, -4.95, wz0, 3.5, 3.78, fin);
   W.slab('flat', -17.8, -33.4, -15.6, -32.4, 3.5, 3.78, fin);
-  for (const x of [-13.5, -8.5]) { W.slab('glow', x - 0.3, -31.6, x + 0.3, -31.2, 3.45, 3.49, color('#ffe6bd')); LIGHTS.push([x, -31.4, 3.45, 4]); }
-  for (let x = -15; x < 62; x += 5) W.slab('flat', x - 0.08, wz1 - 0.38, x + 0.08, wz1 - 0.12, 0, 3.5, color('#9ea3a8'));   // grey steel posts (IMG_2363)
+  for (const x of [-13.5, -8.5]) { fixture(x, -31.4); LIGHTS.push([x, -31.4, 3.45, 4]); }
+  for (let x = -15; x < 62; x += 5) {
+    const g = color('#8b9096'), zc = wz1 - 0.25;                                                     // channel section: a web and two flanges
+    W.slab('steel', x - 0.015, zc - 0.12, x + 0.015, zc + 0.12, 0, 3.24, g);
+    for (const s of [-1, 1]) W.slab('steel', x - 0.075, zc + s * 0.12 - 0.012, x + 0.075, zc + s * 0.12 + 0.012, 0, 3.24, g);
+    W.slab('steel', x - 0.12, zc - 0.17, x + 0.12, zc + 0.17, 0, 0.02, g);
+  }   // grey steel posts (IMG_2363)
 
   // ── Building R: the ASB Office awning on the quad side ──
   const asbZ0 = 13.8, asbZ1 = 20.1;            // the southernmost bay (Ethan: "on the very right side")

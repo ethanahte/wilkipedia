@@ -100,7 +100,11 @@ export class World {
 
   // Axis-aligned (before rotY) box from its centre and size. UVs in metres.
   // skip: set of faces to leave out ('top','bottom','n','s','e','w').
+  // With `this.bevel` on (the quad, the canopies, furniture) its edges are rounded off, so they catch the light: nothing
+  // made by people has razor edges, and that is most of what made things look like boxes (Ethan 2026-12-24).
   box(mat, cx, cy, cz, sx, sy, sz, col, rotY = 0, skip = null) {
+    const least = Math.min(sx, sy, sz);
+    if (this.bevel && !skip && mat !== 'glow' && least > 0.012) { this.with(cx, cy, cz, rotY, () => this.rounded(mat, sx / 2, sy / 2, sz / 2, Math.min(least > 0.25 ? 0.022 : 0.012, least * 0.3), col)); return; }
     const x0 = -sx / 2, x1 = sx / 2, y0 = -sy / 2, y1 = sy / 2, z0 = -sz / 2, z1 = sz / 2;
     const f = (name, a, b, c, d, w, h) => {
       if (skip && skip.has(name)) return;
@@ -115,6 +119,25 @@ export class World {
       f('bottom', [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], sx, sz);
     };
     this.with(cx, cy, cz, rotY, go);
+  }
+
+  rounded(mat, hx, hy, hz, b, col) {
+    const h = [hx, hy, hz], pos = [], nor = [], uv = [];
+    // the corner (sx, sy, sz) as the face along axis k sees it: inset by b on the other two
+    const V = (k, s) => s.map((v, i) => v * (i === k ? h[i] : h[i] - b)), N = (k, s) => [0, 1, 2].map((i) => (i === k ? s[k] : 0));
+    const tri = (A, B, C) => {                                   // [point, normal] each; wound to face outward
+      const [a, c, d] = [A[0], B[0], C[0]], e = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+      const o = (e[1] * f[2] - e[2] * f[1]) * (a[0] + c[0] + d[0]) + (e[2] * f[0] - e[0] * f[2]) * (a[1] + c[1] + d[1]) + (e[0] * f[1] - e[1] * f[0]) * (a[2] + c[2] + d[2]);
+      for (const [q, n] of o >= 0 ? [A, B, C] : [A, C, B]) { pos.push(q); nor.push(n); const m = Math.abs(n[1]) > 0.5; uv.push([m || Math.abs(n[2]) > 0.5 ? q[0] + hx : q[2] + hz, m ? q[2] + hz : q[1] + hy]); }
+    };
+    const at = (k, s) => [V(k, s), N(k, s)], quad = (a, c, d, e) => { tri(a, c, d); tri(a, d, e); };
+    for (let k = 0; k < 3; k++) for (const s of [-1, 1]) {        // six faces, each edge once, corners
+      const i = (k + 1) % 3, j = (k + 2) % 3, S = (a, c) => { const v = [0, 0, 0]; v[k] = s; v[i] = a; v[j] = c; return v; };
+      quad(at(k, S(-1, -1)), at(k, S(1, -1)), at(k, S(1, 1)), at(k, S(-1, 1)));
+      for (const a of [-1, 1]) quad(at(k, S(a, -1)), at(k, S(a, 1)), at(i, S(a, 1)), at(i, S(a, -1)));
+      if (k === 0) for (const a of [-1, 1]) for (const c of [-1, 1]) tri(at(0, S(a, c)), at(1, S(a, c)), at(2, S(a, c)));
+    }
+    this.tris(mat, pos, nor, uv, col);
   }
 
   // Box between two corners on the ground plan, from y0 to y1.
@@ -133,7 +156,17 @@ export class World {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length();
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), d.normalize());
     const m = new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1));
-    this.withM(m, () => this.box(mat, 0, 0, 0, L, t, t, col));
+    this.withM(m, () => {
+      if (t > 0.075) { this.box(mat, 0, 0, 0, L, t, t, col); return; }
+      // thin ones are round bar, as rails and struts are
+      const pos = [], nor = [], S = 6, r = t * 0.52;
+      for (let i = 0; i < S; i++) {
+        const a = (i / S) * 6.28319, c = ((i + 1) / S) * 6.28319, n = [0, Math.cos(a), Math.sin(a)], q = [0, Math.cos(c), Math.sin(c)];
+        const A = [-L / 2, n[1] * r, n[2] * r], C = [-L / 2, q[1] * r, q[2] * r], D = [L / 2, C[1], C[2]], E = [L / 2, A[1], A[2]];
+        pos.push(A, D, C, A, E, D); nor.push(n, q, q, n, n, q);
+      }
+      this.tris(mat, pos, nor, null, col);
+    });
   }
 
   // Vertical prism from a plan polygon [[x,z]...] (counter-clockwise seen from above,

@@ -9,7 +9,7 @@
 // Textures are painted on canvases at load, so the whole look downloads as code.
 
 import * as THREE from 'three';
-import { SNOW_GLSL } from './season.js';
+import { SNOW_GLSL, WINTER } from './season.js';
 
 export let maxAniso = 4;
 export const setAniso = (n) => { maxAniso = n; };
@@ -70,6 +70,31 @@ export const DAY = { value: 1 };
 // pixel at a time, each pixel gets its own slight colour and the odd speck, and
 // the light steps through a small palette with an ordered dither on the grid.
 export const PIXEL = { value: 0 };
+// REAL: 1 = the natural look (Ethan 2026-12-24: the material quality of norio's Tokyo station): light falls off the way it
+// does, surfaces have relief and a sheen, leaves let the sun through, glass mirrors the sky. 0 = the soft painted ramp,
+// kept for the home page's island seen from the air. main.js eases it between the two.
+export const REAL = { value: 1 };
+const REAL_FNS = `uniform float uReal;
+uniform sampler2D tRelief;
+// the way a surface point's own axes lie (u, v in the world), and its relief: slope along each, from the material's grain
+vec3 reliefSlope(vec3 p, vec3 n, float soil, float amt){
+  vec3 a = abs(n), U, V; vec2 q;
+  if (a.y > max(a.x, a.z)) { U = vec3(1.0, 0.0, 0.0); V = vec3(0.0, 0.0, 1.0); q = p.xz; }
+  else if (a.x > a.z) { U = vec3(0.0, 0.0, 1.0); V = vec3(0.0, 1.0, 0.0); q = p.zy; }
+  else { U = vec3(1.0, 0.0, 0.0); V = vec3(0.0, 1.0, 0.0); q = p.xy; }
+  float fw = max(length(dFdx(q)), length(dFdy(q)));
+  vec4 f = texture2D(tRelief, q * mix(1.7, 0.7, soil)) - 0.5, c = texture2D(tRelief, q * 0.31 + 0.37) - 0.5;
+  vec2 d = mix(f.rg + c.rg * 0.6, (f.ba + c.ba * 0.4) * 3.0, soil) * (1.0 - smoothstep(0.003, 0.03, fw)) * amt;
+  return U * d.x + V * d.y;
+}
+`;
+// (the toon ramp below reads REAL too: natural light is N·L, and through a leaf from behind)
+const RAMP = (leaf) => `#include <gradientmap_pars_fragment>
+vec3 realIrradiance(vec3 n, vec3 l){
+  float d = dot(n, l);
+  ${leaf ? 'vec3 lit = vec3(0.85 * max(d * 0.8 + 0.2, 0.0)) + ' + (WINTER ? 'vec3(0.3, 0.32, 0.34)' : 'vec3(0.75, 0.8, 0.22)') + ' * max(-d * 0.7 + 0.3, 0.0);' : 'vec3 lit = vec3(max(d, 0.0));'}
+  return mix(getGradientIrradiance(n, l), lit, uReal);
+}`;
 const PX_FNS = `uniform float uPixel;
 #define PX_D 8.0
 float pxHash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -119,15 +144,19 @@ const OUT = 'layout(location = 1) out highp vec4 gNormalDepth;\n';
 // rim: a warm edge of sunlight where a sunlit surface turns away from you, the
 // cel-animation highlight. streaks: the diagonal white glints anime draws on glass.
 export function gbuffer(mat, { noInk = false, ink = noInk ? 'none' : 'normal', paint = true, emissiveByColor = false,
-  rim = ink === 'normal' || ink === 'soft', streaks = false, detail = paint } = {}) {
+  rim = ink === 'normal' || ink === 'soft', streaks = false, detail = paint, relief = detail ? 0.3 : 0, gloss = 0.1, shine = 24, leaf = false, snow = 1 } = {}) {
+  if (ink === 'normal') mat.shadowSide = THREE.DoubleSide;   // (back faces alone let light leak in a saw-tooth where a roof meets its wall)
   mat.userData.snow = paint && detail;   // (island.js: the particles sampled off it get the same snow)
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (s, r) => {
     prev?.(s, r);
     const hasNormal = /normal_fragment_begin/.test(s.fragmentShader);
-    const n = hasNormal && ink !== 'none' && ink !== 'sky' && ink !== 'cloud' ? 'normalize(normal) * 0.5 + 0.5' : 'vec3(0.5, 0.5, 1.0)';
+    const n = hasNormal && ink !== 'none' && ink !== 'sky' && ink !== 'cloud' ? 'gFlat * 0.5 + 0.5' : 'vec3(0.5, 0.5, 1.0)';
     const depth = ink === 'sky' ? '5000.0' : ink === 'cloud' ? '4000.0' : ink === 'soft' ? '-1.0 / gl_FragCoord.w' : '1.0 / gl_FragCoord.w';
     let fs = OUT + s.fragmentShader.replace(/}\s*$/, ink === 'add' ? '  gNormalDepth = vec4(0.0);\n}' : `  gNormalDepth = vec4(${n}, ${depth});\n}`);
+    const real = hasNormal && /#include <lights_toon_pars_fragment>/.test(fs);
+    if (n.startsWith('gFlat')) fs = fs.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  vec3 gFlat = normalize(normal);');
+    if (streaks && real) fs = fs.replace('#include <normal_fragment_begin>', 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.042, 0.046), uReal);\n#include <normal_fragment_begin>');
     if (emissiveByColor) fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= smoothstep(0.9, 1.0, vColor.r);');
     if (paint && hasNormal && /#include <project_vertex>/.test(s.vertexShader) && /#include <beginnormal_vertex>/.test(s.vertexShader)) {
       s.uniforms.tPaint = { value: paintTex() };
@@ -141,13 +170,33 @@ export function gbuffer(mat, { noInk = false, ink = noInk ? 'none' : 'normal', p
   vPaintNrm = mat3(modelMatrix) * pn;`);
       s.uniforms.uPixel = PIXEL;
       if (detail) s.uniforms.tDetail = { value: detailTex() };
+      if (real) {
+        s.uniforms.uReal = REAL; s.uniforms.tRelief = { value: reliefTex() };
+        fs = REAL_FNS + fs.replace('#include <gradientmap_pars_fragment>', RAMP(leaf))
+          .replace('#include <lights_toon_pars_fragment>', THREE.ShaderChunk.lights_toon_pars_fragment.replace('getGradientIrradiance( geometryNormal, directLight.direction )', 'realIrradiance( geometryNormal, directLight.direction )'));
+        if (relief) fs = fs.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  if (uReal > 0.0) {
+    vec3 rc = diffuseColor.rgb; float rm = max(rc.r, max(rc.g, rc.b));
+    float soil = smoothstep(0.01, 0.045, rc.r - rc.g) * (1.0 - smoothstep(0.2, 0.4, rm)) * step(0.7, normalize(vPaintNrm).y);
+    normal = normalize(normal - mat3(viewMatrix) * reliefSlope(vPaintPos, normalize(vPaintNrm), soil, ${relief.toFixed(2)} * uReal) * faceDirection);
+  }`);
+      }
       fs = (detail ? 'uniform sampler2D tDetail;\n' : '') + 'uniform sampler2D tPaint;\nvarying vec3 vPaintPos;\nvarying vec3 vPaintNrm;\n' + PX_FNS + fs.replace('#include <color_fragment>', `#include <color_fragment>
   {
     vec3 an = abs(normalize(vPaintNrm)) + 1e-3;
     float pz = texture2D(tPaint, vPaintPos.xz * 0.085).r * an.y + texture2D(tPaint, vPaintPos.xy * 0.085).r * an.z + texture2D(tPaint, vPaintPos.zy * 0.085).r * an.x;
     pz /= an.x + an.y + an.z;
     diffuseColor.rgb *= 1.0 + (pz - 0.5) * 0.17 * (1.0 - uPixel);   // hand-painted, a little weathered
-    ${detail ? SURFACE_DETAIL + SNOW_GLSL : ''}
+    ${detail ? SURFACE_DETAIL + (snow < 1 ? SNOW_GLSL.replace('0.3, 0.75', '0.7, 1.1') : SNOW_GLSL) : ''}
+    ${real && detail ? `{
+      // weather: rain streaks down the walls, a dirty foot, soft stains. (natural look)
+      vec3 wn = normalize(vPaintNrm); float up = clamp(abs(wn.y), 0.0, 1.0);
+      float along = abs(wn.x) > abs(wn.z) ? vPaintPos.z : vPaintPos.x;
+      float run = texture2D(tPaint, vec2(along * 0.31, vPaintPos.y * 0.022)).r, blot = texture2D(tPaint, vPaintPos.xz * 0.021 + vPaintPos.y * 0.017).r;
+      float dirt = (1.0 - up) * smoothstep(0.5, 0.78, run) * 0.2 + smoothstep(0.5, 0.75, blot) * 0.12;
+      dirt += (1.0 - up) * (1.0 - smoothstep(0.0, 0.35, vPaintPos.y + (run - 0.5) * 0.5)) * 0.25;
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.55, 0.46), dirt * uReal);
+    }` : ''}
     float wall = 1.0 - clamp(an.y, 0.0, 1.0);
     float wy = uPixel > 0.5 ? floor(vPaintPos.y * PX_D) / PX_D : vPaintPos.y;   // stepped, in pixel art
     diffuseColor.rgb *= mix(1.0, mix(0.78, 1.0, smoothstep(0.0, 1.5, wy)), wall);
@@ -180,15 +229,29 @@ export function gbuffer(mat, { noInk = false, ink = noInk ? 'none' : 'normal', p
     if (toon && (rim || streaks)) {
       s.uniforms.uSunView = SUN_VIEW;
       s.uniforms.uDay = DAY;
-      fs = 'uniform vec3 uSunView;\nuniform float uDay;\n' + fs.replace('#include <opaque_fragment>', `${rim ? `{
+      const R1 = real && paint, soft = R1 ? '(1.0 - uReal)' : '1.0';
+      fs = 'uniform vec3 uSunView;\nuniform float uDay;\n' + fs.replace('#include <opaque_fragment>', `${R1 ? `if (uReal > 0.0) {
+    // the sheen: sunlight where it isn't in shadow (how lit this point is, read back from its diffuse light), and the sky
+    vec3 Vr = normalize(vViewPosition), Hr = normalize(Vr + uSunView);
+    vec3 lightIn = reflectedLight.directDiffuse / max(diffuseColor.rgb, vec3(0.02));
+    float fr = pow(1.0 - clamp(dot(normal, Vr), 0.0, 1.0), 5.0);
+    vec3 Rw = inverseTransformDirection(reflect(-Vr, normal), viewMatrix);
+    vec3 skyR = mix(vec3(0.16, 0.15, 0.14), mix(vec3(0.95, 0.8, 0.62), vec3(0.42, 0.52, 0.66), smoothstep(0.1, 0.8, Rw.y)), smoothstep(-0.02, 0.14, Rw.y)) * mix(0.05, 1.0, uDay);
+    ${streaks ? `float sunR = pow(max(dot(reflect(-Vr, normal), uSunView), 0.0), 900.0);
+    float hedge = texture2D(tPaint, vec2(atan(Rw.z, Rw.x) * 0.45, 0.3)).r * 0.5 - 0.12;                            // what stands across from it
+    skyR = mix(vec3(0.10, 0.11, 0.09) * mix(0.1, 1.0, uDay), skyR, smoothstep(hedge, hedge + 0.14, Rw.y));
+    outgoingLight += skyR * (0.16 + 0.84 * fr) * uReal + vec3(1.0, 0.85, 0.6) * sunR * 7.0 * uDay * uReal;`
+    : `float sp = pow(max(dot(normal, Hr), 0.0), ${shine.toFixed(1)});
+    outgoingLight += (lightIn * sp * ${(gloss * 1.6).toFixed(3)} + skyR * fr * ${(gloss * 1.2).toFixed(3)}) * uReal;`}
+  }` : ''}${rim ? `{
     vec3 Vv = normalize(vViewPosition);
     float ndv = clamp(dot(normal, Vv), 0.0, 1.0);
     float lit = smoothstep(0.02, 0.3, dot(normal, uSunView));
-    outgoingLight += diffuseColor.rgb * vec3(1.0, 0.86, 0.7) * pow(1.0 - ndv, 3.0) * lit * 0.3 * uDay;
+    outgoingLight += diffuseColor.rgb * vec3(1.0, 0.86, 0.7) * pow(1.0 - ndv, 3.0) * lit * 0.3 * uDay * ${soft};
   }` : ''}${streaks && /vPaintPos/.test(fs) ? `{
     float st = fract(dot(vPaintPos, vec3(0.45, 0.9, 0.45)) * 0.42);
     float band = smoothstep(0.0, 0.03, st) * (1.0 - smoothstep(0.12, 0.15, st)) + smoothstep(0.22, 0.24, st) * (1.0 - smoothstep(0.27, 0.29, st));
-    outgoingLight = mix(outgoingLight, vec3(1.0), band * 0.5 * uDay);
+    outgoingLight = mix(outgoingLight, vec3(1.0), band * 0.5 * uDay * ${soft});
   }` : ''}
   #include <opaque_fragment>`);
     }
@@ -205,7 +268,7 @@ export function gbuffer(mat, { noInk = false, ink = noInk ? 'none' : 'normal', p
     }
     s.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => `gbuf6|${detail ? 1 : 0}|${ink}|${paint ? 1 : 0}|${emissiveByColor ? 1 : 0}|${rim ? 1 : 0}|${streaks ? 1 : 0}|${mat.type}|${mat.map ? 1 : 0}|${mat.alphaTest}`;
+  mat.customProgramCacheKey = () => `gbuf8|${snow}|${relief}|${gloss}|${shine}|${leaf ? 1 : 0}|${detail ? 1 : 0}|${ink}|${paint ? 1 : 0}|${emissiveByColor ? 1 : 0}|${rim ? 1 : 0}|${streaks ? 1 : 0}|${mat.type}|${mat.map ? 1 : 0}|${mat.alphaTest}`;
   return mat;
 }
 
@@ -277,15 +340,36 @@ function detailTex() {
   DETAIL.anisotropy = maxAniso;
   return DETAIL;
 }
+// The same grains as relief: how the surface slopes, along u and v. rg: concrete, stucco, paint; ba: bark chips.
+let RELIEF = null;
+function reliefTex() {
+  if (RELIEF) return RELIEF;
+  detailTex();
+  const S = 512, d = DETAIL.image.getContext('2d').getImageData(0, 0, S, S).data, out = new Uint8Array(S * S * 4);
+  const h = [0, 2].map((ch) => {                              // a little smoothed, so grains are rounded
+    const a = new Float32Array(S * S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let v = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) v += d[(((y + j) & 511) * S + ((x + i) & 511)) * 4 + ch]; a[y * S + x] = v / 9; }
+    return a;
+  });
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) h.forEach((a, k) => {
+    const o = (y * S + x) * 4 + k * 2, g = [2.6, 1.3][k];
+    out[o] = Math.max(0, Math.min(255, 128 + (a[y * S + ((x + 1) & 511)] - a[y * S + ((x - 1) & 511)]) * g));
+    out[o + 1] = Math.max(0, Math.min(255, 128 + (a[((y + 1) & 511) * S + x] - a[((y - 1) & 511) * S + x]) * g));
+  });
+  RELIEF = new THREE.DataTexture(out, S, S, THREE.RGBAFormat);
+  RELIEF.wrapS = RELIEF.wrapT = THREE.RepeatWrapping; RELIEF.magFilter = THREE.LinearFilter; RELIEF.minFilter = THREE.LinearMipmapLinearFilter;
+  RELIEF.generateMipmaps = true; RELIEF.anisotropy = maxAniso; RELIEF.needsUpdate = true;
+  return RELIEF;
+}
 // Apply it to a ground material (after gbuffer()). grid: [x0, z0, dx, dz] of the slab joints.
 export function groundDetail(mat, { grid = null } = {}) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (s, r) => {
     prev?.(s, r);
-    s.uniforms.tDetail = { value: detailTex() };
+    s.uniforms.tDetail = { value: detailTex() }; s.uniforms.uRealG = REAL;
     s.uniforms.uGrid = { value: grid ? new THREE.Vector4(...grid) : new THREE.Vector4(0, 0, 0, 0) };
     s.vertexShader = 'varying vec3 vGW;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    s.fragmentShader = 'uniform sampler2D tDetail;\nuniform vec4 uGrid;\nvarying vec3 vGW;\n' + s.fragmentShader.replace('#include <alphamap_fragment>', `{
+    s.fragmentShader = 'uniform sampler2D tDetail;\nuniform vec4 uGrid;\nuniform float uRealG;\nvarying vec3 vGW;\n' + s.fragmentShader.replace('#include <alphamap_fragment>', `{
     vec3 c = diffuseColor.rgb;
     float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / max(mx, 1e-4);
     float grass = smoothstep(0.03, 0.12, c.g - max(c.r, c.b));
@@ -299,6 +383,8 @@ export function groundDetail(mat, { grid = null } = {}) {
                   + grass * ((f3.g - 0.5) * 1.1 * mix(0.4, 1.0, near) + (f2.g - 0.5) * 0.5)
                   + soil * (f3.b - 0.5) * 1.1 * mix(0.35, 1.0, near);
     diffuseColor.rgb *= k;
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.74, 0.69, 0.62), hard * uRealG * (1.0 - smoothstep(0.7, 0.82, mn)));   // (not snow)
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.33))) * vec3(1.35, 0.78, 0.46) * (0.8 + (f3.b - 0.5) * 2.4 * mix(0.4, 1.0, near)), soil * uRealG);   // (weathered concrete, damp bark)
     diffuseColor.rgb += grass * (f2.g - 0.5) * vec3(0.07, 0.04, -0.04);      // patches a touch yellower or bluer
     if (uGrid.z > 0.0) {
       vec2 fq = fract((wp - uGrid.xy) / uGrid.zw) * uGrid.zw, d2 = min(fq, uGrid.zw - fq);
@@ -380,6 +466,27 @@ export function makeTextures() {
     g.beginPath(); g.moveTo(w * 0.55, h); g.lineTo(w * 0.65, h); g.lineTo(w * 1.2, h * 0.45); g.lineTo(w * 1.1, h * 0.45); g.fill();
   }, { repeat: [1.6, 2.4] });
 
+  // Bark: long broken plates with dark furrows between them, running up the trunk. RGB the colour (tinted per tree), and
+  // the same picture as height. Tiles both ways; one tile is 1.2 m round and 2.4 m up.
+  T.bark = canvasTex(512, 1024, (g, w, h) => {
+    const im = g.createImageData(w, h), d = im.data;
+    const hs = (x, y) => { const q = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return q - Math.floor(q); };
+    const N = (x, y, px, py) => {                               // value noise with whole periods, so it tiles
+      const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), m = (p, q) => ((p % q) + q) % q;
+      const A = hs(m(i, px), m(j, py)), B = hs(m(i + 1, px), m(j, py)), C = hs(m(i, px), m(j + 1, py)), D = hs(m(i + 1, px), m(j + 1, py));
+      return (A * (1 - a) + B * a) * (1 - b) + (C * (1 - a) + D * a) * b;
+    };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const X = x / w, Y = y / h, wob = (N(X * 6, Y * 14, 6, 14) - 0.5) * 0.09 + (N(X * 16 + 3, Y * 40, 16, 40) - 0.5) * 0.03;
+      const U = (X + wob) * 13, r1 = Math.abs(N(U, Y * 5, 13, 5) * 2 - 1), r2 = Math.abs(N(U * 2 + 5, Y * 13, 26, 13) * 2 - 1);
+      const furrow = Math.min(1, r1 * 2.6) * 0.72 + Math.min(1, r2 * 2.2) * 0.28;                   // 0 in the cracks
+      const cross = Math.min(1, Math.abs(N(X * 9 + 2, Y * 34 + wob * 40, 9, 34) * 2 - 1) * 5 + 0.45), fine = N(X * 90, Y * 200, 90, 200) * 0.6 + N(X * 180, Y * 90, 180, 90) * 0.4;
+      const H = furrow * cross, v = 48 + H * 150 + (fine - 0.5) * 62 * (0.3 + H), warm = N(X * 5 + 7, Y * 7, 5, 7);
+      const o = (y * w + x) * 4; d[o] = v * (1.0 + warm * 0.08); d[o + 1] = v * (0.97 + (1 - warm) * 0.05); d[o + 2] = v * (0.94 + (1 - warm) * 0.08); d[o + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+  }, { repeat: [1.2, 2.4] });
+
   T.louver = canvasTex(64, 64, (g, w, h) => {
     g.fillStyle = '#d9dadc'; g.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 16) { g.fillStyle = '#6e7277'; g.fillRect(0, y + 9, w, 5); g.fillStyle = '#f2f2f2'; g.fillRect(0, y, w, 2); }
@@ -429,6 +536,15 @@ export function makeTextures() {
     g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w / 2, 0); g.lineTo(w, h / 2); g.lineTo(w / 2, h); g.closePath(); g.stroke();
   }, { repeat: [0.12, 0.12] });
 
+  // The furniture's coated steel mesh: small diamonds punched through, each wire lit on its upper side.
+  T.mesh = canvasTex(128, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.lineCap = 'round';
+    for (const [o, v, lw] of [[2, 120, 15], [-2, 235, 7]]) {
+      g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = lw;
+      for (const [a, b] of [[-1, 0], [0, 0], [0, -1], [-1, -1], [1, 0], [0, 1], [1, 1], [-1, 1], [1, -1]]) { const x = a * w, y = b * h + o; g.beginPath(); g.moveTo(x, y + h / 2); g.lineTo(x + w / 2, y); g.lineTo(x + w, y + h / 2); g.lineTo(x + w / 2, y + h); g.closePath(); g.stroke(); }
+    }
+  }, { repeat: [0.055, 0.03] });
+
   // Foliage atlas, drawn in greys so each tree tints it: [leaf clump | needle clump | solid].
   T.leaves = canvasTex(1536, 512, (g) => {
     let sd = 11; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
@@ -438,31 +554,43 @@ export function makeTextures() {
     // each darker underneath where the next one shades it. (nature.js stands them on the branches by their foot.)
     const leaf = (x, y, a, w, v) => {
       g.save(); g.translate(x, y); g.rotate(a);
-      const h = w * 0.62;
-      g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(w * 0.5, -h, w * 1.4, -h * 0.8, w * 2, 0); g.bezierCurveTo(w * 1.4, h * 0.8, w * 0.5, h, 0, 0);
-      const gr = g.createLinearGradient(0, -h, 0, h); gr.addColorStop(0, `rgb(${v},${v},${v})`); gr.addColorStop(0.5, `rgb(${v},${v},${v})`); gr.addColorStop(0.52, `rgb(${v * 0.9 | 0},${v * 0.9 | 0},${v * 0.9 | 0})`); gr.addColorStop(1, `rgb(${v * 0.86 | 0},${v * 0.86 | 0},${v * 0.86 | 0})`);
+      const h = w * 0.55, q = (k) => `rgb(${v * k | 0},${v * k | 0},${v * k * 0.97 | 0})`;
+      g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(w * 0.5, -h, w * 1.3, -h * 0.9, w * 2, 0); g.bezierCurveTo(w * 1.3, h * 0.9, w * 0.5, h, 0, 0);
+      const gr = g.createLinearGradient(0, -h, 0, h); gr.addColorStop(0, q(1.04)); gr.addColorStop(0.47, q(0.94)); gr.addColorStop(0.53, q(0.8)); gr.addColorStop(1, q(0.9));
       g.fillStyle = gr; g.fill();
-      g.lineWidth = 0.8; g.strokeStyle = `rgba(70,70,70,${0.35 + r() * 0.3})`; g.stroke();
+      g.lineWidth = 0.35; g.strokeStyle = q(1.18); g.beginPath(); g.moveTo(0, 0); g.lineTo(w * 1.8, 0); g.stroke();
       g.restore();
     };
-    for (const [pass, n] of [[0, 15], [1, 13]]) for (let i = 0; i < n; i++) {          // the back twigs first, in shadow
-      const t = (i + 0.5) / n, side = i % 2 ? 1 : -1, y0 = 248 - t * 170, x0 = 128 + Math.sin(t * 5 + pass) * 6;
-      const L = (62 + r() * 46) * Math.sin(0.5 + t * 2.1), a = -Math.PI / 2 + side * (1.15 - t * 0.75 + (r() - 0.5) * 0.3);
-      const x1 = x0 + Math.cos(a) * L, y1 = y0 + Math.sin(a) * L;
-      g.strokeStyle = 'rgb(84,84,84)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-      for (let k = 0, m = 9; k <= m; k++) {
-        const u = 0.08 + (k / m) * 0.92, q = k === m ? 0 : (k % 2 ? 1 : -1) * (0.75 + r() * 0.45), w = 8 + r() * 5;
-        leaf(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, a + q, w, Math.round((pass ? 206 : 138) + r() * 36 + t * 13));
+    // a spray is a branchlet: a stem, side twigs, and on them leaves a few centimetres long, thick inside, loose at the edge
+    for (const [pass, n] of [[0, 17], [1, 17]]) for (let i = 0; i < n; i++) {          // the back twigs first, in shadow
+      const t = (i + 0.5) / n, side = i % 2 ? 1 : -1, y0 = 250 - t * 178, x0 = 128 + Math.sin(t * 5 + pass) * 7;
+      const L = (66 + r() * 52) * Math.sin(0.55 + t * 2.0), a = -Math.PI / 2 + side * (1.2 - t * 0.8 + (r() - 0.5) * 0.4);
+      const bend = (r() - 0.5) * 0.5, at = (u) => [x0 + Math.cos(a + bend * u) * L * u, y0 + Math.sin(a + bend * u) * L * u];
+      const [x1, y1] = at(1);
+      g.strokeStyle = 'rgb(92,84,74)'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(...at(0.5), x1, y1); g.stroke();
+      for (let k = 0, m = 17; k <= m; k++) {
+        const u = 0.1 + (k / m) * 0.9, q = k === m ? 0 : (k % 2 ? 1 : -1) * (0.6 + r() * 0.65), w = 4.2 + r() * 3.4, [lx, ly] = at(u);
+        if (lx < 6 || lx > 250 || ly < 6) continue;
+        leaf(lx, ly, a + bend * u + q, w, Math.round((pass ? 192 : 116) + r() * 48 + t * 14));
       }
     }
-    for (let k = 0; k < 12; k++) leaf(128 + (r() - 0.5) * 26, 92 - r() * 44, -Math.PI / 2 + (r() - 0.5) * 1.9, 10 + r() * 4, Math.round(200 + r() * 50));   // its tip
-    // needles: drooping sprays of short strokes
-    for (let i = 0; i < 420; i++) {
-      const x = 384 + (r() - 0.5) * 170, y = 70 + r() * 120, L = 18 + r() * 30, a = Math.PI / 2 + (r() - 0.5) * 1.3;
-      const v = Math.round(140 + r() * 110 - (y - 70) * 0.35);
-      g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 3.2; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * L * 0.6, y + Math.sin(a) * L * 0.3, x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke();
+    for (let k = 0; k < 26; k++) leaf(128 + (r() - 0.5) * 40, 96 - r() * 60, -Math.PI / 2 + (r() - 0.5) * 2.2, 4.5 + r() * 3, Math.round(196 + r() * 56));   // its tip
+    // needles, a flat cedar branchlet seen from above: stem from the foot, side twigs curving forward, short needles in tufts
+    // all along them (a deodar's grow in rosettes)
+    g.save(); g.beginPath(); g.rect(258, 0, 252, 256); g.clip(); g.lineCap = 'round';
+    for (const pass of [0, 1]) for (let i = 0; i < 21; i++) {
+      const t = i / 21, side = i % 2 ? 1 : -1, y0 = 253 - t * 214, x0 = 384 + Math.sin(t * 4) * 6, L = (96 - 70 * t) * (0.65 + r() * 0.5) * (pass ? 1 : 0.9), a0 = -Math.PI / 2 + side * (1.12 - t * 0.35 + (r() - 0.5) * 0.3);
+      const at = (u) => { const a = a0 - side * u * 0.45; return [x0 + Math.cos(a) * L * u, y0 + Math.sin(a) * L * u, a]; };
+      g.strokeStyle = 'rgb(86,76,64)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(...at(0.5).slice(0, 2)); g.lineTo(...at(1).slice(0, 2)); g.stroke();
+      for (let k = 0, m = Math.round(4 + L / 6.5); k <= m; k++) {
+        const [x, y, a] = at(k / m), v0 = (pass ? 158 : 84) + r() * 46 + t * 22;
+        for (let j = 0; j < 9; j++) {
+          const b = a + (j / 8 - 0.5) * 3.6 + (r() - 0.5) * 0.35, l = 4.6 + r() * 4.2, v = Math.min(255, v0 + r() * 30) | 0;
+          g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 0.85; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(b) * l, y + Math.sin(b) * l); g.stroke();
+        }
+      }
     }
+    g.restore();
     g.fillStyle = 'rgb(205,205,205)'; g.fillRect(560, 40, 176, 176);
   }, { mips: true });
 
@@ -485,7 +613,7 @@ export function makeMaterials(T) {
     flat: toon(),
     stucco: toon({ map: T.stucco }),
     glass: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, map: T.glass,
-      emissive: new THREE.Color('#ffc98a'), emissiveMap: T.glassNight, emissiveIntensity: 0 }), { emissiveByColor: true, streaks: true }),
+      emissive: new THREE.Color('#ffc98a'), emissiveMap: T.glassNight, emissiveIntensity: 0 }), { emissiveByColor: true, streaks: true, relief: 0 }),
     // lamp heads and light fittings: unlit, and turned up at night so they bloom
     glow: gbuffer(new THREE.MeshBasicMaterial({ vertexColors: true }), { ink: 'none', paint: false }),
     louver: toon({ map: T.louver }),
@@ -495,12 +623,17 @@ export function makeMaterials(T) {
     brick: toon({ map: T.brick }),
     siding: toon({ map: T.siding }),
     mosaic: toon({ map: T.mosaic }),
-    leaf: toon({ side: THREE.DoubleSide }),
-    foliage: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, map: T.leaves, alphaTest: 0.5, side: THREE.DoubleSide }), { ink: 'soft' }),
+    bark: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, map: T.bark, bumpMap: T.bark, bumpScale: 0.035 }), { relief: 0, gloss: 0.05, snow: 0.5 }),
+    mesh: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, map: T.mesh, alphaTest: 0.4, side: THREE.DoubleSide }), { relief: 0, gloss: 0.35, shine: 40 }),
+    coat: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, side: THREE.DoubleSide }), { relief: 0.05, gloss: 0.3, shine: 30 }),   // powder-coated steel, stretched canvas
+    steel: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true }), { relief: 0.05, gloss: 0.55, shine: 60 }),
+    leaf: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, side: THREE.DoubleSide }), { leaf: true, relief: 0, gloss: 0.16 }),
+    foliage: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, map: T.leaves, alphaTest: 0.5, side: THREE.DoubleSide }), { ink: 'soft', leaf: true, relief: 0, gloss: 0.05 }),
     fence: toon({ map: T.chain, alphaTest: 0.5, side: THREE.DoubleSide }),
     soft: gbuffer(new THREE.MeshToonMaterial({ gradientMap: SOFT, vertexColors: true })),
   };
   M.fence.userData.noCast = true;
+  M.mesh.userData.depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: T.mesh, alphaTest: 0.4, side: THREE.DoubleSide });
   // window panes sit a few cm proud of their walls: nudge them forward in depth
   // too, so far-off windows never flicker into the wall behind
   M.glass.polygonOffset = true; M.glass.polygonOffsetFactor = -1; M.glass.polygonOffsetUnits = -2;

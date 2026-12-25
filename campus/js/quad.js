@@ -28,6 +28,7 @@ export const STAIR_A = Math.PI / 2;   // the south stair, in the very middle of 
 
 export function buildQuad(W, decals) {
   const R = rng(2024);
+  W.bevel = true;
   stage(W, R);
 
   // the cedar in a round bed of bark mulch, flush with the paving: no curb, no
@@ -61,6 +62,7 @@ export function buildQuad(W, decals) {
   for (const [x, z, rot] of PICNIC_COLOR) picnic(W, x, z, rot, color('#d0413a'), color('#e7b52f'), color('#2f68b5'));
   LAMPS.forEach(([x, z], i) => lamp(W, decals, x, z, i, R));
   for (const [x, z] of LAMPS) LIGHTS.push([x, z, 4.6, 6.5]);
+  W.bevel = false;
   [[-24, -1], [-9, -4], [18, 12], [-29, 18], [5, -17], [-36, -8], [23, 26]].forEach(([x, z]) => trash(W, x, z, R));
 }
 
@@ -206,118 +208,146 @@ export function poppies(W, x, z, R) {
 // Where things written under a transform really stand (the P building's terrace is 0.45 m up), for their colliders.
 const lift = (W) => (W.matrix ? W.matrix.elements[13] : 0);
 
-// A steel tube round the edge of a seat or a back, [w, d] about its middle: what gives a mesh chair its thickness.
-function frame(W, y, w, d, t, col) {
-  for (const s of [-1, 1]) { W.box('flat', 0, y, s * d / 2, w + t, t, t, col); W.box('flat', s * w / 2, y, 0, t, t, d - t, col); }
-}
-// A seat with a rolled front, a leaning back in its own frame, arms and four legs. It faces -x; `w` along z.
-function chair(W, w, { arms = true, seat = 0.45, d = 0.46, back = 0.46 } = {}) {
-  const mesh = black.clone().multiplyScalar(1.7);
-  W.box('flat', 0, seat - 0.015, 0, d, 0.045, w, mesh);
-  W.with(0, 0, 0, 0, () => frame(W, seat, d, w, 0.05, black));
-  W.box('flat', -d / 2 - 0.015, seat - 0.045, 0, 0.035, 0.07, w, black);
-  for (let k = 1, n = Math.max(3, Math.round(w / 0.16)); k < n; k++) W.box('flat', 0, seat + 0.012, -w / 2 + (w * k) / n, d - 0.05, 0.014, 0.022, black);   // its ribs
-  const m = new THREE.Matrix4().makeTranslation(d / 2 - 0.01, seat + 0.05, 0).multiply(new THREE.Matrix4().makeRotationZ(-0.2 - Math.PI / 2));
-  W.withM(m, () => W.with(-back / 2, 0, 0, 0, () => {
-    W.box('flat', 0, 0, 0, back, 0.03, w, mesh); frame(W, 0, back, w, 0.05, black);
-    for (let k = 1, n = Math.max(3, Math.round(w / 0.16)); k < n; k++) W.box('flat', 0, 0, -w / 2 + (w * k) / n, back - 0.05, 0.05, 0.02, black);
-  }));
-  for (const s of [-1, 1]) {
-    const z = s * (w / 2 - 0.03);
-    W.rod('flat', [-d / 2 + 0.03, 0, z], [-d / 2 + 0.05, seat, z], 0.045, black);
-    W.rod('flat', [d / 2 + 0.03, 0, z], [d / 2 - 0.02, seat, z], 0.045, black);
-    W.rod('flat', [-d / 2 + 0.03, 0.12, z], [d / 2 + 0.02, 0.12, z], 0.03, black);
-    if (arms) { W.rod('flat', [-d / 2 + 0.05, seat, z], [-d / 2 + 0.05, seat + 0.22, z], 0.04, black); W.box('flat', 0.02, seat + 0.23, z, d + 0.02, 0.04, 0.06, black); }
+// A bent steel tube through these points (chair frames, legs, arms).
+const bent = (W, pts, t, col = black, closed = false) => {
+  const v = pts.map((p) => new THREE.Vector3(...p)), c = new THREE.CatmullRomCurve3(v, closed, 'catmullrom', 0.35), n = Math.max(3, pts.length * 3 - (closed ? 0 : 2)), S = 6;
+  const P = [], T = new THREE.Vector3(), q = new THREE.Vector3(), N = new THREE.Vector3(0.31, 0.87, 0.38), B = new THREE.Vector3();
+  for (let i = 0; i <= n; i++) {
+    c.getPoint(i / n, q); c.getTangent(i / n, T); N.addScaledVector(T, -N.dot(T)).normalize(); B.crossVectors(N, T);
+    P.push(Array.from({ length: S }, (_, k) => { const a = (k / S) * 6.28319, x = Math.cos(a), y = Math.sin(a), d = [N.x * x + B.x * y, N.y * x + B.y * y, N.z * x + B.z * y]; return [[q.x + d[0] * t / 2, q.y + d[1] * t / 2, q.z + d[2] * t / 2], d]; }));
   }
-}
-
-// The umbrella: one canvas canopy, dark on top and white underneath (as in the photos), stretched over eight ribs. It
-// is a single skin with a real edge: curved from the cap to the rim, sagging a little between the ribs, a valance
-// hanging from the rim, and the ribs lying right under the cloth.
-function umbrella(W, x, z) {
-  const dark = color('#34373b'), white = color('#ecebe7'), inside = color('#8d8e8f');
-  W.cyl('flat', x, 0.76, z, 0.032, 0.028, 1.93, 10, black);
-  const P = [[0.05, 2.7], [0.42, 2.63], [0.82, 2.5], [1.14, 2.35], [1.38, 2.2]], SEG = 4;      // the canopy along a rib: how far out, how high
-  const at = (j, q, drop = 0, inset = 0) => {                                                    // j along the rib, q round (8 ribs, SEG steps between)
-    const a = (q / (8 * SEG)) * Math.PI * 2, f = (q % SEG) / SEG, sag = 4 * f * (1 - f), [r, y] = P[j], rr = (r - inset) * (1 - 0.075 * sag * (r / 1.38));
-    return [x + Math.cos(a) * rr, y - drop - 0.035 * sag * (r / 1.38), z + Math.sin(a) * rr];
-  };
-  const T = 0.022, N = 8 * SEG;
-  for (let q = 0; q < N; q++) {
-    const q1 = q + 1;
-    for (let j = 0; j < P.length - 1; j++) {
-      W.quad('flat', at(j + 1, q1), at(j + 1, q), at(j, q), at(j, q1), dark);
-      W.quad('flat', at(j + 1, q, T), at(j + 1, q1, T), at(j, q1, T), at(j, q, T), white);
+  const pos = [], nor = [];
+  for (let i = 0; i < n; i++) for (let k = 0; k < S; k++) { const l = (k + 1) % S; for (const [p, d] of [P[i][k], P[i + 1][l], P[i][l], P[i][k], P[i + 1][k], P[i + 1][l]]) { pos.push(p); nor.push(d); } }
+  W.tris('steel', pos, nor, null, col);
+};
+// A mesh chair: one sheet of steel mesh bent from the seat's rolled front edge up into its back, held in a round tube
+// frame, on two bent legs. It faces -x; `w` along z.
+function chair(W, w, { arms = true, legs = true, seat = 0.45, d = 0.46, back = 0.46 } = {}) {
+  const col = black.clone().multiplyScalar(1.9), hw = w / 2;
+  const side = [[-d / 2 - 0.03, seat - 0.07], [-d / 2, seat - 0.005], [-d / 2 + 0.1, seat + 0.005], [d / 2 - 0.12, seat - 0.02], [d / 2 - 0.02, seat + 0.015], [d / 2 + 0.035, seat + 0.13], [d / 2 + 0.11, seat + back]];
+  const pos = [], nor = [], uv = []; let run = 0;
+  for (let i = 0; i < side.length - 1; i++) {
+    const [ax, ay] = side[i], [bx, by] = side[i + 1], l = Math.hypot(bx - ax, by - ay), n = [-(by - ay) / l, (bx - ax) / l, 0];
+    for (const [z0, z1] of [[-hw, 0], [0, hw]]) {
+      const sg = (z) => (z === 0 ? 0.014 : 0), A = [ax + n[0] * -sg(z0), ay - n[1] * sg(z0), z0], B = [ax - n[0] * sg(z1), ay - n[1] * sg(z1), z1], C = [bx - n[0] * sg(z1), by - n[1] * sg(z1), z1], D = [bx - n[0] * sg(z0), by - n[1] * sg(z0), z0];
+      pos.push(A, B, C, A, C, D); for (let k = 0; k < 6; k++) nor.push(n); uv.push([z0, run], [z1, run], [z1, run + l], [z0, run], [z1, run + l], [z0, run + l]);
     }
-    const e = P.length - 1;                                                                       // the valance: outside, inside, its hem
-    W.quad('flat', at(e, q1, 0.15), at(e, q, 0.15), at(e, q), at(e, q1), dark);
-    W.quad('flat', at(e, q, 0.15, T), at(e, q1, 0.15, T), at(e, q1, T, T), at(e, q, T, T), inside);
-    W.quad('flat', at(e, q, 0.15), at(e, q1, 0.15), at(e, q1, 0.15, T), at(e, q, 0.15, T), dark);
+    run += l;
   }
-  W.cyl('flat', x, 2.685, z, 0.075, 0.05, 0.035, 10, dark, { bottom: true }); W.cyl('flat', x, 2.72, z, 0.022, 0.012, 0.09, 6, black);
-  W.cyl('flat', x, 1.92, z, 0.055, 0.055, 0.07, 10, black, { bottom: true });                     // the runner the struts slide on
-  for (let i = 0; i < 8; i++) {
-    const p = P.map((_, j) => at(j, i * SEG, T + 0.012)), a = (i * Math.PI) / 4;
-    for (let j = 0; j < 4; j++) W.rod('flat', p[j], p[j + 1], 0.02, black);
-    W.rod('flat', [x + Math.cos(a) * 0.05, 1.96, z + Math.sin(a) * 0.05], p[2], 0.016, black);
+  W.tris('mesh', pos, nor, uv, col);
+  const up = (z) => side.map(([x, y]) => [x, y, z]), r = 0.045, S = side[side.length - 1];
+  // the frame, all the way round: up one side, over the top, down the other, and under the front edge
+  bent(W, [...up(-hw), [S[0] + 0.008, S[1] + r * 0.6, -hw + r], [S[0] + 0.008, S[1] + r * 0.6, hw - r], ...up(hw).reverse()], 0.028);
+  bent(W, [[side[0][0], side[0][1], -hw], [side[0][0], side[0][1], hw]], 0.026);
+  if (w > 1) for (const z of [-w / 6, w / 6]) bent(W, side.map(([x, y]) => [x + 0.012, y - 0.014, z]), 0.022);
+  if (legs) for (const s of [-1, 1]) {
+    const z = s * (hw - 0.02), o = s * (hw + 0.03);
+    bent(W, [[-d / 2 - 0.01, 0.015, o], [-d / 2 + 0.03, seat * 0.55, z], [-d / 2 + 0.05, seat - 0.02, z]], 0.032);
+    bent(W, [[d / 2 + 0.07, 0.015, o], [d / 2 + 0.02, seat * 0.55, z], [d / 2 - 0.02, seat - 0.02, z]], 0.032);
+    for (const x of [-d / 2 - 0.01, d / 2 + 0.07]) W.cyl('steel', x, 0, o, 0.026, 0.02, 0.02, 8, black);       // its feet
+    if (arms) bent(W, [[-d / 2 + 0.05, seat - 0.02, z], [-d / 2 + 0.02, seat + 0.16, o], [-d / 2 + 0.08, seat + 0.23, o], [d / 2 - 0.05, seat + 0.23, o], [d / 2 + 0.06, seat + 0.2, z]], 0.034);
   }
+  bent(W, [[0, seat - 0.05, -hw + 0.02], [0, seat - 0.05, hw - 0.02]], 0.026);
 }
 
+// A flat sheet of steel mesh with round corners in a tube rim (table tops, picnic benches): `l` along x, `w` along z.
+function sheet(W, y, cz, l, w, col, { r = 0.09, t = 0.04, skirt = 0.045 } = {}) {
+  const pts = [];
+  for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let k = 0; k <= 4; k++) {
+    const a = (a0 + k / 4) * Math.PI / 2; pts.push([sx * (l / 2 - r) + Math.cos(a) * r, cz + sz * (w / 2 - r) + Math.sin(a) * r]);
+  }
+  const n = pts.length, pos = [], nor = [], uv = [];
+  pts.forEach(([x, z], i) => { const [p, q] = pts[(i + 1) % n]; pos.push([0, y, cz], [p, y, q], [x, y, z]); nor.push([0, 1, 0], [0, 1, 0], [0, 1, 0]); uv.push([0, 0], [p, q - cz], [x, z - cz]); });
+  W.tris('mesh', pos, nor, uv, col);
+  // the rim: a rounded edge rolled over and down
+  const prof = [[-0.03, 0.004], [-0.008, 0.008], [0.006, 0], [0.012, -0.014], [0.008, -skirt], [-0.012, -skirt]], P = [], N = [], U = [0, 1, 0];
+  for (let i = 0; i < n; i++) {
+    const [px, pz] = pts[(i + n - 1) % n], [qx, qz] = pts[(i + 1) % n], dx = qx - px, dz = qz - pz, h = Math.hypot(dx, dz) || 1, ox = dz / h, oz = -dx / h;
+    P.push(prof.map(([o, v]) => [pts[i][0] + ox * o, y + v, pts[i][1] + oz * o]));
+    N.push(prof.map((_, k) => { const a = prof[Math.max(0, k - 1)], b = prof[Math.min(5, k + 1)], u = b[0] - a[0], v = b[1] - a[1], m = Math.hypot(u, v); return [ox * -v / m, u / m, oz * -v / m]; }));
+  }
+  const p2 = [], n2 = [];
+  for (let i = 0; i < n; i++) { const q = (i + 1) % n; for (let k = 0; k < 5; k++) for (const [a, b] of [[i, k], [q, k], [q, k + 1], [i, k], [q, k + 1], [i, k + 1]]) { p2.push(P[a][b]); n2.push(N[a][b]); } }
+  W.tris('coat', p2, n2, null, col);
+}
+// The umbrellas (IMG_2333, 2336, 2337, 2339): a wide, nearly flat round canopy, thin at its edge like a lens, dark on top
+// and pale underneath, on one slim pole through the middle of the table.
+function umbrella(W, x, z) {
+  const dark = color('#33363a'), pale = color('#dcdbd6'), H = 2.42, RR = 1.4, SEG = 40, rows = [0, 0.35, 0.7, 0.9, 1];
+  W.cyl('steel', x, 0.7, z, 0.024, 0.022, H - 0.72, 10, black);
+  const y = (f) => H + 0.17 * (1 - f * f), at = (f, a, dy) => [x + Math.cos(a) * RR * f, y(f) + dy, z + Math.sin(a) * RR * f];
+  const n = (f, a, s) => { const k = (0.34 * f) / RR, l = Math.hypot(k, 1); return [(Math.cos(a) * k / l) * s, s / l, (Math.sin(a) * k / l) * s]; };
+  const up = [], un = [], dn = [], dd = [];
+  for (let i = 0; i < SEG; i++) {
+    const a = (i / SEG) * 6.28319, b = ((i + 1) / SEG) * 6.28319;
+    for (let k = 0; k < 4; k++) {
+      const f = rows[k], g = rows[k + 1];
+      for (const [q, c] of [[f, a], [g, b], [g, a], [f, a], [f, b], [g, b]]) { up.push(at(q, c, 0)); un.push(n(q, c, 1)); }
+      for (const [q, c] of [[f, a], [g, a], [g, b], [f, a], [g, b], [f, b]]) { dn.push(at(q, c, -0.028)); dd.push(n(q, c, -1)); }
+    }
+  }
+  W.tris('coat', up, un, null, dark); W.tris('coat', dn, dd, null, pale);
+  bent(W, Array.from({ length: 20 }, (_, i) => at(1, i * 0.314159, -0.014)), 0.036, dark, true);
+  W.cyl('steel', x, H + 0.165, z, 0.07, 0.04, 0.025, 12, dark); W.cyl('steel', x, H + 0.02, z, 0.05, 0.05, 0.12, 12, black, { bottom: true });
+}
+
+// The quad's tables (IMG_2334, 2339): a square of black steel mesh on a pedestal of bent tube, and round it four mesh
+// seats with backs, each carried on its own tube that swings out low from the pedestal and up under the seat.
 export function umbrellaTable(W, x, z, R) {
-  const rot = R() * Math.PI, y0 = lift(W);
-  W.cyl('flat', x, 0, z, 0.3, 0.26, 0.06, 14, black);                                       // the foot
-  W.cyl('flat', x, 0.06, z, 0.07, 0.06, 0.68, 8, black);
-  W.cyl('flat', x, 0.685, z, 0.6, 0.65, 0.05, 20, black, { bottom: true });                  // a dished top with a rolled rim
-  W.cyl('flat', x, 0.735, z, 0.65, 0.63, 0.035, 20, black.clone().multiplyScalar(1.7));
-  for (let i = 0; i < 4; i++) { const a = rot + Math.PI / 4 + (i * Math.PI) / 2; W.rod('flat', [x, 0.4, z], [x + Math.cos(a) * 0.5, 0.68, z + Math.sin(a) * 0.5], 0.035, black); }
-  // four black mesh chairs with backs, joined to the table's frame (IMG_2334, IMG_2339)
+  const rot = R() * Math.PI, y0 = lift(W), top = black.clone().multiplyScalar(1.7);
+  W.with(x, 0, z, rot, () => {
+    sheet(W, 0.755, 0, 1.08, 1.08, top, { r: 0.12 });
+    for (const s of [-1, 1]) { W.rod('steel', [-0.5, 0.725, s * 0.2], [0.5, 0.725, s * 0.2], 0.035, black); W.rod('steel', [s * 0.2, 0.7, -0.5], [s * 0.2, 0.7, 0.5], 0.035, black); }
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) bent(W, [[sx * 0.2, 0.7, sz * 0.2], [sx * 0.19, 0.4, sz * 0.19], [sx * 0.22, 0.1, sz * 0.22], [sx * 0.34, 0.02, sz * 0.34]], 0.045);
+    bent(W, [[-0.19, 0.34, -0.19], [0.19, 0.34, -0.19], [0.19, 0.34, 0.19], [-0.19, 0.34, 0.19]], 0.034, black, true);
+  });
   for (let i = 0; i < 4; i++) {
-    const a = rot + (i * Math.PI) / 2, sx = x + Math.cos(a) * 0.98, sz = z + Math.sin(a) * 0.98;
-    W.rod('flat', [x, 0.12, z], [sx, 0.12, sz], 0.05, black);
-    W.with(sx, 0, sz, -a, () => chair(W, 0.46, { arms: false, d: 0.42 }));
+    const a = rot + (i * Math.PI) / 2, sx = x + Math.cos(a) * 1.02, sz = z + Math.sin(a) * 1.02;
+    W.with(sx, 0, sz, -a, () => {
+      chair(W, 0.46, { arms: false, legs: false, d: 0.42 });
+      for (const s of [-1, 1]) bent(W, [[-0.84, 0.34, s * 0.12], [-0.6, 0.27, s * 0.13], [-0.34, 0.06, s * 0.14], [-0.02, 0.03, s * 0.15], [0.14, 0.12, s * 0.15], [0.13, 0.34, s * 0.15], [0.03, 0.43, s * 0.15]], 0.04);
+      W.box('steel', 0, 0.428, 0, 0.26, 0.012, 0.36, black);
+    });
     addOBB(sx, sz, 0.5, 0.52, -a, y0 + 0.475);                                            // each one its own thing to bump into, or climb on
   }
   umbrella(W, x, z);
-  const ring = Array.from({ length: 10 }, (_, i) => [x + Math.cos(i * 0.6283) * 0.64, z + Math.sin(i * 0.6283) * 0.64]);
-  addPoly(ring, y0 + 0.77);
+  addOBB(x, z, 1.1, 1.1, rot, y0 + 0.77);
   addCircle(x, z, 0.05);
 }
 
-// A picnic table: a top and two benches of planks with their edges turned down, on A-frames of square tube.
+// The picnic tables (IMG_2333, 2334): coated steel mesh with rolled edges, on legs bent from one tube that runs from
+// under the top, down along the ground and up under the bench. The blue one by the cedar is solid and painted, on square
+// posts (IMG_2333).
 function picnic(W, x, z, rot, top, benchA, benchB, frame = greenDark, len = 1.85) {
-  const planks = (y, z0, z1, n, t, col) => {
-    const w = (z1 - z0) / n, under = col.clone().multiplyScalar(0.7);
-    W.box('flat', 0, y - t / 2 - 0.012, (z0 + z1) / 2, len - 0.02, t - 0.02, z1 - z0 - 0.02, under);              // what shows in the gaps
-    for (let i = 0; i < n; i++) W.box('flat', 0, y - t / 2, z0 + w * (i + 0.5), len, t, w - 0.014, col.clone().multiplyScalar(0.95 + ((i * 7) % 3) * 0.05));
-    for (const s of [-1, 1]) W.box('flat', 0, y - t - 0.02, s > 0 ? z1 - 0.02 : z0 + 0.02, len, 0.06, 0.03, under);
-  };
+  const solid = top.b > top.r * 1.35 && top.b > top.g && benchA.equals(top);
   W.with(x, 0, z, rot, () => {
-    planks(0.785, -0.39, 0.39, 5, 0.05, top);
-    planks(0.47, 0.51, 0.81, 2, 0.05, benchA);
-    planks(0.47, -0.81, -0.51, 2, 0.05, benchB);
-    for (const sx of len > 2.2 ? [-len / 2 + 0.25, 0, len / 2 - 0.25] : [-0.68, 0.68]) {
-      W.box('flat', sx, 0.385, 0, 0.07, 0.07, 1.6, frame);
-      W.box('flat', sx, 0.7, 0, 0.07, 0.06, 0.72, frame);
-      for (const s of [-1, 1]) {
-        W.rod('flat', [sx, 0.7, s * 0.28], [sx, 0.02, s * 0.62], 0.07, frame);
-        W.box('flat', sx, 0.02, s * 0.62, 0.12, 0.04, 0.2, frame);
-      }
+    if (solid) {
+      W.box('flat', 0, 0.74, 0, len, 0.08, 0.76, top);
+      for (const s of [-1, 1]) W.box('flat', 0, 0.44, s * 0.68, len, 0.07, 0.3, top);
+      for (const sx of [-0.62, 0.62]) { W.box('flat', sx, 0.35, 0, 0.2, 0.7, 0.24, frame); for (const s of [-1, 1]) W.box('flat', sx, 0.2, s * 0.68, 0.16, 0.41, 0.16, frame); }
+      return;
     }
-    W.rod('flat', [-len / 2 + 0.3, 0.36, 0], [len / 2 - 0.3, 0.36, 0], 0.05, frame);
+    sheet(W, 0.785, 0, len, 0.76, top); sheet(W, 0.465, 0.67, len, 0.28, benchA, { r: 0.05 }); sheet(W, 0.465, -0.67, len, 0.28, benchB, { r: 0.05 });
+    for (const q of [-0.2, 0.2]) W.rod('steel', [-len / 2 + 0.03, 0.75, q], [len / 2 - 0.03, 0.75, q], 0.035, frame);
+    for (const sx of len > 2.2 ? [-len / 2 + 0.35, len / 2 - 0.35] : [-0.6, 0.6]) {
+      for (const s of [-1, 1]) bent(W, [[sx, 0.75, s * 0.16], [sx, 0.45, s * 0.2], [sx, 0.12, s * 0.25], [sx, 0.03, s * 0.38], [sx, 0.03, s * 0.62], [sx, 0.12, s * 0.76], [sx, 0.32, s * 0.75], [sx, 0.43, s * 0.67]], 0.055, frame);
+      W.rod('steel', [sx, 0.72, -0.34], [sx, 0.72, 0.34], 0.05, frame);
+    }
+    W.rod('steel', [-0.6, 0.4, 0.2], [0.6, 0.4, 0.2], 0.04, frame); W.rod('steel', [-0.6, 0.4, -0.2], [0.6, 0.4, -0.2], 0.04, frame);
   });
   const y0 = lift(W), c = Math.cos(rot), s = Math.sin(rot);
   addOBB(x, z, len, 0.8, rot, y0 + 0.785);                                               // the top, and each bench on its own
-  for (const k of [-0.66, 0.66]) addOBB(x + s * k, z + c * k, len, 0.3, rot, y0 + 0.47);
+  for (const k of [-0.67, 0.67]) addOBB(x + s * k, z + c * k, len, 0.3, rot, y0 + 0.47);
 }
 
 // A quad lamp (IMG_2332, IMG_2335): a black pole on a round concrete base, a
 // round head held up in a yoke, and a school banner on two arms. The banners
 // alternate between CHARGER STRONG and WILCOX CHARGERS.
 function lamp(W, decals, x, z, i, R) {
-  W.cyl('flat', x, 0, z, 0.3, 0.26, 0.55, 10, concrete);
-  W.cyl('flat', x, 0.55, z, 0.075, 0.055, 3.9, 8, black);
+  W.cyl('flat', x, 0, z, 0.3, 0.26, 0.55, 20, concrete);
+  W.cyl('steel', x, 0.55, z, 0.075, 0.055, 3.9, 12, black);
   for (const s of [-1, 1]) W.rod('flat', [x, 4.35, z], [x + s * 0.34, 4.75, z], 0.03, black);
-  W.cyl('flat', x, 4.72, z, 0.4, 0.4, 0.12, 16, black);
+  W.cyl('steel', x, 4.72, z, 0.4, 0.4, 0.12, 24, black);
   W.cyl('glow', x, 4.71, z, 0.3, 0.3, 0.02, 14, lampLight, { top: false, bottom: true });
   addCircle(x, z, 0.35);
   if (!decals) return;
@@ -411,17 +441,24 @@ function hydrant(W, x, z) {
   addCircle(x, z, 0.62, 0.86);
 }
 
+// A ribbed steel can with a rolled rim, a dark opening in its lid.
+function barrel(W, x, z, col) {
+  W.cyl('steel', x, 0, z, 0.29, 0.29, 0.05, 20, black);
+  W.cyl('steel', x, 0.05, z, 0.3, 0.32, 0.84, 20, col, { top: false });
+  for (let i = 0; i < 20; i++) { const a = i * 0.31416, c = Math.cos(a), s = Math.sin(a); W.rod('steel', [x + c * 0.302, 0.09, z + s * 0.302], [x + c * 0.32, 0.86, z + s * 0.32], 0.018, col); }
+  bent(W, Array.from({ length: 12 }, (_, i) => [x + Math.cos(i * 0.5236) * 0.325, 0.89, z + Math.sin(i * 0.5236) * 0.325]), 0.045, col, true);
+}
 function can(W, x, z) {
-  W.cyl('flat', x, 0, z, 0.3, 0.32, 0.9, 12, galv);
-  W.cyl('flat', x, 0.9, z, 0.33, 0.33, 0.05, 12, galv);
+  barrel(W, x, z, galv);
+  W.cyl('steel', x, 0.89, z, 0.32, 0.2, 0.07, 20, galv, { top: false }); W.cyl('steel', x, 0.93, z, 0.2, 0.2, 0.004, 16, color('#121314'));
   addCircle(x, z, 0.36, 0.95);
 }
 
 function trash(W, x, z, R) {
   const col = R() < 0.5 ? galv : color('#3a4a5a');
-  W.cyl('flat', x, 0, z, 0.3, 0.32, 0.9, 12, col);
-  W.cyl('flat', x, 0.9, z, 0.33, 0.33, 0.05, 12, col);
-  W.blob('flat', x, 0.95, z, 0.32, 0.14, 0.32, col);
+  barrel(W, x, z, col);
+  W.blob('steel', x, 0.92, z, 0.315, 0.16, 0.315, col, 2);
+  W.with(x, 1.0, z, R() * 6, () => W.box('steel', 0.2, 0, 0, 0.16, 0.1, 0.24, color('#121314')));
   addCircle(x, z, 0.36, 0.95);
 }
 
