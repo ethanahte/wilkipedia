@@ -3,10 +3,12 @@
 //
 //   channel()   the creek's cross-section at a point: how far from its middle, how deep
 //   ground      0 on land, the channel, the culvert's tunnel, the pool's basin, nothing past the rim
-//   creek       see-through water over the real concrete bed: ripples carried by the current, the sky and the
-//               banks reflected in it, froth at the edges, faster and whiter toward the fall, rings round you
-//   falls       at each end the channel runs out past the rim as a concrete spout and the same water tips over:
-//               three sheets that fall as fast as real water does and tear into strands, then spray
+//   creek       see-through water: what is really behind it is copied off the picture just before it is drawn (grab()),
+//               bent through the ripples, tinted by how much water it is seen through, with the sun's web on the bed;
+//               and what is really round it (banks, fences, trees, bridges) is mirrored by following the ray through
+//               that same picture. On Low and in pixel style a plain see-through surface instead.
+//   falls       at each end the channel runs out past the rim as a concrete spout and the water tips over: a glassy
+//               tongue at the lip, then white strands that stretch as they speed up and tear apart, drops and mist
 //   pool        a basin with lane lines under clear water
 //
 // Every shader writes zero (alpha 0) to the normal/depth target, so water is never inked.
@@ -14,7 +16,7 @@
 import * as THREE from 'three';
 import { CREEK, creekAt, ISLAND, FIELDS } from './layout.js';
 import { distToLine, inPoly } from './geo.js';
-import { gbuffer, TOON, DAY, PIXEL } from './toon.js';
+import { gbuffer, TOON, DAY, PIXEL, REAL } from './toon.js';
 import { setBase, setWater } from './collide.js';
 import { SPOUTS } from './spouts.js';
 import { PT } from './island.js';
@@ -87,7 +89,33 @@ function noiseTex() {
 const U = {
   uT: { value: 0 }, uN: { value: null }, uDay: DAY, uPixel: PIXEL, uSun: { value: new THREE.Vector3(0, 1, 0) },
   uFog: { value: new THREE.Color() }, uFogD: { value: 0 }, uMe: { value: new THREE.Vector4() }, uScale: PT.uScale,
+  uReal: REAL, uNight: { value: 0 }, uRain: { value: 0 }, uGrab: { value: 0 }, tBack: { value: null }, tBackND: { value: null }, uRes: { value: new THREE.Vector2(1, 1) },
 };
+
+// ── the picture so far, copied just before the first water is drawn ──
+let back = null, backFrame = -1;
+function grab(r) {
+  if (backFrame === r.info.render.frame) return;
+  backFrame = r.info.render.frame; U.uGrab.value = 0;
+  const src = r.getRenderTarget();
+  if (!src || src.textures.length < 2 || src.scissorTest || PIXEL.value > 0.5) return;        // (Low has no depth to read; the light baker has its own target)
+  if (!back || back.width !== src.width || back.height !== src.height || back.texture.type !== src.texture.type) {
+    back?.dispose();
+    back = new THREE.WebGLRenderTarget(src.width, src.height, { count: 2, type: src.texture.type, depthBuffer: false });
+    back.textures.forEach((t, i) => { t.minFilter = t.magFilter = i ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = false; });
+    r.initRenderTarget(back);
+  }
+  const gl = r.getContext(), S = r.properties.get(src), a = S.__webglMultisampledFramebuffer || S.__webglFramebuffer, b = r.properties.get(back).__webglFramebuffer, w = src.width, h = src.height;
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, a); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b);
+  for (let i = 0; i < 2; i++) {
+    gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); gl.drawBuffers(i ? [gl.NONE, gl.COLOR_ATTACHMENT1] : [gl.COLOR_ATTACHMENT0, gl.NONE]);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  }
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.readBuffer(gl.COLOR_ATTACHMENT0);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, a); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.bindFramebuffer(gl.FRAMEBUFFER, a);
+  r.state.bindFramebuffer(gl.FRAMEBUFFER, a);          // (three.js keeps its own note of what's bound, and making `back` changed it)
+  U.tBack.value = back.textures[0]; U.tBackND.value = back.textures[1]; U.uRes.value.set(w, h); U.uGrab.value = 1;
+}
 const HEAD = `layout(location = 1) out highp vec4 gNormalDepth;
 uniform float uT, uDay, uPixel, uFogD; uniform sampler2D uN; uniform vec3 uSun, uFog; uniform vec4 uMe;
 varying vec3 vW;
@@ -100,114 +128,225 @@ void finish(vec3 c, float a){
 const mat = (vertexShader, fragmentShader, extra = {}) => new THREE.ShaderMaterial({
   uniforms: U, vertexShader, fragmentShader: HEAD + fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...extra });
 
-// ── still or flowing water, seen from above (POOL: no current) ──
-const surfaceMat = (pool) => mat(`attribute vec4 flow; attribute vec4 dir;
+// What the water sees round it and through it.
+const SEE = `
+uniform float uReal, uNight, uRain, uGrab; uniform sampler2D tBack, tBackND; uniform vec2 uRes; uniform mat4 projectionMatrix;
+vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
+float lum(vec3 c){ return dot(c, vec3(0.3, 0.6, 0.1)); }
+// daylight on something white: in the shade, and what the sun adds
+vec3 shadeK(){ return mix(mix(vec3(0.30, 0.34, 0.39), vec3(0.42, 0.45, 0.48), uRain), vec3(0.03, 0.04, 0.075), uNight); }
+vec3 sunK(){ return mix(vec3(1.25, 0.98, 0.7) * (1.0 - uRain), vec3(0.03, 0.045, 0.08), uNight); }
+vec3 sky(vec3 d){           // the sky dome's own colours (life.js), without its clouds
+  float h = max(d.y, 0.0), sd = pow(max(dot(normalize(d.xz + 1e-4), normalize(uSun.xz)), 0.0), 3.0) * (1.0 - smoothstep(0.0, 0.55, h));
+  vec3 c = mix(lin(vec3(0.90, 0.87, 0.80)), lin(vec3(0.66, 0.75, 0.82)), smoothstep(0.0, 0.26, h)); c = mix(c, lin(vec3(0.42, 0.56, 0.73)), smoothstep(0.2, 0.85, h));
+  c = mix(c, lin(vec3(1.0, 0.87, 0.66)) * 1.25, sd * 0.8);
+  c = mix(uFog, c, uReal); c = mix(c, mix(lin(vec3(0.72, 0.76, 0.8)), lin(vec3(0.55, 0.6, 0.66)), smoothstep(0.0, 0.8, h)), uRain * 0.85);
+  return mix(c, mix(lin(vec3(0.09, 0.12, 0.2)), lin(vec3(0.02, 0.035, 0.09)), smoothstep(0.0, 0.5, h)), uNight);
+}
+vec3 toScreen(vec3 p){ vec4 q = projectionMatrix * viewMatrix * vec4(p, 1.0); return vec3(q.xy / q.w * 0.5 + 0.5, q.w); }     // where a point falls in the picture, and how deep
+vec3 fromScreen(vec2 uv, float d){ vec2 n = uv * 2.0 - 1.0; vec3 v = vec3((n.x + projectionMatrix[2][0]) / projectionMatrix[0][0], (n.y + projectionMatrix[2][1]) / projectionMatrix[1][1], -1.0) * d; return cameraPosition + v * mat3(viewMatrix); }
+// follow a ray through the picture: rgb of what it meets, a = how sure
+vec4 mirror(vec3 p, vec3 d){
+  float j = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))), t = 0.12 + 0.2 * j, dt = 0.32, last = 0.0;
+  for (int i = 0; i < 14; i++) {
+    vec3 q = toScreen(p + d * t);
+    if (q.z < 0.1 || q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) break;
+    float sd = abs(texture2D(tBackND, q.xy).a);
+    if (q.z > sd + 0.02 && q.z - sd < dt * 1.6 + 0.4) {
+      float lo = last, hi = t; for (int k = 0; k < 5; k++) { float m = (lo + hi) * 0.5; vec3 e = toScreen(p + d * m); if (e.z > abs(texture2D(tBackND, e.xy).a) + 0.02) hi = m; else lo = m; }
+      vec3 e = toScreen(p + d * hi); vec2 f = smoothstep(vec2(0.0), vec2(0.08), e.xy) * smoothstep(vec2(0.0), vec2(0.08), 1.0 - e.xy);
+      return vec4(min(texture2D(tBack, e.xy).rgb, vec3(3.0)), f.x * f.y);
+    }
+    last = t; t += dt; dt *= 1.42;
+  }
+  return vec4(0.0);
+}
+`;
+
+// ── the creek ──
+const creekMat = () => mat(`attribute vec4 flow; attribute vec4 dir;
 varying vec3 vW; varying vec4 vF; varying vec4 vD;
-void main(){ vF = flow; vD = dir; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`, `
+void main(){ vF = flow; vD = dir; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`, SEE + `
 varying vec4 vF;   // metres downstream, metres across, half its width, metres to the lip
 varying vec4 vD;   // the way it flows (x, z), the banks' height over it, how dark it is (the culvert)
+// one train of ripples: how fine, which way it heads (0 = downstream), how fast it rides on the current. Its slope: across, along
+vec2 train(vec2 p, float k, float turn, float speed, float off){
+  float c = cos(turn), s = sin(turn); mat2 m = mat2(c, -s, s, c);
+  vec2 q = m * p; q.y -= uT * speed; return (texture2D(uN, q * vec2(k * 0.8, k) + off).yz - 0.5) * m;
+}
 void main(){
-  float s = vF.x, a = vF.y, lip = vF.w;
+  float s = vF.x, a = vF.y, lip = max(vF.w, 0.0);
   vec2 D = normalize(vD.xy), X = vec2(-D.y, D.x);
   if (uPixel > 0.5) { s = floor(s * 8.0) / 8.0; a = floor(a * 8.0) / 8.0; }
-  float far = distance(cameraPosition, vW), calm = 1.0 / (1.0 + far * 0.02);
-  float rush = ${pool ? '0.0' : 'exp(-max(lip, 0.0) / 7.0)'};
-  // the current: two layers of ripples at their own speeds, stretched along it, and a slower swell
-  float sp = ${pool ? '0.0' : '1.0'};
-  vec4 n1 = texture2D(uN, vec2(a * 0.23 + ${pool ? 'uT * 0.021' : '0.0'}, s * 0.11 - uT * ${pool ? '0.017' : '0.135'}));
-  vec4 n2 = texture2D(uN, vec2(a * 0.41 + 0.37 - ${pool ? 'uT * 0.03' : '0.0'}, s * 0.21 - uT * ${pool ? '-0.022' : '0.19'} + n1.r * 0.12));
-  vec4 n3 = texture2D(uN, vec2(a * 0.06 + uT * 0.006, s * 0.045 - uT * ${pool ? '0.004' : '0.03'}));
-  vec2 sl = (n1.yz - 0.5) * 0.9 + (n2.yz - 0.5) * 0.8 + (n3.yz - 0.5) * 0.7;      // slopes: across, along
-  vec4 n4 = texture2D(uN, vec2(a * 1.3 + n1.g * 0.1, s * 0.75 - uT * ${pool ? '0.03' : '0.8'}));                // fine ripples, close to
-  sl += (n4.yz - 0.5) * 0.7 * smoothstep(16.0, 3.0, far);
-  sl *= mix(0.42, 0.75, rush) * (0.45 + 0.55 * calm);
+  float far = distance(cameraPosition, vW), rush = exp(-lip / 5.0), edge = vF.z - abs(a);
+  // the current: 0.75 m a second, faster to the lip, slower along the sides; ripples cross it both ways, thrown off the banks
+  vec2 p = vec2(a, s - uT * 0.75);
+  float gust = texture2D(uN, p * vec2(0.07, 0.035)).r;                               // rougher here, smoother there
+  vec2 sl = train(p, 0.16, 0.25, 0.10, 0.0) * 0.55 + train(p, 0.42, 0.95, 0.24, 0.37) * 0.42 + train(p, 0.47, -0.85, 0.22, 0.71) * 0.42;
+  sl += train(p, 1.25, 0.35, 0.3, 0.13) * 0.34 * smoothstep(45.0, 8.0, far) + train(p, 2.9, -0.5, 0.34, 0.53) * 0.26 * smoothstep(14.0, 2.5, far);
+  sl *= mix(0.42, 1.0, smoothstep(0.38, 0.62, gust)) * (0.62 + rush * 0.9);
+  sl.y += rush * (texture2D(uN, vec2(a * 0.5, s * 0.05 - uT * 0.03)).z - 0.5) * 0.9;  // long smooth furrows where it draws down to go over
   // rings round you as you wade
   float md = distance(vW.xz, uMe.xz), ring = sin(md * 8.0 - uT * 9.0) * exp(-md * 0.9) * uMe.w * smoothstep(0.1, 0.5, md);
-  vec2 away = (vW.xz - uMe.xz) / max(md, 0.05);
-  vec2 g = X * sl.x + D * sl.y + away * ring * 0.55;
+  vec2 g = X * sl.x + D * sl.y + (vW.xz - uMe.xz) / max(md, 0.05) * ring * 0.45;
+  vec3 V = normalize(cameraPosition - vW), N = normalize(vec3(-g.x, 1.0, -g.y));
+  float nv = max(dot(N, V), 0.02), F = 0.02 + 0.98 * pow(1.0 - nv, 5.0) * mix(1.0, 0.72, smoothstep(4.0, 50.0, far));
+
+  // through it
+  vec3 T = refract(-V, N, 0.75), bed = vec3(0.16, 0.17, 0.13) * (shadeK() + sunK() * 0.4) * 2.0; float deep = 0.45, shore = 1.0;
+  if (uGrab > 0.5) {
+    vec2 uv = gl_FragCoord.xy / uRes; float me = toScreen(vW).z, sd = abs(texture2D(tBackND, uv).a);
+    deep = clamp(vW.y - fromScreen(uv, sd).y, 0.0, 0.7); shore = smoothstep(0.0, 0.035, deep);
+    vec2 u2 = toScreen(vW + T * deep / max(-T.y, 0.3)).xy; float s2 = abs(texture2D(tBackND, u2).a);
+    if (s2 > me - 0.03 && u2.y > 0.0 && u2.y < 1.0 && u2.x > 0.0 && u2.x < 1.0) { uv = u2; sd = s2; }
+    vec3 B = fromScreen(uv, sd); deep = clamp(vW.y - B.y, 0.0, 0.7); bed = min(texture2D(tBack, uv).rgb, vec3(3.0));
+    float sunlit = smoothstep(0.16, 0.42, lum(bed)) * (1.0 - uNight) * (1.0 - uRain);
+    // silt lying on the concrete, combed along by the current
+    float silt = texture2D(uN, vec2(dot(B.xz, X) * 0.31, dot(B.xz, D) * 0.07)).r * 0.6 + texture2D(uN, B.xz * 0.45).a * 0.4;
+    bed = mix(bed, vec3(0.2, 0.21, 0.18) * (shadeK() + sunK() * 0.5), smoothstep(0.55, 0.69, deep)); deep = min(deep, 0.5);   // past the end of the bed: only water there
+    bed *= mix(vec3(1.02, 0.94, 0.88), vec3(0.62, 0.52, 0.40), smoothstep(0.4, 0.62, silt) * smoothstep(0.05, 0.4, deep));
+    // the sun, gathered into a web by the ripples overhead
+    vec2 b1 = vec2(dot(B.xz, X), dot(B.xz, D) - uT * 0.5);
+    float w1 = texture2D(uN, b1 * vec2(0.42, 0.3) + vec2(uT * 0.02, 0.0)).r, w2 = texture2D(uN, b1.yx * vec2(0.27, 0.4) + vec2(0.3, uT * 0.03)).r;
+    float web = pow(max(1.0 - abs(w1 - w2) * 6.0, 0.0), 3.0);
+    bed *= 1.0 + (web * 2.4 - 0.35) * sunlit * smoothstep(0.02, 0.25, deep) * smoothstep(60.0, 15.0, far);
+  }
+  float path = deep / max(-T.y, 0.35) + deep * 1.2;                                   // (the light came down through it as well)
+  vec3 clear = exp(-path * vec3(0.85, 0.48, 0.62)), own = vec3(0.06, 0.085, 0.066) * (shadeK() + sunK() * 0.35);
+  vec3 col = bed * clear + own * (1.0 - clear);
+
+  // off it
+  vec3 Q = reflect(-V, N); Q.y = abs(Q.y) + 0.004; Q = normalize(Q);
+  vec3 refl = sky(Q); float across = dot(Q.xz, X), room = vF.z + vD.z * 1.75 - a * sign(across), blocked = 0.0;
+  // (the bank on the ray's way, for when it lies outside the picture)
+  float hits = (1.0 - smoothstep(vD.z * 0.75, vD.z * 1.15, Q.y / max(abs(across), 0.02) * room)) * smoothstep(0.02, 0.12, abs(across));
+  float sunny = max(dot(normalize(vec3(-sign(across) * X.x, 1.75, -sign(across) * X.y)), uSun), 0.0);
+  refl = mix(refl, vec3(0.5, 0.49, 0.46) * (shadeK() * 0.9 + sunK() * sunny * 0.6), hits); blocked = hits;
+  if (uGrab > 0.5 && F > 0.045) { vec4 m = mirror(vW, Q); refl = mix(refl, m.rgb, m.a); blocked = max(blocked, m.a); }
+  float open = uGrab > 0.5 ? 1.0 : mix(0.62, 1.0, F);
+  col = mix(col, refl, F);
+  // the sun itself, broken up on the ripples
+  col += sunK() * vec3(7.0, 6.0, 4.6) * pow(max(dot(Q, uSun), 0.0), mix(900.0, 260.0, smoothstep(5.0, 60.0, far))) * (1.0 - blocked) * (1.0 - uNight * 0.8);
+
+  // froth: a broken thread along the edge, a few flecks riding the current, and more where it is about to go over
+  float f1 = texture2D(uN, p * vec2(0.9, 0.5)).a, f2 = texture2D(uN, p * vec2(2.3, 1.6) + 0.4).a, fr = f1 * 0.55 + f2 * 0.45;
+  float line = texture2D(uN, vec2(a * 0.35 + gust * 0.8, (s - uT * 0.75) * 0.045)).r;
+  float foam = smoothstep(0.10 + gust * 0.10, 0.0, edge) * smoothstep(0.46, 0.6, fr) * 0.55 + smoothstep(0.64, 0.8, line) * smoothstep(0.5, 0.72, fr) * 0.5;
+  foam += smoothstep(3.5, 0.2, lip) * smoothstep(0.60, 0.74, texture2D(uN, vec2(a * 0.8, s * 0.07 - uT * 0.10)).r * 0.6 + fr * 0.5) * 0.7;
+  foam += (smoothstep(0.35, 0.9, ring) * 0.6 + smoothstep(0.5, 0.2, md) * uMe.w * 0.9) * smoothstep(0.42, 0.58, fr);
+  foam = clamp(foam, 0.0, 0.9);
+  col = mix(col, vec3(0.86, 0.9, 0.88) * (shadeK() + sunK() * smoothstep(0.14, 0.4, lum(bed)) * 0.5), foam);
+  col *= 1.0 - vD.w * 0.88;
+  finish(col, max(max(open, foam), vD.w * 0.8) * shore);
+}`, { depthWrite: true });       // (or the falls beyond the lip would paint over it)
+// The band of concrete just over the water that never dries: darker, a little green at the very edge.
+const wetMat = () => mat(`attribute vec4 flow;
+varying vec3 vW; varying vec4 vF;
+void main(){ vF = flow; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`, `
+varying vec4 vF;   // metres downstream, metres over the water, which bank
+void main(){
+  float n = texture2D(uN, vec2(vF.x * 0.05, vF.z * 0.3)).r * 0.8 + texture2D(uN, vec2(vF.x * 0.11, vF.y * 0.9 + vF.z)).a * 0.2, lap = sin(uT * 0.9 + vF.x * 0.7) * 0.012;
+  float h = vF.y + lap, top = 0.05 + n * 0.3, wet = 1.0 - smoothstep(top * 0.45, top, h);
+  float slime = 1.0 - smoothstep(0.0, 0.03 + n * 0.12, h);
+  finish(mix(vec3(0.035, 0.033, 0.028), vec3(0.03, 0.04, 0.012), slime) * lightK(), wet * 0.42 + slime * 0.28);
+}`, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+
+// ── the pool, from above ──
+const poolMat = () => mat(`attribute vec4 flow;
+varying vec3 vW; varying vec4 vF;
+void main(){ vF = flow; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`, `
+varying vec4 vF;
+void main(){
+  float s = vF.x, a = vF.y;
+  if (uPixel > 0.5) { s = floor(s * 8.0) / 8.0; a = floor(a * 8.0) / 8.0; }
+  float far = distance(cameraPosition, vW), calm = 1.0 / (1.0 + far * 0.02);
+  vec4 n1 = texture2D(uN, vec2(a * 0.23 + uT * 0.021, s * 0.11 - uT * 0.017)), n2 = texture2D(uN, vec2(a * 0.41 + 0.37 - uT * 0.03, s * 0.21 + uT * 0.022 + n1.r * 0.12)), n3 = texture2D(uN, vec2(a * 0.06 + uT * 0.006, s * 0.045 - uT * 0.004));
+  vec2 sl = (n1.yz - 0.5) * 0.9 + (n2.yz - 0.5) * 0.8 + (n3.yz - 0.5) * 0.7;
+  sl += (texture2D(uN, vec2(a * 1.3 + n1.g * 0.1, s * 0.75 - uT * 0.03)).yz - 0.5) * 0.7 * smoothstep(16.0, 3.0, far);
+  sl *= 0.42 * (0.45 + 0.55 * calm);
+  float md = distance(vW.xz, uMe.xz), ring = sin(md * 8.0 - uT * 9.0) * exp(-md * 0.9) * uMe.w * smoothstep(0.1, 0.5, md);
+  vec2 g = vec2(sl.y, sl.x) + (vW.xz - uMe.xz) / max(md, 0.05) * ring * 0.55;
   vec3 N = normalize(vec3(-g.x, 1.0, -g.y)), V = normalize(cameraPosition - vW);
   if (V.y < 0.0) N = -N;
   float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
-  // what it mirrors: the sky, or the bank if the ray meets it first
   vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.02;
-  vec3 hor = uFog, zen = mix(vec3(0.02, 0.035, 0.09), vec3(0.42, 0.6, 0.78), uDay);
-  vec3 refl = mix(hor, zen, smoothstep(0.0, 0.75, R.y));
-  float across = dot(R.xz, X), bankH = vD.z, slope = ${pool ? '0.0' : '1.75'};
-  float room = vF.z + bankH * slope - a * sign(across);
-  float hits = 1.0 - smoothstep(bankH * 0.6, bankH * 1.5, R.y / max(abs(across), 0.02) * room);
-  hits *= smoothstep(0.03, 0.3, abs(across));
-  refl = mix(refl, mix(vec3(0.33, 0.33, 0.27), vec3(0.2, 0.26, 0.12), n3.r) * lightK(), hits * ${pool ? '0.0' : '0.85'});
-  // its own colour: clear and green-brown over the bed, more of it where you look along it
-  vec3 body = ${pool ? 'vec3(0.03, 0.42, 0.55)' : 'mix(vec3(0.015, 0.2, 0.2), vec3(0.05, 0.3, 0.26), n3.r)'} * lightK();
-  vec3 col = mix(body, refl, clamp(F * 1.15, 0.0, 1.0));
-  float alpha = mix(${pool ? '0.42' : '0.5'}, 0.98, F);
-  ${pool ? `// light through the ripples, wandering over the floor
+  vec3 refl = mix(uFog, mix(vec3(0.02, 0.035, 0.09), vec3(0.42, 0.6, 0.78), uDay), smoothstep(0.0, 0.75, R.y));
+  vec3 col = mix(vec3(0.03, 0.42, 0.55) * lightK(), refl, clamp(F * 1.15, 0.0, 1.0));
+  float alpha = mix(0.42, 0.98, F);
+  // light through the ripples, wandering over the floor
   float w1 = texture2D(uN, vW.xz * 0.16 + uT * 0.02).a, w2 = texture2D(uN, vW.zx * 0.19 - uT * 0.017).a;
-  float web = smoothstep(0.06, 0.0, abs(w1 - w2)) * (1.0 - F); col += vec3(0.5, 0.7, 0.7) * web * 0.5 * uDay; alpha += web * 0.16 * uDay;` : ''}
-  // froth: along the edges, in strings down the current, thick where it speeds up to go over
-  float edge = vF.z - abs(a), fr = n2.a * 0.6 + n1.a * 0.4;
-  float foam = ${pool ? '0.0' : `smoothstep(0.34 + n3.r * 0.3, 0.0, edge) * smoothstep(0.4, 0.62, fr + 0.06)
-    + smoothstep(0.62, 0.74, texture2D(uN, vec2(a * 0.5 + n3.r * 0.6, s * 0.06 - uT * 0.075)).r) * smoothstep(0.42, 0.6, n2.a) * 0.5
-    + rush * smoothstep(0.62 - rush * 0.3, 0.8 - rush * 0.25, texture2D(uN, vec2(a * 0.35, s * 0.05 - uT * 0.11)).r * 0.65 + fr * 0.42)`};
-  foam += smoothstep(0.35, 0.9, ring) * 0.7 + smoothstep(0.55, 0.2, md) * uMe.w * smoothstep(0.4, 0.6, fr) * 0.8;
-  foam = clamp(foam, 0.0, 1.0);
+  float web = smoothstep(0.06, 0.0, abs(w1 - w2)) * (1.0 - F); col += vec3(0.5, 0.7, 0.7) * web * 0.5 * uDay; alpha += web * 0.16 * uDay;
+  float foam = clamp(smoothstep(0.35, 0.9, ring) * 0.7 + smoothstep(0.55, 0.2, md) * uMe.w * smoothstep(0.4, 0.6, n2.a * 0.6 + n1.a * 0.4) * 0.8, 0.0, 1.0);
   col = mix(col, vec3(0.93, 0.97, 0.95) * lightK(), foam * 0.85); alpha = mix(alpha, 0.95, foam);
-  // the sun on the ripples
-  float gl = pow(max(dot(R, uSun), 0.0), 220.0) * (1.0 - vD.w);
-  col += mix(vec3(0.25, 0.32, 0.5), vec3(1.6, 1.35, 1.0), uDay) * gl * (1.0 - foam);
-  col *= 1.0 - vD.w * 0.88;
-  finish(col, max(alpha, vD.w * 0.8));
+  col += mix(vec3(0.25, 0.32, 0.5), vec3(1.6, 1.35, 1.0), uDay) * pow(max(dot(R, uSun), 0.0), 220.0) * (1.0 - foam);
+  finish(col, alpha);
 }`);
 
 // ── the falls: k = metres across (-half..half), when it left the lip, which sheet ──
 const G = 9.8, T_END = 5.6;
 const drop = (t) => (t < 2.6 ? 0.5 * G * t * t : 0.5 * G * 2.6 * 2.6 + G * 2.6 * (t - 2.6));     // (the air holds it back after a while)
-const fallMat = (solid) => mat(`attribute vec4 k; attribute vec4 dir; uniform float uT;
-varying vec3 vW; varying vec4 vK; varying float vHalf;
+const fallMat = (first) => mat(`attribute vec4 k; attribute vec4 dir; uniform float uT;
+varying vec3 vW; varying vec4 vK; varying vec3 vOut;
 void main(){
-  vK = k; vHalf = dir.w; vec3 p = position;
-  float t = k.y;                                             // it sways and billows more the longer it has fallen
-  float w = sin(k.x * 1.3 + t * 5.0 - uT * 5.0 + k.z * 2.0) * 0.12 + sin(k.x * 0.6 - t * 3.1 + uT * 3.1) * 0.22;
-  p.xz += dir.xy * w * t; p.xz += vec2(-dir.y, dir.x) * sin(t * 2.3 - uT * 2.3 + k.z * 3.0) * 0.12 * t * t;
+  vK = k; vec3 p = position; float t = k.y, L = k.z;          // it sways and billows more the longer it has fallen
+  vec2 X = vec2(-dir.y, dir.x); vOut = vec3(dir.x, 0.0, dir.y);
+  float w = sin(k.x * 1.3 + t * 5.0 - uT * 5.0 + L * 2.0) * 0.10 + sin(k.x * 0.6 - t * 3.1 + uT * 3.1 + L) * 0.2;
+  p.xz += dir.xy * w * t + X * sin(t * 2.3 - uT * 2.3 + L * 3.0) * 0.12 * t * t;
   vW = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-}`, `
-varying vec4 vK; varying float vHalf;
+}`, SEE + `
+varying vec4 vK; varying vec3 vOut;
 void main(){
   float a = vK.x, t = vK.y, L = vK.z, fall = clamp(t / ${T_END.toFixed(1)}, 0.0, 1.0);
   if (uPixel > 0.5) { a = floor(a * 6.0) / 6.0; t = floor(t * 14.0) / 14.0; }
-  // the pattern is carried by the water: a point on it is where it left the lip, and when
-  float born = t - uT;
-  vec4 A = texture2D(uN, vec2(a * 0.11 + L * 0.37, born * 0.23)), B = texture2D(uN, vec2(a * 0.31 + L * 0.61 + A.r * 0.05, born * 0.55));
-  float strand = texture2D(uN, vec2(a * 0.45 + A.g * 0.1 + L * 0.2, born * 0.1 + t * 0.05)).r;
-  float body = A.r * 0.4 + strand * 0.45 + B.a * 0.25;
-  float edge = abs(vK.w);
-  // whole at the lip, torn into strands as it falls, gone to spray at the bottom
-  float need = mix(-0.15 + L * 0.42, 0.5 + L * 0.08, smoothstep(0.0, 0.55, fall)) + smoothstep(0.55, 1.0, fall) * 0.34 + pow(edge, 5.0) * 0.32;
-  float cover = smoothstep(need, need + 0.13, body);
-  if (cover < ${solid ? '0.5' : '0.02'}) discard;
-  float white = clamp(smoothstep(0.36, 0.7, B.a * 0.5 + strand * 0.55 + fall * 0.35) + L * 0.25 + smoothstep(0.0, 0.5, t) * 0.2, 0.0, 1.0);
-  vec3 col = mix(vec3(0.16, 0.42, 0.42), vec3(0.95, 0.98, 0.98), white);
-  col = mix(col, vec3(0.55, 0.74, 0.8), smoothstep(0.55, 0.35, strand) * 0.55);           // blue in its folds
-  col *= lightK() * (0.86 + 0.28 * A.r);
-  finish(col, ${solid ? '1.0' : 'cover * mix(0.96, 0.6, fall) * (1.0 - smoothstep(0.86, 1.0, fall))'});
-  ${solid ? 'gNormalDepth = vec4(0.5, 0.5, 1.0, 4000.0);   // (like a cloud: whatever is behind it draws no outline through it)' : ''}
-}`, solid ? { transparent: false, depthWrite: true } : {});
+  // the pattern is carried by the water: a point on it is where it left the lip, and when. So every strand is drawn out
+  // longer and longer as it speeds up, the way falling water really is.
+  float b = t - uT; vec2 o = vec2(L * 0.37, L * 0.61);
+  float warp = texture2D(uN, vec2(a * 0.13, b * 0.16) + o).r - 0.5;
+  vec4 big = texture2D(uN, vec2(a * 0.22 + warp * 0.12, b * 0.30) + o), mid = texture2D(uN, vec2(a * 0.75 + warp * 0.3, b * 0.42) + o.yx), fine = texture2D(uN, vec2(a * 1.9 + warp * 0.5, b * 0.8) + o * 2.0);
+  float thread = texture2D(uN, vec2(a * 2.6 + warp, b * 0.13 + t * 0.02) + o).r;            // the long hair of it
+  float body = big.r * 0.42 + mid.r * 0.33 + fine.a * 0.13 + thread * 0.12, e = abs(vK.w);
+  // whole at the lip, torn into strands as it falls, only drops and mist at the bottom
+  float need = mix(${first ? '0.05' : '0.40 + L * 0.03'}, 0.55 + L * 0.015, smoothstep(0.02, 0.42, fall)) + smoothstep(0.42, 1.0, fall) * 0.17 + pow(e, 6.0) * mix(0.1, 0.3, fall);
+  float cover = smoothstep(need, need + mix(0.05, 0.13, fall), body);
+  if (cover < 0.015) discard;
+  // glass at the lip, white once the air is in it
+  float air = clamp(smoothstep(0.06, 0.75, t + (body - 0.5) * 1.5) + smoothstep(0.55, 0.68, mid.r) * smoothstep(0.0, 0.2, t) * 0.5 + L * 0.15, 0.0, 1.0);
+  vec3 X = vec3(-vOut.z, 0.0, vOut.x), V = normalize(cameraPosition - vW);
+  float sx = (big.g - 0.5) * 1.5 + (mid.g - 0.5) * 1.7 + (fine.g - 0.5) * 1.0;
+  vec3 N = normalize(vOut + X * sx * -1.6 + vec3(0.0, 0.35 + (mid.b - 0.5) * 1.6, 0.0)); if (dot(vOut, V) < 0.0) N = reflect(N, vOut);
+  // white water: lit where a fold faces the sun, glowing a little where the sun is behind it, blue-grey down in the folds
+  float d = dot(N, uSun), hollow = smoothstep(need - 0.02, need + 0.22, body) * 0.55 + smoothstep(0.36, 0.62, mid.r) * 0.45;
+  vec3 white = vec3(0.88, 0.93, 0.95) * (shadeK() * mix(vec3(0.72, 0.84, 0.92), vec3(1.6, 1.58, 1.52), hollow) + sunK() * (max(d, 0.0) * 0.95 + max(-dot(vOut, uSun), 0.0) * 0.18 + 0.10) * mix(0.45, 1.0, hollow));
+  // clear water: what's behind it, bent and tinted, with the sky on it
+  float F = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 5.0); vec3 Q = reflect(-V, N);
+  vec3 glass = vec3(0.10, 0.17, 0.15) * (shadeK() * 1.6 + sunK() * 0.4);
+  if (uGrab > 0.5) glass = mix(glass, min(texture2D(tBack, clamp(gl_FragCoord.xy / uRes + vec2(sx, mid.b - 0.5) * 0.02, 0.001, 0.999)).rgb, vec3(2.0)) * vec3(0.55, 0.75, 0.68), 0.65);
+  glass = mix(glass, sky(vec3(Q.x, abs(Q.y), Q.z)), F * 0.8) + sunK() * 2.5 * pow(max(dot(Q, uSun), 0.0), 90.0) * (1.0 - uNight);
+  finish(mix(glass, white, air), cover * mix(0.97, 0.7, smoothstep(0.1, 0.8, fall)) * (1.0 - smoothstep(0.80, 1.0, fall)));
+  ${first ? 'if (cover > 0.6 && fall < 0.5) gNormalDepth = vec4(0.5, 0.5, 1.0, 4000.0) * cover;' : ''}
+}`);
+// drops torn off it (k.w < 0.72: small, streaked along their fall) and the mist lower down (soft, wide)
 const sprayMat = () => mat(`attribute vec4 k; attribute vec4 dir; uniform float uT, uScale;
-varying vec3 vW; varying float vA;
+varying vec3 vW; varying vec3 vA;
 void main(){
-  float life = fract(k.x + uT / ${(T_END * 1.15).toFixed(2)}), t = life * ${(T_END * 1.15).toFixed(2)};
-  float d = t < 2.2 ? 4.4 * t * t : 21.3 + 19.4 * (t - 2.2);
+  bool mist = k.w > 0.72; float span = ${(T_END * 1.1).toFixed(2)}, life = fract(k.x + uT / span), t = life * span;
+  float d = t < 2.4 ? 4.7 * t * t : 27.1 + 22.6 * (t - 2.4), v = min(9.4 * t, 22.6);
+  if (mist) d *= 0.86;
   vec2 X = vec2(-dir.y, dir.x);
   vec3 p = position; p.y -= d;
-  p.xz += dir.xy * (0.2 + 2.9 * t + k.z * (0.3 + t * 0.9)) + X * k.y * (dir.w * (1.0 + t * 0.12) + t * 0.5) + X * sin(uT * 0.7 + k.w * 20.0) * t * 0.25;
-  vW = p; vec4 mv = viewMatrix * vec4(p, 1.0);
-  gl_Position = projectionMatrix * mv;
-  float size = mix(0.25, 4.6, life) * (0.6 + k.w);
-  gl_PointSize = min(size * uScale / max(-mv.z, 0.5), 260.0);
-  vA = smoothstep(0.0, 0.06, life) * (1.0 - smoothstep(0.55, 1.0, life)) * mix(0.3, 0.12, smoothstep(0.0, 0.4, life));
-}`, `
-varying float vA;
-void main(){ vec2 q = gl_PointCoord - 0.5; float r = 1.0 - smoothstep(0.05, 0.5, length(q)); finish(vec3(0.95, 0.98, 1.0) * lightK(), vA * r); }`);
+  p.xz += dir.xy * ((2.5 + k.z * 0.9) * t + 0.1) + X * k.y * (dir.w * (0.98 + t * 0.14) + t * (mist ? 0.7 : 0.35)) + X * sin(uT * 0.7 + k.w * 90.0) * t * 0.2;
+  vW = p; vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
+  float r = fract(k.w * 37.0), size = mist ? mix(1.2, 6.5, life) * (0.6 + r) : (0.035 + 0.09 * r * r) * (1.0 + v * 0.09);
+  gl_PointSize = clamp(size * uScale / max(-mv.z, 0.5), 1.0, 240.0);
+  vA = mist ? vec3(smoothstep(0.22, 0.45, life) * (1.0 - smoothstep(0.6, 1.0, life)) * 0.075, 0.0, 1.0)
+            : vec3(smoothstep(0.03, 0.12, life) * (1.0 - smoothstep(0.7, 1.0, life)) * 0.6, 1.0 + v * 0.16, r);
+}`, SEE + `
+varying vec3 vA;
+void main(){
+  vec2 q = (gl_PointCoord - 0.5) * 2.0; if (vA.y > 0.0) q.x *= vA.y;
+  float r = vA.y > 0.0 ? 1.0 - smoothstep(0.35, 1.0, length(q)) : pow(max(1.0 - length(q), 0.0), 1.5);
+  finish(vec3(0.9, 0.94, 0.96) * (shadeK() * 1.2 + sunK() * (0.35 + 0.4 * vA.z)), vA.x * r);
+}`);
 
 // A strip mesh from rows of points; attrs: name → rows of values, one per point.
 function grid(rows, attrs) {
@@ -222,8 +361,8 @@ function grid(rows, attrs) {
 export function buildWater(root) {
   const scene = new THREE.Group(); scene.userData.noHero = true; root.add(scene);
   U.uN.value = noiseTex();
-  const put = (g, m, order) => { const o = new THREE.Mesh(g, m); o.renderOrder = order; scene.add(o); return o; };
-  const surf = surfaceMat(false), sheets = [fallMat(true), fallMat(false)], spray = sprayMat();
+  const put = (g, m, order) => { const o = new THREE.Mesh(g, m); o.renderOrder = order; if (order > 1) o.onBeforeRender = grab; scene.add(o); return o; };
+  const surf = creekMat(), wetBand = wetMat(), sheets = [fallMat(true), fallMat(false)], spray = sprayMat();
   const conc = (hex) => gbuffer(Object.assign(new THREE.MeshToonMaterial({ color: hex, gradientMap: TOON, side: THREE.DoubleSide }), { defines: { NO_ISLAND_CLIP: '' } }), {});
   const flat = (rows, m) => {            // concrete, lit by facet
     const g = grid(rows, {}).toNonIndexed(); g.computeVertexNormals();
@@ -261,6 +400,16 @@ export function buildWater(root) {
       rows.push(row); fl.push(f); dr.push(d);
     });
     put(grid(rows, { flow: fl, dir: dr }), surf, 2);
+    // the wet band up each bank (not in the culvert)
+    for (const s of [-1, 1]) {
+      const rw = [], fw = [];
+      pts.forEach((p, i) => {
+        if (p[1] > c0 && p[1] < c1) return;
+        const [ux, uz] = dr[i][0], y = wy;
+        rw.push([-0.02, 0.2, 0.42].map((h) => { const a = s * (half + h * slope - 0.012 / slope); return [p[0] - uz * a, y + h + 0.012, p[1] + ux * a]; })); fw.push([-0.02, 0.2, 0.42].map((h) => [S_[i], h, s * 0.37 + 0.5, 0]));
+      });
+      put(grid(rw, { flow: fw }), wetBand, 1);
+    }
 
     // the spout: the channel's own concrete, carried out past the rim, with a thick underside
     const at = (u, v, y) => [S.x + dx * u + X[0] * v, y, S.z + dz * u + X[1] * v];
@@ -270,27 +419,27 @@ export function buildWater(root) {
     flat([out.map(([v, y]) => at(-3, v, y)), out.map(([v, y]) => at(far, v, y))], wall);
     // its end face and the tops of its two sides
     flat([[out[1], out[1], out[2], out[3], out[4], out[4]].map(([v, y]) => at(far, v, y)), [out[0], lipIn[0], lipIn[1], lipIn[2], lipIn[3], out[5]].map(([v, y]) => at(far, v, y))], wall);
-    for (const s of [-1, 1]) flat([[at(-0.5, s * C.top, 0), at(-0.5, s * (C.top + 0.7), 0)], [at(far, s * C.top, 0), at(far, s * (C.top + 0.7), 0)]], wall);
+    for (const s of [-1, 1]) flat([[at(-0.5, s * (C.top - 0.03), -0.02), at(-0.5, s * (C.top + 0.7), 0)], [at(far, s * (C.top - 0.03), -0.02), at(far, s * (C.top + 0.7), 0)]], wall);
 
     // the water going over
-    for (let L = 0; L < 3; L++) {
-      const g = [], k = [], d = [], n = 44, out0 = [2.5, 2.9, 3.4][L], hw = half - L * 0.12;
+    for (let L = 0; L < 4; L++) {
+      const g = [], k = [], d = [], n = 44, out0 = [2.5, 2.8, 3.15, 2.2][L], hw = half - (L % 3) * 0.08;
       for (let r = 0; r <= n; r++) {
         const t = (r / n) ** 1.25 * T_END, y = wy - 0.12 + L * 0.03 - drop(t);
         const G1 = [], K1 = [], D1 = [];
-        for (let c = 0; c <= 14; c++) {
-          const e = c / 7 - 1, v = e * hw * (1 + t * 0.13), o = far + t * out0 * (1 - 0.22 * e * e) - (r ? 0 : 0.1);
+        for (let c = 0; c <= 18; c++) {
+          const e = c / 9 - 1, v = e * hw * (1 + t * 0.13), o = far + t * out0 * (1 - 0.22 * e * e) - (r ? 0 : 0.1);
           G1.push(at(o, v, y)); K1.push([e * hw, t, L, e]); D1.push([dx, dz, 0, hw]);
         }
         g.push(G1); k.push(K1); d.push(D1);
       }
       const o = put(grid(g, { k, dir: d }), sheets[L ? 1 : 0], 3 + L); o.frustumCulled = false;
     }
-    const n = 1500, P = [], K = [], D = [];
+    const n = 4200, P = [], K = [], D = [];
     for (let i = 0; i < n; i++) { P.push(...at(far, 0, wy)); K.push(rnd(), rnd() * 2 - 1, rnd() * 2 - 1, rnd()); D.push(dx, dz, 0, half); }
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); sg.setAttribute('k', new THREE.Float32BufferAttribute(K, 4)); sg.setAttribute('dir', new THREE.Float32BufferAttribute(D, 4));
-    const pts3 = new THREE.Points(sg, spray); pts3.renderOrder = 7; pts3.frustumCulled = false; scene.add(pts3);
+    const pts3 = new THREE.Points(sg, spray); pts3.renderOrder = 8; pts3.frustumCulled = false; scene.add(pts3);
   }
 
   // ── the culvert: a plain concrete tunnel between its two mouths, so you can walk through it ──
@@ -310,9 +459,9 @@ export function buildWater(root) {
     for (const x of [px0, px1]) flat([[[x, 0, pz0], [x, F, pz0]], [[x, 0, pz1], [x, F, pz1]]], pale);
     const lane = conc('#1f5f78');
     for (let i = 0; i < 8; i++) { const z = pz0 + ((i + 0.5) * (pz1 - pz0)) / 8; flat([[[px0 + 1.8, F + 0.02, z - 0.13], [px0 + 1.8, F + 0.02, z + 0.13]], [[px1 - 1.8, F + 0.02, z - 0.13], [px1 - 1.8, F + 0.02, z + 0.13]]], lane); }
-    const f = [], d = [], rows = [[px0, pz0], [px0, pz1]].map((a, i) => [[px0, POOL.y, i ? pz1 : pz0], [px1, POOL.y, i ? pz1 : pz0]]);
-    for (const row of rows) { f.push(row.map(([x, , z]) => [x, z, 99, 99])); d.push(row.map(() => [1, 0, 0.1, 0])); }
-    put(grid(rows, { flow: f, dir: d }), surfaceMat(true), 2);
+    const f = [], rows = [[px0, pz0], [px0, pz1]].map((a, i) => [[px0, POOL.y, i ? pz1 : pz0], [px1, POOL.y, i ? pz1 : pz0]]);
+    for (const row of rows) { f.push(row.map(([x, , z]) => [x, z, 99, 99])); }
+    put(grid(rows, { flow: f }), poolMat(), 2);
   }
 
   return {
@@ -321,6 +470,7 @@ export function buildWater(root) {
       U.uT.value += dt;
       if (!env) return;
       U.uSun.value.copy(env.sun); U.uFog.value.copy(env.fog.color); U.uFogD.value = env.fog.density;
+      U.uNight.value = env.night; U.uRain.value = env.rain;
       const m = U.uMe.value; m.x = env.x; m.z = env.z; m.w += (env.splash - m.w) * Math.min(1, dt * 5);
     },
   };

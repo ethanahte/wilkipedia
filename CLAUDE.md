@@ -1259,8 +1259,14 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
       stands). None in winter or on Low.
     - `buildSolidIsland`: the rock is carved geometry (beds, ledges, gullies, boulders) with its colour worked out in world space
       (`rockMat`), no picture of rock. It's hidden while you stand on the ground (`under()`).
-    - `water.js`: creek and pool surfaces (flowing ripples, sky and bank reflections, foam, sun glints, rings round you),
-      two waterfalls (three sheets and spray), the pool basin, the tunnel. `spouts.js`: where the channel runs out over
+    - `water.js` (creek and falls redone 2026-12-24: "我们的水就像贴图"). `grab()` copies the picture (colour + depth) once a
+      frame just before the first water is drawn. The creek bends that copy through its ripples, tints it by the depth of
+      water it is seen through, lays silt and the sun's web on the bed, and mirrors what's really round it by following the
+      ray through the copy (14 steps: the dearest part, don't raise it lightly). It writes depth, or the falls beyond the lip
+      paint over it. Low and pixel style get a plain see-through surface. A wet, slightly green band runs up both banks.
+      Falls: four sheets, glassy at the lip, whitening and tearing into strands that stretch as they speed up; streaked drops and
+      mist. Froth stays sparse; keep the water green-grey and clear, never teal. The pool keeps its older shader. Whole creek in
+      view on Ethan's Mac: high ~23 ms, medium ~12, low ~7. `spouts.js`: where the channel runs out over
       the rim; `SPOUT_CUT` in island.js cuts the rim's grass and rock out of the channel. The home page's particles still
       sample a flat strip (`creek-swatch` in ground.js), removed after sampling. The creek and falls sound with the Sound toggle.
     - Check after moving things: from random spots, walking 8 ways should always get you out (2,500 spots, 0 stuck on 2026-12-24).

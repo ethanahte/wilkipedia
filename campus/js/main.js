@@ -430,7 +430,7 @@ async function boot() {
     if (camera.layers.isEnabled(0)) {
       if (controls.mode !== 'fly') indexFloors(4);          // what you can stand on, a little each frame on the way in
       const q = controls.pos, on = controls.mode === 'walk', sf = on ? waterAt(q.x, q.z, q.y) : null, wet = sf != null && q.y < sf + 0.05;
-      water.update(dt, { sun: SUN, fog: scene.fog, x: q.x, z: q.z, splash: wet ? (controls.moving ? 1 : 0.25) : 0 });
+      water.update(dt, { sun: SUN, fog: scene.fog, x: q.x, z: q.z, splash: wet ? (controls.moving ? 1 : 0.25) : 0, night: env.night ? 1 : 0, rain: env.rain ? 1 : 0 });
     }
     PT.uScale.value = post.h * post.dpr / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
     // the air the particles sit in: the cursor stirs it, then it settles

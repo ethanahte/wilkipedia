@@ -39,9 +39,10 @@ varying vec3 vIslandW;
 bool inPool(vec2 p) { return p.x > ${px0} && p.x < ${px1} && p.y > ${pz0} && p.y < ${pz1}; }
 #ifdef SPOUT_CUT
 // inside the creek's channel where it runs out over the rim: the rim's grass and rock leave it open
+// (and a hand's breadth of the concrete, so no grass shows through the face of it)
 bool inSpout(vec3 p) {
 ${SPOUTS.map((s) => `  { vec2 q = p.xz - vec2(${s.x.toFixed(2)}, ${s.z.toFixed(2)}); float v = abs(dot(q, vec2(${(-s.dz).toFixed(4)}, ${s.dx.toFixed(4)}))), y = p.y + ${s.C.depth.toFixed(2)};
-    if (abs(dot(q, vec2(${s.dx.toFixed(4)}, ${s.dz.toFixed(4)}))) < 14.0 && y > -0.03 && v < ${s.C.bottom.toFixed(2)} + y * ${((s.C.top - s.C.bottom) / s.C.depth).toFixed(4)}) return true; }`).join('\n')}
+    if (abs(dot(q, vec2(${s.dx.toFixed(4)}, ${s.dz.toFixed(4)}))) < 14.0 && y > -0.12 && v < ${(s.C.bottom + 0.12).toFixed(2)} + y * ${((s.C.top - s.C.bottom) / s.C.depth).toFixed(4)}) return true; }`).join('\n')}
   return false;
 }
 #endif
