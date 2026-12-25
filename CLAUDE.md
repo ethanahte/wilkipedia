@@ -984,7 +984,7 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
         (`COURT.step`, x -41) and carries a bottle filler and the WHS glass
         entrance with a storefront at the east end. The walk's roof reaches
         back over the step. B's glass doors close
-        the walk's west end. The walk has round grey posts and lights, and
+        the walk's west end. The walk has grey H-section steel posts and lights, and
         runs on over the gate. The walk's roof reaches past the office by
         the main entrance, so its front corner there has its own post.
       - The black steel fence (`steelFence()`, `COURT.fence`) is an L
@@ -1316,7 +1316,7 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
       casters are double-sided, or light leaks in a saw-tooth where a roof meets a wall.
     - Frame time on Ethan's Mac: high ~17 ms, medium ~9, low ~4. The automatic step-down covers slower computers.
   - **B and R, close up** (same day: "按照片做窗框、百叶和接缝的凹凸，墙面保持光滑"). The helpers near the top of buildings.js, used
-    while `DEEP` is on (B, its entry block, R, the cafeteria's quad side); other buildings keep the flat kit windows until their turn.
+    while `DEEP` is on (B, its entry block, R, the cafeteria's quad side, the front office); other buildings keep the flat kit windows until their turn.
     - `courses()` lays precast panels with real joints between them: 3 cm deep (`G`), dark at the back, a sloping lower lip that
       catches the sun (IMG_2347). `RY` / `RYG` are the heights R's joints run at. At a corner one skin's panels run on past the
       other (`rSkin`'s `face`), so the joints go round it. Never draw joints as raised strips again on these two.
@@ -1331,6 +1331,16 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     - The walkway (landmarks.js) has a gutter with joint covers, a downpipe with a kicked foot at every third post, and under the soffit a
       pipe on clips, plaster joints and vent grilles. `ROOM_SIGNS` (MULTI-USE D-103, SNACK BAR D-122) holds only words read off the photos.
     - Its other faces (north, east) still have the flat kit windows.
+  - **The front office, close up** (same day: "行政楼入口、磨砂玻璃和旗杆那边，不动其他楼"; IMG_2395–2397, 2400–2404).
+    - `frostFront()` (buildings.js) is its glass on both fronts: white knee panels, frosted film in bands with clear lines between, a
+      heavier-framed pane on top; 'w' is the WHS bay. `OFFICE_SIGNS` tells landmarks.js where to letter it. The film must stand 3 cm
+      off the glass, or it vanishes from a distance.
+    - Outside (landmarks.js): `raised()` letters for ADMINISTRATION, metal coping with joint covers, river stones set one by one in the
+      corner panel, the corner shrub and the black stone (its words aren't legible in the photo, so it's blank), `concBed()` for the
+      raised bed (rim, sunk soil, steel clips), `boulder()`, `agapanthus()`, saw cuts in the paving.
+    - The three palms are queen palms (`queenPalm()` in nature.js: feather fronds, seed bunches), not the fan palms used elsewhere.
+    - The flag's round bed is flush with the paving, not raised: `clipped()` shrubs, green with gold patches, tree roses, yellow slabs.
+    - The covered walk's posts are H-section steel, not round, with an inner row where the wall steps back (IMG_2396, 2397).
   - **The quad's ground, close up** (Ethan 2026-12-24: first a sample round the cedar, then "铺到整个广场… 不动其他楼"). Everything in it is
     from his photos (IMG_2330–2340, 2349–2352, 2366, 2386). The quad really is flat: only the beds and the two lawns have relief.
     - Light: `campus/light/summer.bin` / `winter.bin` (325 KB each, one is fetched), the sky and bounced light at 65 × 52 × 8 points, read

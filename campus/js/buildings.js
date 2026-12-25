@@ -397,7 +397,7 @@ function sconce(W, e, t, y, off = 0) {
 }
 
 // A wall face with outward normal (nx, nz) between two points; t runs as edges() would.
-function rWall(ax, az, bx, bz, nx, nz) {
+export function rWall(ax, az, bx, bz, nx, nz) {
   const dx = nz, dz = -nx;
   if ((bx - ax) * dx + (bz - az) * dz < 0) [ax, az, bx, bz] = [bx, bz, ax, az];
   return { ax, az, bx, bz, len: Math.hypot(bx - ax, bz - az), dx, dz, nx, nz, rot: -Math.atan2(dz, dx) };
@@ -957,31 +957,90 @@ function libFront(W) {
 // cream wall with two yellow doors, a fire bell over an electrical box, a bottle-filler fountain,
 // and at the east end the WHS glass entrance with its frosted storefront. The half toward the flag
 // is set 1.6 m back (Ethan). B's glass doors close the walk's west end.
+// The front office's glass (IMG_2396, 2400, 2404), on both its fronts. parts, from the left as you face it: 'f' a bay (a
+// white knee panel, frosted glass with clear stripes through it, a clear pane in its own frame at the top), 'w' the same
+// with the WHS lettering, 'd' a glass door with its pull on the left, 'D' a pair of doors, '|' a cream pier.
+// OFFICE_SIGNS: where landmarks.js letters them, [x, y, z, rotY, kind].
+export const OFFICE_SIGNS = [];
+const FROST = color('#d3dad7'), FROST_S = color('#cbd1c8');
+function glassLeaf(W, a, b, h, hand) {
+  glassIn(W, a + 0.08, b - 0.08, 0.2, h - 0.08, DARK, 0.045);
+  for (const x of [a + 0.045, b - 0.045]) bar(W, x, h / 2, 0.09, h, CC.caf, 0.09);
+  bar(W, (a + b) / 2, 0.12, b - a - 0.18, 0.22, CC.caf, 0.09); bar(W, (a + b) / 2, h - 0.05, b - a - 0.18, 0.1, CC.caf, 0.09);
+  const x = hand > 0 ? b - 0.05 : a + 0.05;
+  W.box('steel', x, 1.08, 0.096, 0.055, 0.3, 0.012, RC.steel); W.box('coat', x - hand * 0.02, 1.1, 0.14, 0.05, 0.22, 0.05, RC.shaft);
+}
+export function frostFront(W, e, parts, { top = 3.1, knee = 1.0, kneeCol = CC.white, frost = FROST, want = { f: 1.2, w: 1.2, d: 1.0, D: 1.9, '|': 0.3 } } = {}) {
+  const k = e.len / [...parts].reduce((q, c) => q + want[c], 0), hd = 2.36;
+  const at = (t, y, off, kind) => OFFICE_SIGNS.push([e.ax + e.dx * t + e.nx * off, y, e.az + e.dz * t + e.nz * off, e.rot, kind]);
+  onWall(W, e, 0, 0, 0.02, () => {
+    let t = 0;
+    [...parts].forEach((c, i) => {
+      const w = want[c] * k, a = t + 0.035, b = t + w - 0.035, m = (a + b) / 2;
+      if (c === '|') { W.box('plaster', m, 1.66, 0.1, w, 3.32, 0.24, WALL.admin); t += w; return; }
+      // the row at the top: every pane in a heavier frame of its own
+      glassIn(W, a, b, hd + 0.06, top); rim(W, a + 0.01, b - 0.01, hd + 0.07, top - 0.03, 0.06, CC.caf, 0.12, 0.03);
+      if (c === 'd') glassLeaf(W, a + 0.02, b - 0.02, hd, -1);
+      else if (c === 'D') { glassLeaf(W, a + 0.02, m - 0.004, hd, 1); glassLeaf(W, m + 0.004, b - 0.02, hd, -1); bar(W, m, (hd + top) / 2, 0.06, top - hd, CC.caf, 0.12); }
+      else {
+        W.box('panel', m, (0.07 + knee) / 2, 0.02, b - a, knee - 0.07, 0.04, kneeCol, 0, BACK);
+        glassIn(W, a, b, knee, hd);
+        // the film on the glass: a strip, a clear line, a broad band, a clear line, a strip
+        for (const [p, q] of c === 'w' ? [[knee, knee + 0.26], [hd - 0.3, hd]] : [[knee, knee + 0.25], [knee + 0.34, hd - 0.27], [hd - 0.18, hd]]) W.box('panel', m, (p + q) / 2, 0.052, b - a, q - p, 0.03, frost, 0, BACK);
+        bar(W, m, knee, b - a, 0.06, CC.caf, 0.11); bar(W, m, 0.035, b - a, 0.07, CC.caf, 0.1);
+        if (c === 'w') at(m, 1.72, 0.075, 'whs');
+      }
+      if (c === 'D') for (const x of [(a + m) / 2, (m + b) / 2]) {
+        W.box('panel', x, 0.98 + 0.75, 0.062, (b - a) / 2 - 0.22, 0.09, 0.03, frost, 0, BACK); W.box('panel', x, 1.33, 0.062, (b - a) / 2 - 0.22, 0.09, 0.03, frost, 0, BACK);
+        at(x, 1.53, 0.085, 'whs');
+      }
+      if (c === 'd' && parts[i + 1] === 'w') at(m, 1.98, 0.085, 'public');
+      bar(W, m, hd + 0.03, b - a, 0.07, CC.caf, 0.12); bar(W, m, top - 0.015, b - a, 0.05, CC.caf, 0.12);
+      for (const x of [t, t + w]) bar(W, x, top / 2, 0.07, top, CC.caf, 0.13);
+      t += w;
+    });
+  });
+}
+
 function adminSouth(W, b) {
   const x0 = -54.7, st = COURT.step;
   const e = southWall(x0, st.x, -57.4), t = (x) => x - x0;               // the wider west half
   const e2 = southWall(st.x, -30.2, st.z), t2 = (x) => x - st.x;          // the set-back east half
-  for (const x of COURT.yellowDoors) doorAt(W, e, t(x), 1.0, 2.2, C.door, { frameCol: color('#d9ccb0') });
-  onWall(W, e, t(COURT.box), 1.3, 0.02, () => W.box('flat', 0, 0, 0.08, 0.45, 0.55, 0.16, color('#b7bbbf')));
-  onWall(W, e, t(COURT.box - 0.3), 2.8, 0.03, () => W.box('flat', 0, 0, 0, 0.18, 0.18, 0.06, color('#c8352e')));
-  onWall(W, e2, t2(COURT.filler), 0, 0.02, () => {                // bottle filler over a fountain bowl
-    W.box('flat', 0, 1.45, 0.1, 0.5, 0.9, 0.2, color('#b8bcc0'));
-    W.box('flat', 0, 0.85, 0.2, 0.55, 0.14, 0.4, color('#b8bcc0'));
-    W.box('flat', 0, 0.55, 0.12, 0.3, 0.5, 0.2, color('#a4a8ac'));
+  DEEP = true;
+  for (const x of COURT.yellowDoors) {
+    doorAt(W, e, t(x), 1.0, 2.2, color('#d9b264'), { frameCol: color('#7d7363') });
+    onWall(W, e, t(x) - 0.85, 1.55, 0.02, () => W.box('flat', 0, 0, 0.008, 0.2, 0.14, 0.016, color('#8b8478')));       // its room plate, blank: not legible in the photo
+  }
+  // a grey electrical box with its door, latch and conduit, a small one under it, and the fire alarm (IMG_2397)
+  onWall(W, e, t(COURT.box), 1.4, 0.02, () => {
+    const g = color('#b0b5b6');
+    W.box('coat', 0, 0, 0.09, 0.42, 0.56, 0.18, g, 0, BACK); W.box('coat', 0, -0.01, 0.187, 0.37, 0.5, 0.014, color('#bcc0c1'));
+    W.box('steel', 0.13, 0.02, 0.21, 0.05, 0.1, 0.035, RC.galv); W.box('coat', 0, 0.29, 0.11, 0.46, 0.025, 0.24, g);
+    W.box('steel', -0.05, -0.62, 0.03, 0.12, 0.26, 0.06, color('#7f8385'), 0, BACK);
+  });
+  onWall(W, e, t(COURT.box + 0.2), 2.7, 0.02, () => { W.box('coat', 0, 0, 0.03, 0.2, 0.2, 0.06, color('#a8332c')); W.box('line', 0, 0, 0.062, 0.06, 0.1, 0.004, color('#f0e9e0')); });
+  // the base of the wall steps out a hand's width, with a joint over it (IMG_2395, 2397)
+  onWall(W, e, 0, 0, 0, () => W.box('line', t(st.x) / 2, 0.24, 0.004, t(st.x), 0.014, 0.008, color('#b9ae95')));
+  onWall(W, e2, t2(COURT.filler), 0, 0.02, () => {                // a bottle filler over its fountain bowl (IMG_2397)
+    const s = color('#c3c7c6'), g = color('#8f9596');
+    rim(W, -0.27, 0.27, 1.12, 1.95, 0.07, s, 0.17); W.box('steel', 0, 1.54, 0.03, 0.42, 0.72, 0.06, color('#a9aeae'), 0, BACK);
+    W.box('steel', 0, 1.82, 0.115, 0.4, 0.14, 0.11, s); W.box('coat', 0, 1.735, 0.12, 0.05, 0.05, 0.05, RC.shaft);
+    W.box('steel', 0, 1.04, 0.24, 0.56, 0.05, 0.48, s); rim(W, -0.28, 0.28, 0.94, 1.09, 0.02, s, 0.48, 0.44);
+    W.box('steel', 0, 0.9, 0.22, 0.52, 0.24, 0.42, s, 0, BACK); W.cyl('steel', 0.12, 1.06, 0.12, 0.014, 0.012, 0.07, 6, RC.galv);
+    slats(W, 0, 0.62, 0.4, 0.26, { pitch: 0.04, out: 0.3, col: g, frame: g });
   });
   const [ex0, ex1] = COURT.entry;
-  storefront(W, st.z, ex0, ex1, 'dpp', 3.0);
-  onWall(W, e2, t2(ex0 + 1.0), 1.55, 0.09, () => W.box('flat', 0, 0, 0, 0.9, 0.22, 0.01, color('#f4f4f2')));   // the WHS lettering band on the door
-  // B's glass doors at the walk's west end: double doors between side lights, a transom over
-  const bw = rWall(x0, COURT.porch.z1 - 0.2, x0, COURT.porch.z0 + 0.4, 1, 0);
-  doorAt(W, bw, bw.len / 2, 1.8, 2.3, null, { glass: true, frameCol: CC.frame });
-  for (const dt of [-1.25, 1.25]) onWall(W, bw, bw.len / 2 + dt, 1.2, 0.03, () => {
-    W.box('flat', 0, 0, 0, 0.62, 2.3, 0.08, CC.frame);
-    W.quad('glass', [-0.25, -1.08, 0.05], [0.25, -1.08, 0.05], [0.25, 1.08, 0.05], [-0.25, 1.08, 0.05], color('#ffffff'), 'auto');
-  });
-  onWall(W, bw, bw.len / 2, 2.72, 0.03, () => {
-    W.box('flat', 0, 0, 0, 3.2, 0.6, 0.08, CC.frame);
-    W.quad('glass', [-1.55, -0.23, 0.05], [1.55, -0.23, 0.05], [1.55, 0.23, 0.05], [-1.55, 0.23, 0.05], color('#ffffff'), 'auto');
+  frostFront(W, southWall(ex0, ex1, st.z), 'f|D|fff', { top: 3.0, kneeCol: CC.pier, frost: FROST_S, want: { f: 1.1, D: 1.95, '|': 0.38 } });
+  // a narrow upright white box on the pier left of the doors, and the room plate on the one to the right (IMG_2396)
+  const kk = (ex1 - ex0) / 7.11;
+  onWall(W, southWall(ex0, ex1, st.z), 1.29 * kk, 0, 0.24, () => W.box('coat', 0, 0.62, 0.05, 0.13, 1.0, 0.1, color('#e4e5e2')));
+  onWall(W, southWall(ex0, ex1, st.z), 3.62 * kk, 1.6, 0.24, () => W.box('flat', 0, 0, 0.008, 0.26, 0.13, 0.016, color('#6b6a66')));
+  // B's glass doors at the walk's west end: four leaves, the middle pair the doors, panes over them (IMG_2397)
+  const bw = rWall(x0, COURT.porch.z1 - 0.2, x0, COURT.porch.z0 + 0.4, 1, 0), lw = (bw.len - 0.1) / 4;
+  onWall(W, bw, 0.05, 0, 0.02, () => {
+    for (let i = 0; i < 4; i++) { glassLeaf(W, i * lw + 0.03, (i + 1) * lw - 0.03, 2.3, i < 2 ? 1 : -1); glassIn(W, i * lw, (i + 1) * lw, 2.4, 2.95); }
+    for (let i = 0; i <= 4; i++) bar(W, i * lw, 1.5, i === 2 ? 0.05 : 0.07, 3.0, CC.caf, 0.12);
+    for (const y of [2.35, 2.97]) bar(W, lw * 2, y, lw * 4, 0.07, CC.caf, 0.12);
   });
 }
 

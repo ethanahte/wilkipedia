@@ -346,6 +346,44 @@ export function palm(W, x, z, R, { h = 15, y = 0 } = {}) {
   }
 }
 
+// A queen palm (IMG_2400, 2401, 2403): a smooth grey ringed trunk, long arching feather fronds whose leaflets hang, dead
+// ones folded down, and heavy bunches of seed under the crown.
+export function queenPalm(W, x, z, { h = 11, y = 0 } = {}) {
+  const r = own(x, z), bx = (r() - 0.5) * 0.4, bz = (r() - 0.5) * 0.4, grey = color('#a39d95'), rachis = color('#8f9a58');
+  tube(W, [[x, y - 0.1, z], [x + bx * 0.6, y + h * 0.35, z + bz * 0.6], [x + bx, y + h * 0.7, z + bz], [x, y + h, z]], (t) => 0.15 + 0.05 * (1 - t), grey, { mat: 'conc', seg: 12, rings: Math.round(h * 4), lobe: (a, t) => 1 + 0.5 * Math.exp(-t * 30) + 0.045 * Math.sin(t * h * 12) });
+  for (let i = 0; i < 14; i++) { const a = i * 2.4; limb(W, [x + Math.cos(a) * 0.1, y + h - 0.9 + (i % 5) * 0.17, z + Math.sin(a) * 0.1], [x + Math.cos(a) * 0.34, y + h - 0.1 + (i % 5) * 0.12, z + Math.sin(a) * 0.34], 0.06, 0.025, darker(G.skirt, 0.8 + r() * 0.4), 4); }   // old leaf bases
+  const n = 22;
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4 + r() * 0.3, dead = i >= n - 3, up = dead ? -0.5 : 1.15 - 1.5 * (i / n), L = 3.0 + r() * 0.8, ux = Math.cos(a), uz = Math.sin(a);
+    // the frond's rib: out and up, then over under its own weight
+    const P = (s) => { const q = L * s, e = up - 1.35 * s; return [x + ux * q * Math.max(0.25, Math.cos(e * 0.7)), y + h + 0.1 + q * Math.sin(up) * (1 - s * 0.35) - 1.5 * s * s, z + uz * q * Math.max(0.25, Math.cos(e * 0.7))]; };
+    tube(W, [P(0), P(0.3), P(0.65), P(1)], (t) => 0.032 * (1 - 0.8 * t), dead ? darker(G.skirt, 0.9) : rachis, { seg: 4, rings: 6 });
+    const c0 = dead ? darker(G.skirt, 1.05) : pick(G.palm, r), m = 19;
+    for (let k = 0; k < m; k++) for (const sd of [-1, 1]) {
+      const s = 0.14 + 0.86 * (k + r() * 0.6) / m, p = P(s);
+      blade(W, p[0], p[1], p[2], a + sd * (1.25 - 0.6 * s) + (r() - 0.5) * 0.3, 1.15 + r() * 0.5, (0.78 - 0.5 * Math.abs(s - 0.45)) * (0.85 + r() * 0.3), 0.05, darker(c0, 0.85 + r() * 0.35), 1.1, 2);
+    }
+  }
+  for (let i = 0; i < 2; i++) {                                   // the bunches of seed
+    const a = r() * 6.283, cx = x + Math.cos(a) * 0.42, cz = z + Math.sin(a) * 0.42;
+    for (let k = 0; k < 46; k++) { const t = r(), q = r() * 6.283, w = 0.2 * Math.sin(Math.PI * (0.15 + 0.8 * t)); W.blob('flat', cx + Math.cos(q) * w, y + h - 0.35 - t * 0.75, cz + Math.sin(q) * w, 0.035, 0.035, 0.035, darker(color('#a08a58'), 0.75 + r() * 0.5), 0); }
+  }
+}
+// A clipped shrub (IMG_2401, 2403): small leaves packed into a skin, green with gold patches where the new growth is.
+export function clipped(W, x, z, rx, ry, rz, { y = 0, col = color('#86b23c'), gold = color('#e0d552') } = {}) {
+  const r = own(x, z), n = Math.round(330 * (rx + rz) * ry * 1.6), about = [x, y, z, rx, ry], c = new THREE.Color();
+  const put = (a, u, k, sz, tint) => { const q = Math.sqrt(1 - u * u); cards(W, x + Math.cos(a) * q * rx * k, y + (0.06 + u * 0.94) * ry * k, z + Math.sin(a) * q * rz * k, 0.07, 0.06, 0.07, tint, r, 2, sz, { about, shade: 0.3 }); };
+  const g0 = r() * 6.283;
+  for (let i = 0; i < n; i++) {
+    const u = (i + 0.5) / n, a = i * 2.39996;
+    const patch = Math.sin(a * 2 + g0) * Math.sin(u * 7 + g0 * 2) + (r() - 0.5) * 0.5 > 0.45 && u > 0.25;
+    c.copy(patch ? gold : col).multiplyScalar(0.85 + r() * 0.3);
+    put(a, u, 0.95 + r() * 0.03, 0.105, c);
+  }
+  for (let i = 0; i < n / 3; i++) put(i * 2.4, r(), 0.84, 0.2, c.copy(col).multiplyScalar(0.55));     // dark leaf behind, so there's no seeing through
+  addCircle(x, z, Math.min(rx, rz) * 0.85, y + ry * 0.9, { climb: false });
+}
+
 // The quad's big cedar (Ethan's photos IMG_2332–2342): a short, thick trunk that forks about 3 m up into three leaning
 // leaders, and a broad, irregular crown of flat, layered boughs with sky between them, held high enough for picnic tables
 // to sit underneath: about 15 m across (the satellite) and 17 m tall. Drawn as it grows: one skin of bark from the roots

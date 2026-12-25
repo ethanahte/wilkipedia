@@ -285,7 +285,7 @@ export const COURT = {
   maple: [-50.8, -39.6],
   // the office's courtyard side, behind the covered walk (IMG_2395/2396/2397), by x; the doors and
   // box are on the wider west half, the filler and the WHS entrance on the set-back east half
-  yellowDoors: [-49.5, -43.5], box: -41.8, filler: -39.6, entry: [-37.2, -31.2],
+  yellowDoors: [-49.5, -43.5], box: -41.8, filler: -39.6, entry: [-38.7, -31.6],
   // the two benches stand along the bed's slanting edge north of the table, backs to the bed,
   // short of the covered walk (Ethan, IMG_2395): [x, z, rot]
   benches: [[-44.3, -49.1, -2.63], [-45.4, -51.1, -2.63]],

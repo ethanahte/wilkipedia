@@ -10,9 +10,10 @@ import * as THREE from 'three';
 import { color, rng } from './geo.js';
 import { canvasTex, decalMat } from './toon.js';
 import { FRONT, CARPORTS, BUILDINGS, COURT, B_BED, B_QUAD } from './layout.js';
-import { wallEdges, ROOM_SIGNS } from './buildings.js';
+import { wallEdges, ROOM_SIGNS, OFFICE_SIGNS, frostFront, rWall } from './buildings.js';
 import { LIGHTS } from './lights.js';
-import { palm, flax, grassTuft, shrub, shadeTree, youngTree, crapeMyrtle, cards, crown, limb, blade, G } from './nature.js';
+import { WINTER } from './season.js';
+import { palm, flax, grassTuft, shrub, shadeTree, youngTree, crapeMyrtle, cards, crown, limb, blade, G, queenPalm, clipped } from './nature.js';
 import { umbrellaTable, poppies, bench } from './quad.js';
 import { addCircle, addPoly, addSegment, addBox } from './collide.js';
 import { inPoly, ensureCCW } from './geo.js';
@@ -28,6 +29,62 @@ function decal(tex, x, y, z, w, h, rotY = 0, lit = true) {
 }
 
 function textCanvas(w, h, draw) { return canvasTex(w, h, draw, { mips: true }); }
+
+// Letters that stand off the wall: the same lettering in thin layers, one mesh.
+function raised(tex, x, y, z, w, h, rotY, depth = 0.045, n = 7) {
+  const g = new THREE.PlaneGeometry(w, h), P = [], N = [], U = [], I = [];
+  for (let k = 0; k < n; k++) {
+    const p = g.attributes.position.array;
+    for (let i = 0; i < 4; i++) { P.push(p[i * 3], p[i * 3 + 1], (k / (n - 1)) * depth); N.push(0, 0, 1); U.push(g.attributes.uv.array[i * 2], g.attributes.uv.array[i * 2 + 1]); }
+    for (const i of g.index.array) I.push(i + k * 4);
+  }
+  const q = new THREE.BufferGeometry(); q.setIndex(I);
+  q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  const m = new THREE.Mesh(q, decalMat(tex, { lit: true })); m.position.set(x, y, z); m.rotation.y = rotY; m.receiveShadow = true; return m;
+}
+// A raised bed of poured concrete round `P` (counter-clockwise): a wall `w` thick with an eased outer edge, soil sunk inside,
+// a pour joint every few metres and the small steel clips along its rim (IMG_2400, 2404). skip: sides against a building.
+function concBed(W, P, h, w, skip = []) {
+  const n = P.length, inn = P.map((p, i) => {
+    const a = P[(i + n - 1) % n], b = P[(i + 1) % n], u = [p[0] - a[0], p[1] - a[1]], v = [b[0] - p[0], b[1] - p[1]], lu = Math.hypot(...u), lv = Math.hypot(...v);
+    const nu = [-u[1] / lu, u[0] / lu], nv = [-v[1] / lv, v[0] / lv], k = 1 + nu[0] * nv[0] + nu[1] * nv[1];
+    return (d) => [p[0] + ((nu[0] + nv[0]) / k) * d, p[1] + ((nu[1] + nv[1]) / k) * d];
+  });
+  const sgn = inPoly(...inn[2](0.02), P) ? 1 : -1, at = (i, d, y) => { const q = inn[i % n](d * sgn); return [q[0], y, q[1]]; };
+  const face = (a, b, c, d) => W.quad('conc', a, b, c, d, concrete), e = 0.03;
+  for (let i = 0; i < n; i++) {
+    if (skip.includes(i)) continue;
+    const j = i + 1, L = Math.hypot(P[j % n][0] - P[i][0], P[j % n][1] - P[i][1]);
+    const F = (d0, y0, d1, y1) => { if (sgn > 0) face(at(j, d0, y0), at(i, d0, y0), at(i, d1, y1), at(j, d1, y1)); else face(at(i, d0, y0), at(j, d0, y0), at(j, d1, y1), at(i, d1, y1)); };
+    F(0, 0, 0, h - e); F(0, h - e, e, h); F(e, h, w, h); F(w, h, w, h - 0.2);
+    const ux = (P[j % n][0] - P[i][0]) / L, uz = (P[j % n][1] - P[i][1]) / L, rot = -Math.atan2(uz, ux);
+    for (let t = 1.2; t < L - 0.5; t += 1.6) { const m = inn[i](0.05 * sgn); W.box('steel', m[0] + ux * t, h + 0.004, m[1] + uz * t, 0.07, 0.03, 0.12, color('#8f9498'), rot); }
+    for (let t = 3.6; t < L - 1; t += 3.6) { W.box('line', P[i][0] + ux * t, h / 2, P[i][1] + uz * t, 0.016, h, 0.006, color('#7f7c76'), rot); const m = inn[i](w / 2 * sgn); W.box('line', m[0] + ux * t, h + 0.001, m[1] + uz * t, 0.016, 0.006, w, color('#7f7c76'), rot); }
+  }
+  W.prism('flat', P.map((_, i) => inn[i](w * 0.9 * sgn)), 0, h - 0.1, soil, { walls: false });
+}
+// A weathered boulder: a few lumps run together (IMG_2401, 2404).
+function boulder(W, x, y, z, s, R) {
+  const c = ['#9a6a4c', '#8d8176', '#a5785a', '#777069'].map(color)[Math.floor(R() * 4)], g = new THREE.IcosahedronGeometry(1, 2).attributes.position.array;
+  const a = R() * 6.283, f = [R() * 9, R() * 9, R() * 9], sx = s * (0.5 + R() * 0.15), sy = s * (0.34 + R() * 0.12), sz = s * (0.38 + R() * 0.12), P = [], N = [];
+  const at = (i) => {                                                  // broken faces: the ball cut by a few flat planes, then roughened
+    const v = [g[i], g[i + 1], g[i + 2]]; let k = 1;
+    for (let q = 0; q < 7; q++) { const b = q * 2.4 + f[0], u = ((q * 0.37 + f[1]) % 1.5) - 0.5, w = Math.sqrt(Math.max(0, 1 - u * u)), d = v[0] * Math.cos(b) * w + v[1] * u + v[2] * Math.sin(b) * w; if (d > 0.72) k = Math.min(k, 0.72 / d); }
+    k *= 1 + 0.04 * Math.sin(v[0] * 9 + f[2]) * Math.sin(v[1] * 11 + f[0]) * Math.sin(v[2] * 10 + f[1]);
+    const X = v[0] * k * sx, Z = v[2] * k * sz; return [x + X * Math.cos(a) - Z * Math.sin(a), y + sy * 0.45 + v[1] * k * sy, z + X * Math.sin(a) + Z * Math.cos(a)];
+  };
+  for (let i = 0; i < g.length; i += 9) {
+    const t = [at(i), at(i + 3), at(i + 6)], u = t[1].map((q, m) => q - t[0][m]), v = t[2].map((q, m) => q - t[0][m]);
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1; n.forEach((q, m) => { n[m] = q / l; });
+    P.push(...t); N.push(n, n, n);
+  }
+  W.tris('conc', P, N, null, c);
+}
+// Agapanthus: a full clump of broad straps arching over (IMG_2401, 2404).
+function agapanthus(W, x, y, z, R) {
+  const c = ['#6d9a3c', '#7fae45', '#5d8a38'].map(color), n = 34;
+  for (let i = 0; i < n; i++) blade(W, x + (R() - 0.5) * 0.2, y, z + (R() - 0.5) * 0.2, i * 2.4, 0.15 + (i / n) * 0.85, 0.75 + R() * 0.35, 0.06, c[i % 3].clone().multiplyScalar(0.85 + R() * 0.3), 1.1, 4);
+}
 
 export function buildLandmarks(W, group, fontFamily) {
   const R = rng(9);
@@ -67,21 +124,73 @@ export function buildLandmarks(W, group, fontFamily) {
   // glass over white panels with a clear transom row: the WHS public-entrance door in the south bay,
   // a second glass door at the north end, where a short pier meets the wall.
   const e = FRONT.entry, ox = e.x + e.depth;
-  W.slab('flat', e.x, e.z0, ox, e.z1, 3.4, 4.8, fin);
-  W.slab('flat', ox - 0.15, e.z0, ox, e.z1, 3.3, 3.4, fin);
-  W.slab('flat', ox - 0.7, e.z1 - 0.9, ox - 0.1, e.z1 - 0.3, 0, 3.4, fin); addBox(ox - 0.7, e.z1 - 0.9, ox - 0.1, e.z1 - 0.3);
+  const stucco = color('#efe8d6'), cop = color('#d9d6cd');
+  W.slab('plaster', e.x, e.z0, ox, e.z1, 3.4, 4.74, stucco);
+  // its metal coping, with a cover over each joint
+  W.slab('flat', e.x, e.z0 - 0.03, ox + 0.035, e.z1 + 0.035, 4.74, 4.83, cop);
+  for (let zz = e.z0 + 1.4; zz < e.z1; zz += 3.05) W.slab('flat', ox - 0.1, zz - 0.05, ox + 0.045, zz + 0.05, 4.73, 4.842, cop);
+  W.slab('plaster', ox - 0.7, e.z1 - 0.9, ox - 0.1, e.z1 - 0.3, 0, 3.4, stucco); addBox(ox - 0.7, e.z1 - 0.9, ox - 0.1, e.z1 - 0.3);
   const adm = textCanvas(1024, 128, (g, w, h) => {
-    g.clearRect(0, 0, w, h); g.fillStyle = '#4a4e54'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.clearRect(0, 0, w, h); g.fillStyle = '#5d6266'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.font = '700 92px "Helvetica Neue", Arial, sans-serif'; g.fillText('ADMINISTRATION', w / 2, h / 2 + 4);
   });
-  group.add(decal(adm, ox + 0.03, 4.05, -67.6, 4.4, 0.55, Math.PI / 2));
+  group.add(raised(adm, ox + 0.006, 4.05, -67.6, 4.9, 0.61, Math.PI / 2));
+  // a blank cover plate just left of the letters, and a small white box nearer the corner (IMG_2400)
+  W.slab('panel', ox, -64.95, ox + 0.012, -64.35, 3.72, 4.32, color('#f1ecdf'));
+  W.slab('flat', ox, -61.5, ox + 0.09, -61.3, 4.08, 4.36, color('#eceae4'));
+  // under it: dark square lights, thin air slots, sprinkler heads (IMG_2400, 2404)
+  for (const gz of [-70.0, -63.0]) {
+    W.slab('coat', e.x + 1.72, gz - 0.28, e.x + 2.28, gz + 0.28, 3.27, 3.4, color('#55524c')); W.slab('glow', e.x + 1.8, gz - 0.2, e.x + 2.2, gz + 0.2, 3.26, 3.272, color('#ffe6bd'));
+    LIGHTS.push([e.x + 2.0, gz, 3.24, 5]);
+  }
+  for (let zz = e.z1 - 1.9; zz > e.z0 + 1; zz -= 2.4) { W.slab('line', ox - 0.62, zz - 0.3, ox - 0.56, zz + 0.3, 3.394, 3.399, color('#6d6a61')); W.slab('flat', ox - 0.65, zz - 0.33, ox - 0.53, zz + 0.33, 3.395, 3.4, color('#e2dccb')); }
+  for (let zz = e.z1 - 3.1; zz > e.z0 + 1; zz -= 3.4) { W.cyl('steel', e.x + 1.1, 3.33, zz, 0.012, 0.03, 0.07, 8, color('#a8a294')); W.cyl('steel', e.x + 1.1, 3.315, zz, 0.035, 0.035, 0.008, 8, color('#a8a294')); }
   const zS = -59.0;                                              // the office's south-east corner (layout COURT.step)
-  W.slab('mosaic', e.x, zS - 2.5, e.x + 0.1, zS, 0, 3.3, color('#ffffff'));
-  frostFrontE(W, zS - 2.6, e.z0 + 0.9, e.x, ['f', 'd', 'f', '|', 'f', 'f', 'f', '|', 'f', 'f', 'd']);
-  W.slab('plaster', e.x, e.z0 + 0.3, e.x + 0.2, e.z0 + 0.9, 0, 3.4, color('#efe8d6'));
-  for (const gz of [-70.0, -63.0]) { W.slab('glow', e.x + 1.6, gz - 0.4, e.x + 2.4, gz + 0.4, 3.36, 3.4, color('#ffe6bd')); LIGHTS.push([e.x + 2.0, gz, 3.35, 5]); }
+  // the panel at the corner: river stones set in mortar
+  {
+    const R4 = rng(613), ST = ['#7d6a5c', '#8f7a68', '#6f5a50', '#a08b78', '#6a5a52', '#8a6e60'].map(color);
+    W.slab('conc', e.x, zS - 2.5, e.x + 0.05, zS, 0, 3.3, color('#8d8073'));
+    for (let row = 0, y = 0.07; y < 3.26; row++, y += 0.118) for (let q = 0.09 + (row % 2) * 0.09; q < 2.44; q += 0.18) {
+      W.blob('flat', e.x + 0.055, y + (R4() - 0.5) * 0.03, zS - q + (R4() - 0.5) * 0.03, 0.035 + R4() * 0.03, 0.058 + R4() * 0.012, 0.09 + R4() * 0.014, ST[Math.floor(R4() * 6)].clone().multiplyScalar(0.85 + R4() * 0.3), 1);
+    }
+  }
+  frostFront(W, rWall(e.x, zS - 2.6, e.x, e.z0 + 0.9, 1, 0), 'fdw|fff|ffd');
+  W.slab('plaster', e.x, e.z0 + 0.3, e.x + 0.22, e.z0 + 0.9, 0, 3.4, stucco);
+  // on its cream piers: a card reader each, and by the first the tall white box (IMG_2400, 2404)
+  {
+    const k = 11.8 / 11, p1 = zS - 2.6 - (3.4 + 0.15) * k, p2 = zS - 2.6 - (3.4 + 0.3 + 3.6 + 0.15) * k;
+    for (const pz of [p1, p2]) { W.slab('coat', e.x + 0.24, pz - 0.06, e.x + 0.3, pz + 0.06, 1.55, 1.72, color('#33363a')); W.slab('glow', e.x + 0.3, pz - 0.012, e.x + 0.303, pz + 0.012, 1.66, 1.68, color('#d8503e')); }
+    W.slab('coat', e.x + 0.24, p1 - 0.07, e.x + 0.33, p1 + 0.07, 0.12, 1.02, color('#e4e6e6')); W.slab('line', e.x + 0.331, p1 - 0.02, e.x + 0.334, p1 + 0.02, 0.2, 0.94, color('#5b6b8a'));
+  }
+  // the twin floodlights on the wall at the far end, under the overhang (IMG_2404)
+  for (const q of [-0.32, 0, 0.32]) W.box('coat', e.x + 2.9 + q, q ? 2.98 : 3.0, FRONT.screenWall.z1 + (q ? 0.13 : 0.07), q ? 0.24 : 0.36, q ? 0.2 : 0.16, q ? 0.14 : 0.14, color('#dedcd3'), q * 0.7);
+  // a bed at the corner with a big glossy shrub, and a black stone with a sloping face beside it (IMG_2400)
+  W.slab('flat', e.x + 0.12, zS - 2.75, e.x + 2.1, zS - 0.1, 0, 0.06, soil);
+  shrub(W, e.x + 1.0, zS - 1.5, rng(616), { y: 0.05, s: 1.5, cols: [color('#3d6a35')] }); shrub(W, e.x + 1.0, zS - 1.35, rng(617), { y: 0.8, s: 1.15, cols: [color('#47763b')], solid: false });
+  {
+    const x0 = e.x + 0.7, x1 = e.x + 1.5, z0 = zS - 3.5, z1 = zS - 2.85, k = color('#2b2d31');
+    W.slab('steel', x0, z0, x1, z1, 0, 0.36, k);
+    const y0 = 0.38, y1 = 0.72;                                     // the face slopes up toward the wall
+    W.quad('steel', [x1, y0, z1], [x1, y0, z0], [x0, y1, z0], [x0, y1, z1], color('#3a3d42'));
+    W.quad('steel', [x0, 0.36, z0], [x0, 0.36, z1], [x0, y1, z1], [x0, y1, z0], k); W.quad('steel', [x1, 0.36, z1], [x1, 0.36, z0], [x1, y0, z0], [x1, y0, z1], k);
+    W.tris('steel', [[x0, 0.36, z1], [x1, 0.36, z1], [x1, y0, z1], [x0, 0.36, z1], [x1, y0, z1], [x0, y1, z1]], Array(6).fill([0, 0, 1]), null, k);
+    W.tris('steel', [[x1, 0.36, z0], [x0, 0.36, z0], [x0, y1, z0], [x1, 0.36, z0], [x0, y1, z0], [x1, y0, z0]], Array(6).fill([0, 0, -1]), null, k);
+  }
+  // saw cuts in the paving: the entrance court and the covered walk are poured in big squares (IMG_2397, 2401, 2404)
+  {
+    const cut = color('#77736b'), J = (x0, z0, x1, z1) => W.slab('line', x0, z0, x1, z1, 0, 0.012, cut), P = COURT.porch;
+    for (let x = -27.2; x < -11.5; x += 3.05) J(x - 0.009, x > -17 ? -79 : -71.2, x + 0.009, -53.1);
+    for (let zz = -68.9; zz < -53; zz += 3.05) J(e.x + 0.1, zz - 0.009, -11.3, zz + 0.009);
+    for (const zz of [-71.95, -75, -78.05]) J(-16.4, zz - 0.009, -11.3, zz + 0.009);
+    J(P.x0, -55.2, -31, -55.18); for (let x = P.x0 + 2.4; x < -31; x += 3.05) J(x - 0.009, x > COURT.step.x ? COURT.step.z : P.z0, x + 0.009, P.z1);
+  }
+  // the lettering on the glass
+  const whs = textCanvas(256, 144, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#d9dedb'; g.textAlign = 'center'; g.font = '900 86px "Arial Black", "Helvetica Neue", Arial, sans-serif'; g.fillText('WHS', w / 2, 88); g.font = '800 20px "Helvetica Neue", Arial, sans-serif'; g.fillText('WILCOX HIGH SCHOOL', w / 2, 122); });
+  const pub = textCanvas(256, 80, (g, w, h) => { g.fillStyle = '#eef2ec'; g.fillRect(0, 0, w, h); g.fillStyle = '#2b4a3a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 34px "Helvetica Neue", Arial, sans-serif'; g.fillText('Public Entrance', w / 2, h / 2 + 2); });
+  for (const [x, y, zz, rot, kind] of OFFICE_SIGNS) group.add(kind === 'whs' ? decal(whs, x, y, zz, 0.62, 0.35, rot) : decal(pub, x, y, zz, 0.6, 0.19, rot));
 
-  for (const [x, zz, h] of FRONT.palms) palm(W, x, zz, R, { h, y: FRONT.bed.h });   // in the bed round the wall (below)
+  for (let i = 0; i < 168; i++) R();                             // (keeps the random numbers after this where they were)
+  for (const [x, zz, h] of FRONT.palms) { queenPalm(W, x, zz, { h, y: FRONT.bed.h - 0.1 }); addCircle(x, zz, 0.25); }   // in the bed round the wall (below)
   // blue accessible-parking sign
   const [ax, az] = FRONT.ada;
   W.cyl('flat', ax, 0, az, 0.04, 0.04, 2.3, 6, color('#9a9ea3'));
@@ -98,21 +207,22 @@ export function buildLandmarks(W, group, fontFamily) {
   {
     const sw = FRONT.screenWall, b = FRONT.bed, r = (b.zs - b.zn) / 2, cz = (b.zs + b.zn) / 2;
     W.slab('plaster', e.x, sw.z0, sw.x1, sw.z1, 0, sw.h, color('#efe8d6'));
-    W.slab('flat', ox, sw.z0 - 0.03, sw.x1 + 0.03, sw.z1 + 0.03, sw.h, sw.h + 0.1, fin);
+    W.slab('flat', ox, sw.z0 - 0.03, sw.x1 + 0.03, sw.z1 + 0.03, sw.h, sw.h + 0.09, cop);
+    for (let x = ox + 1.6; x < sw.x1; x += 2.4) W.slab('flat', x - 0.05, sw.z0 - 0.04, x + 0.05, sw.z1 + 0.04, sw.h - 0.01, sw.h + 0.1, cop);
     addBox(e.x, sw.z0, sw.x1, sw.z1);
     const out = [[b.xw, z], [b.xw, b.zn], [b.cx, b.zn]];
     for (let i = 1; i < 12; i++) { const a = -Math.PI / 2 + (Math.PI * i) / 12; out.push([b.cx + Math.cos(a) * r, cz + Math.sin(a) * r]); }
     out.push([b.cx, b.zs], [b.x0, b.zs], [b.x0, z]);
-    W.prism('flat', out, 0, b.h, concrete, { top: true, topMat: 'flat', topCol: soil });
-    addPoly(ensureCCW(out));
-    const R2 = rng(611), AG = [color('#3f6f37'), color('#4a7d3d')], RED = ['#6e2f3a', '#7d3b3f', '#5e3a34'].map(color);
+    concBed(W, out, b.h, 0.32, [out.length - 1]);
+    addPoly(ensureCCW(out), b.h);
+    const R2 = rng(611), RED = ['#6e2f3a', '#7d3b3f', '#5e3a34'].map(color);
     const mS = (sw.z1 + b.zs) / 2, mN = (z + b.zn) / 2;             // middle lines of the south and north legs
     for (let x = b.x0 + 0.7; x < b.cx + r - 0.8; x += 0.9 + R2() * 0.5) {
       const zz = x < b.cx ? mS + (R2() - 0.5) * 1.4 : cz + (R2() - 0.5) * 4.0;
       const k = R2();
-      if (k < 0.6) grassTuft(W, x, zz, R2, { y: b.h, h: 0.9, cols: AG });
+      if (k < 0.62) agapanthus(W, x, b.h - 0.1, zz, R2);
       else if (k < 0.8) shrub(W, x, zz, R2, { y: b.h, s: 1.0, cols: RED });
-      else W.blob('flat', x, b.h + 0.2, zz, 0.45, 0.3, 0.35, color('#9a948a'));
+      else boulder(W, x, b.h - 0.1, zz, 1.0, R2);
     }
     for (let x = b.xw + 0.8; x < b.cx; x += 1.05 + R2() * 0.5) {
       if (R2() < 0.75) flax(W, x, mN + (R2() - 0.5) * 1.2, R2, { y: b.h, h: 1.2 + R2() * 0.7 });
@@ -129,19 +239,31 @@ export function buildLandmarks(W, group, fontFamily) {
   for (const [xx, bw] of [[-12.5, 2.3], [-7.5, 1.5]]) group.add(decal(ban, xx, 3.1, -52.83, bw, bw * 280 / 512, Math.PI));
   // the flagpole, in its round planter: a ring of shrubs round a paved circle
   const [fx, fz] = FRONT.flag, fb = FRONT.flagBed;
-  W.cyl('flat', fx, 0, fz, fb.r, fb.r, 0.3, 36, soil);
-  W.cyl('flat', fx, 0, fz, fb.inner, fb.inner, 0.34, 36, color('#d6b98c'));
-  // golden mounded shrubs round it, yellow tree roses on the outside, a bench at its edge (IMG_2402, IMG_2403)
+  // Flush with the paving, not raised (IMG_2403): a thin concrete edge, bark, and a round of yellow paving slabs in the middle.
+  W.cyl('flat', fx, 0, fz, fb.r - 0.05, fb.r - 0.05, 0.07, 40, soil);
+  W.ring('conc', fx, fz, fb.r - 0.1, fb.r, 0, 0.085, concrete, 48);
+  W.cyl('conc', fx, 0, fz, fb.inner, fb.inner, 0.085, 40, color('#d9b877'));
+  for (let q = -2.4; q <= 2.41; q += 0.6) { const c = Math.sqrt(fb.inner * fb.inner - q * q) - 0.03; W.slab('line', fx + q - 0.008, fz - c, fx + q + 0.008, fz + c, 0.085, 0.088, color('#9c8250')); W.slab('line', fx - c, fz + q - 0.008, fx + c, fz + q + 0.008, 0.085, 0.088, color('#9c8250')); }
+  // big clipped shrubs grown into each other, gold on top, with a gap to walk in by; yellow tree roses; a bench (IMG_2402, 2403)
   {
-    const R3 = rng(612), GOLD = ['#b9c94a', '#a8bd3f', '#c7d25e'].map(color);
-    for (let k = 0; k < 11; k++) { const a = (k / 11) * Math.PI * 2; shrub(W, fx + Math.cos(a) * 3.4, fz + Math.sin(a) * 3.4, R3, { y: 0.3, s: 1.4 + R3() * 0.3, cols: GOLD }); }
-    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + 0.3; treeRose(W, fx + Math.cos(a) * 4.0, fz + Math.sin(a) * 4.0, R3, color('#f2d24a')); }
+    const R3 = rng(612);
+    for (let k = 0; k < 10; k++) {
+      if (k === 7) continue;                                       // the gap
+      const a = (k / 10) * Math.PI * 2 + 0.2, d = 3.45 + (R3() - 0.5) * 0.25, big = 0.82 + R3() * 0.32;
+      clipped(W, fx + Math.cos(a) * d, fz + Math.sin(a) * d, big, 0.85 + R3() * 0.35, big * 0.95, { y: 0.03 });
+    }
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + 0.52; if (Math.abs(a - 4.6) > 0.3) treeRose(W, fx + Math.cos(a) * 2.95, fz + Math.sin(a) * 2.95, R3, color('#f0cf55')); }
     bench(W, fx - 5.2, fz + 0.6, 0);
   }
-  addCircle(fx, fz, 0.6);
-  W.cyl('flat', fx, 0.3, fz, 0.55, 0.5, 0.35, 12, concrete);
-  W.cyl('flat', fx, 0.65, fz, 0.1, 0.055, 11.6, 8, color('#c7cbd0'));
-  W.blob('flat', fx, 12.35, fz, 0.16, 0.16, 0.16, color('#e2b53b'));
+  // the pole: brushed aluminium, a flared collar at its foot, the halyard down its side to a cleat, a ball on top
+  addCircle(fx, fz, 0.16);
+  const alu = color('#c9cdd1');
+  W.cyl('steel', fx, 0.08, fz, 0.24, 0.13, 0.1, 20, alu); W.cyl('steel', fx, 0.08, fz, 0.115, 0.055, 12.17, 16, alu);
+  for (const y of [3.6, 7.6]) W.cyl('steel', fx, y, fz, 0.106 - y * 0.0045, 0.106 - y * 0.0045, 0.02, 16, color('#a5aaaf'));
+  W.box('steel', fx + 0.12, 1.35, fz, 0.06, 0.04, 0.04, alu); W.box('steel', fx + 0.15, 1.35, fz, 0.02, 0.22, 0.03, alu);
+  for (const q of [-0.025, 0.025]) W.rod('coat', [fx + 0.15, 1.4, fz + q], [fx + 0.09, 12.1, fz + q], 0.012, color('#efeee9'));
+  W.cyl('steel', fx + 0.05, 12.08, fz, 0.05, 0.05, 0.07, 8, alu);
+  W.blob('steel', fx, 12.36, fz, 0.13, 0.13, 0.13, color('#d9dce0'), 2);
 
   court(W, group);
   bEntryBed(W);
@@ -388,17 +510,32 @@ function court(W, group) {
   youngTree(W, mx, mz, R, { h: 6.4, rx: 2.1, stake: false, cols: [color('#6f8a3f'), color('#7d9148'), color('#b8773a')] }); addCircle(mx, mz, 0.25);
   // the covered walk along the office's south face: a flat roof on slim posts
   const c = COURT.porch;
-  W.slab('flat', c.x0, c.z0, c.x1, c.z1, 3.2, 3.45, fin);
-  W.slab('flat', COURT.step.x, COURT.step.z, -30.2, c.z0, 3.2, 3.45, fin);    // over the set-back half
-  // round grey steel posts along its edge, and a light in each bay (IMG_2395, IMG_2397)
+  W.slab('flat', c.x0, c.z0 - 0.3, COURT.step.x, c.z1, 3.24, 3.45, fin); W.slab('flat', COURT.step.x, c.z0, c.x1, c.z1, 3.24, 3.45, fin);
+  W.slab('flat', COURT.step.x, COURT.step.z - 0.3, -30.2, c.z0, 3.24, 3.45, fin);    // over the set-back half
+  // its edge (IMG_2396): a gutter with a rolled lip and a cover at each joint, over a deep beam on the posts
+  const trim = color('#e3dccb'), beam = color('#ddd5c2'), gs = color('#83888e');
+  W.slab('flat', c.x0, c.z1 - 0.12, c.x1 + 0.03, c.z1 + 0.02, 3.3, 3.5, trim); W.slab('flat', c.x0, c.z1 - 0.02, c.x1 + 0.05, c.z1 + 0.06, 3.46, 3.52, trim);
+  for (let x = c.x0 + 1.5; x < c.x1; x += 3.05) W.slab('flat', x - 0.04, c.z1 - 0.02, x + 0.04, c.z1 + 0.032, 3.29, 3.47, color('#d6cebb'));
+  W.slab('flat', c.x0, c.z1 - 0.38, c.x1, c.z1 - 0.2, 2.98, 3.26, beam); W.slab('flat', COURT.step.x + 0.1, c.z0 - 0.09, -31.2, c.z0 + 0.09, 2.98, 3.26, beam);
+  W.rod('steel', [c.x0 + 0.3, 3.15, c.z0 + 0.17], [-31.3, 3.15, c.z0 + 0.17], 0.06, color('#d6cfbe'));            // the pipe along the inner beam (IMG_2396, 2397)
+  for (let x = c.x0 + 1.4; x < -31.5; x += 2.4) W.slab('steel', x - 0.014, c.z0 + 0.12, x + 0.014, c.z0 + 0.22, 3.1, 3.24, color('#b9b3a4'));
+  for (let x = c.x0 + 2.2; x < c.x1; x += 3.1) for (const zz of [c.z0 + 0.75, c.z1 - 0.75]) W.slab('line', x - 0.24, zz - 0.03, x + 0.24, zz + 0.03, 3.232, 3.239, color('#6d6a61'));   // air slots
+  // grey steel posts: two flanges and a web, on a plate (IMG_2396, 2397); every other one has a downpipe with its foot kicked out
+  const post = (x, zz, pipe) => {
+    W.slab('steel', x - 0.02, zz - 0.09, x + 0.02, zz + 0.09, 0, 2.98, gs);
+    for (const q of [-0.09, 0.09]) W.slab('steel', x - 0.09, zz + q - 0.012, x + 0.09, zz + q + 0.012, 0, 2.98, gs);
+    W.slab('steel', x - 0.13, zz - 0.14, x + 0.13, zz + 0.14, 0, 0.018, gs); W.slab('steel', x - 0.12, zz - 0.13, x + 0.12, zz + 0.13, 2.955, 2.98, gs);
+    if (pipe) { W.cyl('steel', x + 0.15, 0.17, c.z1 - 0.06, 0.045, 0.045, 3.14, 10, color('#9ba0a6')); W.rod('steel', [x + 0.15, 0.2, c.z1 - 0.06], [x + 0.15, 0.06, c.z1 + 0.13], 0.09, color('#9ba0a6')); for (const y of [1.0, 2.4]) W.slab('steel', x + 0.09, c.z1 - 0.13, x + 0.21, c.z1, y, y + 0.035, gs); }
+  };
   const nP = Math.round((c.x1 - c.x0) / 6);
   for (let i = 0; i <= nP; i++) {
     const x = c.x0 + 1 + (i * (c.x1 - c.x0 - 1.5)) / nP;
-    W.cyl('flat', x, 0, c.z1 - 0.3, 0.09, 0.09, 3.2, 10, color('#8d9399')); addCircle(x, c.z1 - 0.3, 0.12);
-    if (i < nP) { const lx = x + (c.x1 - c.x0 - 1.5) / nP / 2; W.slab('glow', lx - 0.25, c.z0 + 1.9, lx + 0.25, c.z0 + 2.3, 3.16, 3.2, color('#ffe6bd')); LIGHTS.push([lx, c.z0 + 2.1, 3.15, 4]); }
+    post(x, c.z1 - 0.29, i % 2 === 0);
+    if (i < nP) { const lx = x + (c.x1 - c.x0 - 1.5) / nP / 2, lz = c.z0 + 2.1; W.slab('coat', lx - 0.25, lz - 0.2, lx + 0.25, lz + 0.2, 3.13, 3.24, color('#55524c')); W.slab('glow', lx - 0.18, lz - 0.14, lx + 0.18, lz + 0.14, 3.118, 3.131, color('#ffe6bd')); LIGHTS.push([lx, lz, 3.1, 4]); }
   }
+  for (const x of [COURT.step.x + 0.35, -34.98]) post(x, c.z0, false);      // the inner row, where the wall steps back (IMG_2396, 2397)
   // and one at its front corner past the office, by the main entrance, where nothing else holds it
-  W.cyl('flat', c.x1 - 0.3, 0, c.z0 + 0.3, 0.09, 0.09, 3.2, 10, color('#8d9399')); addCircle(c.x1 - 0.3, c.z0 + 0.3, 0.12);
+  post(c.x1 - 0.3, c.z0 + 0.3, false);
   for (const [x, z, rot] of COURT.benches) bench(W, x, z, rot);
   // the black steel fence from the office to the teachers' yard, with its gates, the PTSA banner
   // and no-smoking signs on the passage side, and a bike rack there (IMG_2396, IMG_2398, IMG_2399)
@@ -504,33 +641,17 @@ function roseBush(W, x, z, R, bloom, y = 0) {
 }
 // A tree rose (a standard): a bare stem with a round, flowering head.
 function treeRose(W, x, z, R, bloom) {
-  W.cyl('flat', x, 0, z, 0.03, 0.025, 1.1, 5, G.bark);
-  cards(W, x, 1.35, z, 0.46, 0.38, 0.46, G.leaf[0], R, 54, 0.36);
-  for (let k = 0; k < 12; k++) { const a = R() * Math.PI * 2, e = R() * Math.PI - Math.PI / 2; W.blob('flat', x + Math.cos(a) * Math.cos(e) * 0.5, 1.35 + Math.sin(e) * 0.4, z + Math.sin(a) * Math.cos(e) * 0.5, 0.07, 0.06, 0.07, bloom); }
+  limb(W, [x, 0, z], [x + (R() - 0.5) * 0.08, 0.95, z + (R() - 0.5) * 0.08], 0.045, 0.035, G.bark, 7);
+  crown(W, x, 1.35, z, 0.62, 0.5, G.leaf[2], { n: 7, per: 26, size: 0.34, from: [x, 0.9, z], th: 0.02 });
+  for (let k = 0; k < 16; k++) {                                        // blooms: a few cupped petals round a deeper heart
+    const a = R() * Math.PI * 2, e = 0.15 + R() * 1.2, X = x + Math.cos(a) * Math.cos(e) * 0.6, Y = 1.4 + Math.sin(e) * 0.5, Z = z + Math.sin(a) * Math.cos(e) * 0.6, s = 0.045 + R() * 0.015;
+    if (WINTER) continue;                                               // bare in winter, like its leaves
+    for (let q = 0; q < 4; q++) { const b = q * 1.571 + a; W.blob('flat', X + Math.cos(b) * s * 0.55, Y, Z + Math.sin(b) * s * 0.55, s * 0.62, s * 0.7, s * 0.62, bloom.clone().multiplyScalar(0.92 + 0.12 * (q % 2)), 1); }
+    W.blob('flat', X, Y + s * 0.3, Z, s * 0.45, s * 0.5, s * 0.45, bloom.clone().multiplyScalar(0.85), 0);
+  }
   addCircle(x, z, 0.1);
 }
 const darker = (c) => c.clone().multiplyScalar(0.62);
-// A storefront on the office's east-facing front wall at x, from zS (south end) to zN (north end):
-// 'f' a frosted glass bay (clear transom row, frosted middle, white panel below), 'd' a glass door,
-// '|' a pier. They stretch to fit.
-function frostFrontE(W, zS, zN, x, parts) {
-  const want = { f: 1.2, d: 1.0, '|': 0.3 }, k = (zS - zN) / parts.reduce((a, c) => a + want[c], 0);
-  const frame = color('#6b7076'), top = 3.1;
-  W.slab('flat', x, zN, x + 0.06, zS, 0, top, frame);
-  let z = zS;
-  for (const c of parts) {
-    const w = want[c] * k, a = z - 0.05, b = z - w + 0.05;          // a: the part's south edge, b: its north edge
-    const q = (y0, y1, col) => W.quad('glass', [x + 0.08, y0, a], [x + 0.08, y0, b], [x + 0.08, y1, b], [x + 0.08, y1, a], col, 'auto');
-    if (c === '|') W.slab('plaster', x, z - w, x + 0.2, z, 0, top, color('#efe8d6'));
-    else if (c === 'f') {
-      W.slab('flat', x + 0.06, b, x + 0.09, a, 0.05, 0.85, color('#f1f1ee'));
-      q(0.9, 2.15, color('#dfe6ea')); q(2.25, top - 0.06, color('#ffffff'));
-    } else { q(0.1, 2.3, color('#ffffff')); q(2.4, top - 0.06, color('#ffffff')); W.slab('flat', x + 0.08, a - 0.14, x + 0.12, a - 0.1, 0.9, 1.3, color('#c9ccd0')); }
-    W.slab('flat', x + 0.06, z - w - 0.03, x + 0.1, z - w + 0.03, 0, top, frame);
-    z -= w;
-  }
-}
-
 // The beds on B's quad side south of the entry block's bed, and the benches by that bed (layout.js
 // B_QUAD): crape myrtles set clear of the walls, then flax, feather grass, yellow daisies and small
 // shrubs, kept off B's piers.
