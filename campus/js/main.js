@@ -545,6 +545,7 @@ async function boot() {
     camera.updateMatrixWorld();                            // (this frame's view, not last frame's)
     SUN_VIEW.value.copy(lightDir).transformDirection(camera.matrixWorldInverse);
     const focusZ = camera.position.distanceTo(_focus.set(controls.orbit.tx, 0, controls.orbit.tz));   // where the lens is sharp
+    if (nk > 0 && quality !== 'low' && camera.layers.mask !== 2) LAMPS.cast(renderer, scene);     // the lamps' shadows, a couple a frame until they're done
     post.render(scene, camera, fade, { night: nk, wet: env.rain ? 1 : 0, real: REAL.value, sun: SUN, day: DAYLIGHT.value,
       fog: scene.fog.color, tilt, focus: focusZ, hazeFrom: focusZ * 0.9 * air,
       mist: HERO ? ISLAND_MIST : SLAB_MIST, lean: camera.layers.mask === 2 });   // (only layer 1: the particles)
@@ -674,7 +675,7 @@ async function boot() {
   }
 
   // for testing in a hidden browser tab, where requestAnimationFrame may not run
-  window.__campus = { NIGHT, applyLight, GI, sun, season: SEASON, THREE, renderer, scene, camera, controls, post, frame, rooms, applyQuality };
+  window.__campus = { LAMPS, NIGHT, applyLight, GI, sun, season: SEASON, THREE, renderer, scene, camera, controls, post, frame, rooms, applyQuality };
 
   if (params.get('room')) goToRoom(params.get('room'));
   if (params.get('view') === 'walk' && !params.get('room')) { controls.mode = 'walk'; controls.autoRotate = false; hud.setMode('walk'); }

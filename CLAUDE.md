@@ -1322,6 +1322,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     each lit pane). The sky itself (stars, high cloud, moon) is in life.js. `applyLight()` in main.js eases it all by `nk`, 0 day to
     1 night. The home page's island looks down, so there `aloft` keeps a deep, starry sky below the horizon for the words.
     The quad ground's shader uses all 16 textures a shader may have: adding one more breaks it.
+    **Lamp shadows** (`LAMPS.cast` in night.js, Ethan 2026-12-24): each of the first 64 lamps looks straight down once, the first time
+    evening comes, and notes what its light hits. The pictures sit under the lamp table in the same texture, so nothing is redrawn
+    per frame. Not on Low. Something added to the campus casts by itself (`castShadow`); plain planes such as banners are left out.
   - **B and R, close up** (same day: "按照片做窗框、百叶和接缝的凹凸，墙面保持光滑"). The helpers near the top of buildings.js, used
     while `DEEP` is on (B, its entry block, R, the cafeteria's quad side, the front office); other buildings keep the flat kit windows until their turn.
     - `courses()` lays precast panels with real joints between them: 3 cm deep (`G`), dark at the back, a sloping lower lip that
