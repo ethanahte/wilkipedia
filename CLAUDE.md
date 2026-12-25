@@ -1303,6 +1303,16 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     - Shadows are redrawn only when their box moves (or every 40 frames), not every frame: `shadowKey` in main.js. Shadow
       casters are double-sided, or light leaks in a saw-tooth where a roof meets a wall.
     - Frame time on Ethan's Mac: high ~17 ms, medium ~9, low ~4. The automatic step-down covers slower computers.
+  - **The showcase patch round the cedar** (Ethan 2026-12-24: "先做广场样板… 其他地方先不动"): 17 m round the tree taken much further than
+    the rest, to see if he likes it before it spreads. Everything in it is from IMG_2332–2340.
+    - Light: `campus/light/summer.bin` / `winter.bin` (80 KB each), the sky and bounced light at 6,728 points, read by `GI` in
+      toon.js in place of the plain sky light (by day, dry, High and Medium, natural style; eased in like the photographs). Made
+      by `python3 tools/bake_light.py`, then `bake()` on the page: run it again for both when something big near the cedar moves.
+    - Ground: `HOLES` (layout.js) are cut out of every ground mesh (`groundDetail`, at most 8), and `bed()` in ground.js lays the bark
+      in them: 5 cm down in the young trees' beds, heaped 17 cm toward the cedar's trunk (`cedarMound`, walked on too).
+      The `zone` part of `groundDetail` has broom lines, slabs a hair out of level, eased joints, dirt off the beds.
+    - `quadwear.js`: the slab's cut edge, hairline cracks, gum, dry leaves, the steel cover, grey cans with their bags, the painted
+      table with its worn paint, the chain. Its random numbers are its own. In winter only the edges, table, cans and chain show.
   - **Hero performance** (Ethan 2026-12-13: slow on Chromebooks; "优化… not get rid of any features"). Nothing is
     removed. While the camera sees only the particles (`lean` in post.render: layer mask 2), the composite skips the
     outlines, haze, mist and sunbeam passes: measured by day and night from all round, they change no pixel there.

@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { shuffleSprays } from './nature.js';
 import { World, distToLine, inPoly } from './geo.js';
-import { makeTextures, makeMaterials, setAniso, setHardLight, SUN_VIEW, DAY as DAYLIGHT, PIXEL, REAL, PHOTO, loadPhotos } from './toon.js';
+import { makeTextures, makeMaterials, setAniso, setHardLight, SUN_VIEW, DAY as DAYLIGHT, PIXEL, REAL, PHOTO, loadPhotos, GI, loadLight } from './toon.js';
 import { buildGround } from './ground.js';
 import { buildBuildings } from './buildings.js';
 import { buildLandmarks } from './landmarks.js';
@@ -96,8 +96,8 @@ async function boot() {
   const LEAVES = { high: 1, medium: 0.75, low: 0.5 };          // how much of every plant's foliage is drawn
   // The photographed materials (campus/tex, 2.4 MB) come once the campus is up; on the home page only when someone flies in.
   // Low quality never fetches them.
-  let photos = 0, photosNow = false;
-  const wantPhotos = () => { photosNow = true; if (quality !== 'low' && !photos) { photos = 1; loadPhotos().then(() => { photos = 2; }, () => { photos = 0; }); } };
+  let photos = 0, photosNow = false, light = 0;
+  const wantPhotos = () => { photosNow = true; if (quality !== 'low' && !photos) { photos = 1; Promise.all([loadPhotos(), loadLight().then(() => { light = 1; }, () => {})]).then(() => { photos = 2; }, () => { photos = 0; }); } };
   const applyQuality = (q, { save = true } = {}) => {
     quality = q;
     if (save) { try { localStorage.setItem(QKEY, q); } catch { /* ok */ } }
@@ -485,6 +485,7 @@ async function boot() {
     // reach and the shadows all follow it, so nothing switches at either end of the flight: Ethan 2026-12-24)
     const air = controls.air, rk = HERO ? 1 - smooth(air, 0.15, 0.9) : 1;
     const pk = photos === 2 && quality !== 'low' && style !== 'pixel' ? 1 : 0; PHOTO.value += Math.sign(pk - PHOTO.value) * Math.min(Math.abs(pk - PHOTO.value), dt * 1.5);   // the photographs fade in
+    const gk = light && pk && !env.night && !env.rain ? REAL.value : 0; GI.on.value += Math.sign(gk - GI.on.value) * Math.min(Math.abs(gk - GI.on.value), dt * 1.5);   // the light worked out beforehand (toon.js)
     if (rk !== realK && (Math.abs(rk - realK) > 0.01 || rk === 0 || rk === 1)) setReal(rk);
     scene.fog.density = dens * Math.pow(0.11 * THREE.MathUtils.clamp(420 / Math.max(camFar, 1), 0.08, 1), air) * (post.capture ? 0.3 : 1);
     const cl = (1 - smooth(camera.position.y, 150, 250) * smooth(air, 0, 0.3)) * (1 - REAL.value);   // (the natural sky draws its own)
@@ -675,7 +676,7 @@ async function boot() {
   }
 
   // for testing in a hidden browser tab, where requestAnimationFrame may not run
-  window.__campus = { season: SEASON, THREE, renderer, scene, camera, controls, post, frame, rooms, applyQuality };
+  window.__campus = { GI, sun, season: SEASON, THREE, renderer, scene, camera, controls, post, frame, rooms, applyQuality };
 
   if (params.get('room')) goToRoom(params.get('room'));
   if (params.get('view') === 'walk' && !params.get('room')) { controls.mode = 'walk'; controls.autoRotate = false; hud.setMode('walk'); }

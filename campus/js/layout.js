@@ -250,6 +250,13 @@ export const QUAD_SPOTS = [[-39.8, -23.1], [-39.2, 25.2], [-38.6, -13.9], [-36.9
   [9.9, -16.8], [13.3, -17.8], [15.3, 30.9], [16.5, -20.3], [20.9, -16.2], [26.9, -22.1], [27.3, 25.2],
   // the ring of umbrella tables just south of the cedar
   [-0.4, 8.6], [7.6, 8.6], [11.4, 8.3], [15, 8.8], [19, 8.4]];
+// The holes in the paving round the cedar: its own bed, then the young trees' (their bark lies below the slab).
+// [x, z, radius]. The trees are the ones quad.js plants; ground.js cuts the holes, quadwear.js gives them their edge.
+export const isTreeSpot = (x, z, i) => !(Math.hypot(x, z - 8.5) < 12 && z > 7) && (i % 5 === 0 || i % 5 === 2 || i % 5 === 3);
+export const HOLES = [[CEDAR.x, CEDAR.z, CEDAR.bed], ...[...QUAD_SPOTS.filter(([x, z], i) => isTreeSpot(x, z, i)), ...CEDAR_TREES]
+  .filter(([x, z]) => Math.hypot(x, z) < 17 && z >= -12).map(([x, z]) => [x, z, 1.2])];
+// how high the cedar's bark is heaped toward its trunk
+export const cedarMound = (x, z) => { const f = Math.hypot(x - CEDAR.x, z - CEDAR.z) / CEDAR.bed; return f < 1 ? 0.17 * (1 - f * f) + 0.018 * Math.sin(x * 2.3 + z) * Math.sin(z * 2.9 - x * 0.7) * (1 - f) : 0; };
 export const LAWN_TREES = [[2, 20], [9, 16.5], [15, 23.5], [4.5, 27], [-30, 25], [-26, 29.5]];
 export const LAMPS = [[-12, 1.3], [-27, 11.5], [-2, -13], [22, -8], [-38, -18], [26, 20], [-4, 30.8], [-30.5, 32], [-18.3, 3.3], [30, -24], [3.3, -3.6]];   // [-18.3, 3.3]: the one with the flag, due north of the stage (IMG_2324, satellite); [3.3, -3.6]: at the cedar's bed (IMG_2335)
 // (no table stands on a lawn or at a lamp: Ethan)

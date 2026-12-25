@@ -11,7 +11,8 @@
 
 import { color, rng, inPoly, ensureCCW } from './geo.js';
 import * as THREE from 'three';
-import { STAGE, CEDAR, R_FRONT, CEDAR_PICNIC, CEDAR_CANS, CEDAR_TABLES, CEDAR_TREES, QUAD_SPOTS, LAWN_TREES, LAMPS, PICNIC, PICNIC_COLOR, PICNIC_LIB, lawnHeight } from './layout.js';
+import { STAGE, CEDAR, R_FRONT, CEDAR_PICNIC, CEDAR_CANS, CEDAR_TABLES, CEDAR_TREES, QUAD_SPOTS, LAWN_TREES, LAMPS, PICNIC, PICNIC_COLOR, PICNIC_LIB, lawnHeight, cedarMound } from './layout.js';
+import { wear, brute, paintedTable, chain, inZone } from './quadwear.js';
 import { canvasTex, decalMat } from './toon.js';
 import { cedar, groundcover, youngTree, crapeMyrtle, grassTuft, shrub, shadeTree, flax, G } from './nature.js';
 import { addCircle, addOBB, addBox, addHeight, addPoly } from './collide.js';
@@ -34,11 +35,11 @@ function chips(W, x, z, R0, n) {
   if (WINTER) return;                                                                     // (under the snow)
   for (let i = 0; i < n; i++) {
     const out = i % 14 === 0, a = r() * 6.283, d = out ? R0 + r() * r() * 1.3 : 0.9 + Math.sqrt(r()) * (R0 - 0.95), cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d;
-    const L = 0.025 + r() * 0.05, w = 0.005 + r() * 0.009, t = 0.003 + r() * 0.004, b = r() * 6.283, tilt = (r() - 0.5) * (out ? 0.05 : 0.5), ux = Math.cos(b), uz = Math.sin(b), y = 0.026 + Math.abs(tilt) * L + r() * (out ? 0 : 0.008);
+    const L = 0.025 + r() * 0.05, w = 0.005 + r() * 0.009, t = 0.003 + r() * 0.004, b = r() * 6.283, tilt = (r() - 0.5) * (out ? 0.05 : 0.5), ux = Math.cos(b), uz = Math.sin(b), y = 0.026 + cedarMound(cx, cz) + Math.abs(tilt) * L + r() * (out ? 0 : 0.008);
     const P = (l, s, h) => [cx + ux * l - uz * s, y + h + tilt * l, cz + uz * l + ux * s], c = cols[(r() * 6) | 0].clone().multiplyScalar(0.8 + r() * 0.35);
     const T = [P(-L, -w * 0.4, t), P(-L * 0.6, -w, t), P(L * 0.7, -w * 0.9, t), P(L, w * 0.3, t), P(L * 0.5, w, t), P(-L * 0.8, w * 0.8, t)], up = [-ux * tilt, 1, -uz * tilt];
     for (let k = 1; k < 5; k++) { pos.push(T[0], T[k + 1], T[k]); nor.push(up, up, up); col.push(c, c, c); }
-    T.forEach((A, k) => { const B = T[(k + 1) % 6], A0 = [A[0], y - 0.012, A[2]], B0 = [B[0], y - 0.012, B[2]], m = [(A[0] + B[0]) / 2 - cx, 0.15 * L, (A[2] + B[2]) / 2 - cz], q = Math.hypot(...m), N = m.map((v) => v / q), e = c; pos.push(A, B, B0, A, B0, A0); for (let j = 0; j < 6; j++) { nor.push(N); col.push(e); } });
+    T.forEach((A, k) => { const B = T[(k + 1) % 6], A0 = [A[0], A[1] - 0.012, A[2]], B0 = [B[0], B[1] - 0.012, B[2]], m = [(A[0] + B[0]) / 2 - cx, 0.15 * L, (A[2] + B[2]) / 2 - cz], q = Math.hypot(...m), N = m.map((v) => v / q), e = c; pos.push(A, B, B0, A, B0, A0); for (let j = 0; j < 6; j++) { nor.push(N); col.push(e); } });
   }
   for (let i = 0; i < pos.length; i += 48) W.tris('chip', pos.slice(i, i + 48), nor.slice(i, i + 48), null, col[i]);
 }
@@ -53,11 +54,13 @@ export function buildQuad(W, decals) {
   cedar(W, CEDAR.x, CEDAR.z, R);
   addCircle(CEDAR.x, CEDAR.z, 0.9);
   chips(W, CEDAR.x, CEDAR.z, CEDAR.bed, 1500);
+  wear(W);
   for (const [x, z, rot, kind] of CEDAR_PICNIC) {
     if (kind === 'blue') picnic(W, x, z, rot, color('#7fb2de'), color('#7fb2de'), color('#7fb2de'), color('#5f93c4'));
     else picnic(W, x, z, rot, green, green, green);
   }
   for (const [x, z] of CEDAR_CANS) can(W, x, z);
+  { const [cx, cz] = CEDAR_CANS[0], [tx, tz] = CEDAR_PICNIC[0]; for (const [y, d] of [[0.3, 0.2], [0.42, 0.12]]) chain(W, [tx - 0.06, y, tz + 0.72], [cx + 0.12, 0.67, cz - 0.27], d); }
   for (const [x, z] of CEDAR_TABLES) umbrellaTable(W, x, z, R);
   for (const [x, z] of CEDAR_TREES) { youngTree(W, x, z, R, { h: 4.4 + R() * 1.2, stake: R() < 0.5 }); addCircle(x, z, 0.25); }
 
@@ -317,6 +320,7 @@ function umbrella(W, x, z) {
     }
   }
   W.tris('coat', up, un, null, dark); W.tris('coat', dn, dd, null, pale);
+  for (let i = 0; i < 8; i++) { const a = i * 0.7854 + 0.2; W.rod('coat', at(0.04, a, -0.03), at(0.55, a, -0.03), 0.013, color('#aeada8')); W.rod('coat', at(0.55, a, -0.03), at(0.99, a, -0.03), 0.013, color('#aeada8')); }   // the seams underneath (IMG_2335)
   bent(W, Array.from({ length: 20 }, (_, i) => at(1, i * 0.314159, -0.014)), 0.036, dark, true);
   W.cyl('steel', x, H + 0.165, z, 0.07, 0.04, 0.025, 12, dark); W.cyl('steel', x, H + 0.02, z, 0.05, 0.05, 0.12, 12, black, { bottom: true });
 }
@@ -354,11 +358,9 @@ export function umbrellaTable(W, x, z, R) {
 // posts (IMG_2333).
 function picnic(W, x, z, rot, top, benchA, benchB, frame = greenDark, len = 1.85) {
   const solid = top.b > top.r * 1.35 && top.b > top.g && benchA.equals(top);
+  if (solid) paintedTable(W, x, z, rot, len);
   W.with(x, 0, z, rot, () => {
     if (solid) {
-      W.box('flat', 0, 0.74, 0, len, 0.08, 0.76, top);
-      for (const s of [-1, 1]) W.box('flat', 0, 0.44, s * 0.68, len, 0.07, 0.3, top);
-      for (const sx of [-0.62, 0.62]) { W.box('flat', sx, 0.35, 0, 0.2, 0.7, 0.24, frame); for (const s of [-1, 1]) W.box('flat', sx, 0.2, s * 0.68, 0.16, 0.41, 0.16, frame); }
       return;
     }
     sheet(W, 0.785, 0, len, 0.76, top); sheet(W, 0.465, 0.67, len, 0.28, benchA, { r: 0.05 }); sheet(W, 0.465, -0.67, len, 0.28, benchB, { r: 0.05 });
@@ -448,7 +450,7 @@ function frontOfR(W, R) {
   picnic(W, lx, lz, lrot, green, green, green, greenDark, llen);
   for (const [x, z] of F.cans) can(W, x, z);
   // the benches back onto the last triangle's south slanted edge, facing out from it
-  const [, , ltx, ltz] = TEETH[TEETH.length - 1], el = Math.hypot(F.back - ltx, F.z1 - ltz);
+  const [, ltx, ltz] = TEETH[TEETH.length - 1], el = Math.hypot(F.back - ltx, F.z1 - ltz);
   const ux = (F.back - ltx) / el, uz = (F.z1 - ltz) / el, rot = Math.atan2(-uz, ux) + Math.PI / 2;
   for (const t of F.benches) bench(W, ltx + ux * t - uz * 0.3, ltz + uz * t + ux * 0.3, rot);
   for (const [x, z, kind] of F.pots) {
@@ -483,6 +485,7 @@ function barrel(W, x, z, col) {
   bent(W, Array.from({ length: 12 }, (_, i) => [x + Math.cos(i * 0.5236) * 0.325, 0.89, z + Math.sin(i * 0.5236) * 0.325]), 0.045, col, true);
 }
 function can(W, x, z) {
+  if (inZone(x, z)) { brute(W, x, z); addCircle(x, z, 0.32, 0.77); return; }
   barrel(W, x, z, galv);
   W.cyl('steel', x, 0.89, z, 0.32, 0.2, 0.07, 20, galv, { top: false }); W.cyl('steel', x, 0.93, z, 0.2, 0.2, 0.004, 16, color('#121314'));
   addCircle(x, z, 0.36, 0.95);
@@ -490,6 +493,7 @@ function can(W, x, z) {
 
 function trash(W, x, z, R) {
   const col = R() < 0.5 ? galv : color('#3a4a5a');
+  if (inZone(x, z)) { R(); brute(W, x, z, color('#3c4247')); addCircle(x, z, 0.32, 0.77); return; }      // (the dark ones: IMG_2336)
   barrel(W, x, z, col);
   W.blob('steel', x, 0.92, z, 0.315, 0.16, 0.315, col, 2);
   W.with(x, 1.0, z, R() * 6, () => W.box('steel', 0.2, 0, 0, 0.16, 0.1, 0.24, color('#121314')));
