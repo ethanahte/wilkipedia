@@ -285,9 +285,7 @@ async function boot() {
     if (controls.mode === 'fly' && !booted) { controls.mode = 'walk'; controls.autoRotate = false; }
     else if (controls.mode !== 'walk') controls.landAt(controls.pos.x, controls.pos.z, s.yaw);
     placeHighlight(highlight, r);
-    hud.toast(r.floor > 1
-      ? `${r.label}: floor ${r.floor} of ${r.buildingName}. Its plate is up on the wall; the inside comes in a later update.`
-      : `${r.label}, ${r.buildingName}. The inside comes in a later update; click the plate for its Wilkipedia page.`, 5200);
+    selectRoom(r);
     return true;
   };
   api.goToRoom = goToRoom;
@@ -318,7 +316,7 @@ async function boot() {
     return hit ? rooms[Math.floor(hit.faceIndex / 2)] : null;
   };
   canvas.addEventListener('click', () => {
-    if (controls.mode !== 'walk') return;
+    if (controls.mode !== 'walk' || hud.busy) return;   // (a click beside the menu only closes it)
     const r = pick();
     if (r) { selectRoom(r); document.exitPointerLock?.(); return; }
     if (!controls.locked && !controls.touch && !hud.big) controls.requestLock();
@@ -335,7 +333,7 @@ async function boot() {
     else if (/^Digit[1-6]$/.test(e.code)) goToSpot(+e.code.slice(5) - 1);
     else if (e.code === 'KeyM') toggleMap();
     else if ((e.code === 'KeyE' || e.code === 'Enter') && hover) selectRoom(hover);
-    else if (e.code === 'Escape') { hud.closeBig(); hud.roomCard(null); }
+    else if (e.code === 'Escape') hud.close();
   });
   const toggleFly = () => {
     if (controls.mode === 'walk') controls.flyUp();
@@ -381,16 +379,12 @@ async function boot() {
     if (controls.mode === 'walk') { controls.setWalk(s[1], s[2], Math.atan2(-(s[3] - s[1]), -(s[4] - s[2])), 0.04); }
     else controls.landAt(s[1], s[2], Math.atan2(-(s[3] - s[1]), -(s[4] - s[2])));
   };
-  // the key bar: just the essentials (everything else is in View and the ? sheet)
-  document.getElementById('keys').innerHTML = [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump, climb'], ['F', 'Fly'], ['M', 'Map'], ['1–6', 'Places'], ['H', 'Hide UI']]
-    .map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join('');
-  document.getElementById('h-jump').textContent = 'Jump, or climb what’s in front of you: a fence, a wall, a roof. You can wade in the creek and swim in the pool.';
   hud.bind({
     onFly: toggleFly, onMap: toggleMap, onQuality: (q) => applyQuality(q),
     onStyle: (s) => api.setStyle(s), onTime: (t) => api.setTime(t), onRain: (on) => api.setRain(on), onSeason: (s) => api.setSeason(s),
     onSfx: (on) => { sound.setSfx(on); hud.setSound(sound.prefs); }, onMusic: (on) => { sound.setMusic(on); hud.setSound(sound.prefs); },
     spots: SPOTS.map((s) => s[0]), onGo: (i) => goToSpot(i),
-    onHelp: () => { document.getElementById('help').hidden = false; document.exitPointerLock?.(); },
+    onHelp: () => { hud.help(true); document.exitPointerLock?.(); },
   });
 
   const where = (x, z) => {
@@ -566,7 +560,7 @@ async function boot() {
     running += dt;
     if (running > 6 && !controls.hero && document.visibilityState === 'visible' && dt > 0.034 && quality !== 'low') {
       slow += dt;
-      if (slow > 4) { slow = 0; const next = quality === 'high' ? 'medium' : 'low'; applyQuality(next, { save: false }); hud.toast(`Switched to ${next} quality to keep things smooth. You can change it with the quality button.`); }
+      if (slow > 4) { slow = 0; const next = quality === 'high' ? 'medium' : 'low'; applyQuality(next, { save: false }); hud.toast(`Switched to ${next} quality to keep things smooth. You can change it in the menu.`); }
     } else slow = Math.max(0, slow - dt * 0.5);
     // the home page's island on a slow computer (a Chromebook): nothing is taken away, it's drawn at fewer pixels
     // instead, a step at a time, until it keeps up (the points keep their size on screen: uScale follows the
@@ -640,7 +634,7 @@ async function boot() {
         canvas.focus();
       } else if (m.cmd === 'exit' && !controls.hero) {
         entered = false; controls.hero = true;
-        document.exitPointerLock?.(); hud.closeBig(); hud.roomCard(null);
+        document.exitPointerLock?.(); hud.close();
         document.body.classList.add('hero');
         if (quality === 'high') applyQuality('medium', { save: false });
         const air = controls.air, from = camera.clone();
@@ -702,7 +696,7 @@ async function boot() {
   if (HERO) hero();
   if (BACK) canvas.focus();
   document.addEventListener('pointerlockchange', () => { document.body.dataset.locked = document.pointerLockElement === canvas ? '1' : '0'; });
-  if (controls.touch && !params.get('room')) hud.toast('Left thumb to walk, right thumb to look. Tap “Fly up” for the aerial view.', 6000);
+  if (controls.touch && !params.get('room')) hud.toast('Left thumb walks, right thumb looks. Tap to bring the buttons back.', 6000);
   requestAnimationFrame(loop);
 }
 

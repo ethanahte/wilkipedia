@@ -1401,7 +1401,7 @@ def build_static(courses):
   <li><b>Campus map</b><span>Redrawn from the Wilcox High School campus map</span></li>
   <li><b>Cafeteria menu</b><span>Santa Clara Unified Nutrition Services (live)</span></li>
   <li><b>Class colours</b><span>Wikipedia, “Adrian C. Wilcox High School”</span></li>
-  <li><b>Typefaces</b><span>Your device’s own system font (SF Pro on Apple devices); Inter elsewhere (SIL Open Font License, hosted on this site); Newsreader on the 3D campus</span></li>
+  <li><b>Typefaces</b><span>Your device’s own system font (SF Pro on Apple devices); Inter elsewhere (SIL Open Font License, hosted on this site); Newsreader on the 3D campus’s room signs</span></li>
   <li><b>3D campus materials</b><span>Photographed concrete, asphalt, plaster and bark from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0), by Dimitrios Savva, Rico Cilliers, Amal Kumar and Charlotte Baglioni, rock by Dario Barresi and Rico Cilliers; grass from <a href="https://ambientcg.com" target="_blank" rel="noopener">ambientCG</a> (CC0)</span></li>
   <li><b>Orrery sky</b><span>Milky Way panorama, <a href="https://www.eso.org/public/images/eso0932a/" target="_blank" rel="noopener">ESO/S. Brunier ↗</a></span></li>
 </ul></section>""", data={"page": "credits"}, private=True,
@@ -1646,37 +1646,34 @@ def build_campus():
 
 <div id="loader" role="status">
   <div class="load-in">
-    <p class="kicker">WILKIPEDIA · 3D CAMPUS</p>
-    <h1>Wilcox, drawn by hand</h1>
-    <p>The whole school to walk around: the quad and its cedar, Building B, Building R, the gyms and the stadium. Every room on the official map is labelled.</p>
+    <h1>WILCOX</h1>
     <div class="track"><div id="load-bar"></div></div>
     <div id="load-msg">Starting…</div>
   </div>
 </div>
 
 <header class="bar">
-  <a class="back" href="../" aria-label="Back to Wilkipedia">←<span class="long">&nbsp;Wilkipedia</span></a>
-  <div class="title"><span class="w">W</span>Wilcox campus</div>
+  <a class="ic back" href="../" aria-label="Back to Wilkipedia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5 7.5 12l7.5 7.5"/></svg><span>Wilkipedia</span></a>
   <div class="tools">
-    <button type="button" id="btn-fly" class="primary"><span>Fly up</span></button>
-    <button type="button" id="btn-map"><span>Map</span> <kbd>M</kbd></button>
-    <button type="button" id="btn-view" aria-haspopup="true" aria-expanded="false" title="Style, time, weather, quality">
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>View</span></button>
-    <button type="button" id="btn-help" aria-label="Controls">?</button>
-    <div id="vmenu" role="dialog" aria-label="View settings" hidden>
-      <div class="vrow"><span class="vk">Style <kbd>P</kbd></span><div class="seg" data-set="style"><button type="button" data-v="diorama">Diorama</button><button type="button" data-v="pixel">Pixel</button></div></div>
-      <div class="vrow"><span class="vk">Season</span><div class="seg" data-set="season"><button type="button" data-v="spring">Spring</button><button type="button" data-v="summer">Summer</button><button type="button" data-v="autumn">Autumn</button><button type="button" data-v="winter">Winter</button></div></div>
-      <div class="vrow"><span class="vk">Time <kbd>N</kbd></span><div class="seg" data-set="time"><button type="button" data-v="day">Day</button><button type="button" data-v="night">Night</button></div></div>
-      <div class="vrow"><span class="vk">Weather <kbd>R</kbd></span><div class="seg" data-set="rain"><button type="button" data-v="clear">Clear</button><button type="button" data-v="rain">Rain</button></div></div>
-      <div class="vrow"><span class="vk">Sound</span><div class="seg" data-set="sfx"><button type="button" data-v="off">Off</button><button type="button" data-v="on" title="Rain and the sounds around you">On</button></div></div>
-      <div class="vrow"><span class="vk">Music</span><div class="seg" data-set="music"><button type="button" data-v="off">Off</button><button type="button" data-v="on" title="Soft piano, made in the browser">On</button></div></div>
-      <div class="vrow"><span class="vk">Quality</span><div class="seg" data-set="q"><button type="button" data-q="high" title="Outlines, soft shadows, bloom">High</button><button type="button" data-q="medium" title="Outlines and shadows">Medium</button><button type="button" data-q="low" title="No outlines or shadows: for older phones">Low</button></div></div>
-      <div class="vrow go"><span class="vk">Go to</span><div class="vgo" id="vgo"></div></div>
-    </div>
+    <button type="button" class="ic" id="btn-fly" aria-label="Fly up"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="up" d="M2.5 14.5C5 8.5 9.5 8 12 13.5 14.5 8 19 8.5 21.5 14.5"/><path class="down" d="M12 3.5v12M7 11l5 5 5-5M5 20.5h14"/></svg><span>Fly up</span></button>
+    <button type="button" class="ic" id="btn-map" aria-label="Map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5 9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5L3.5 20zM9 4v13.5M15 6.5V20"/></svg><span>Map</span></button>
+    <button type="button" class="ic" id="btn-view" aria-label="Menu" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h16M4 15.5h16"/></svg><span>Menu</span></button>
   </div>
 </header>
+<div id="vmenu" role="dialog" aria-label="Menu" hidden>
+    <div id="vgo" aria-label="Go to"></div>
+    <div class="vrow"><span class="vk">Season</span><div class="seg" data-set="season"><button type="button" data-v="spring">Spring</button><button type="button" data-v="summer">Summer</button><button type="button" data-v="autumn">Autumn</button><button type="button" data-v="winter">Winter</button></div></div>
+    <div class="vrow"><span class="vk">Time</span><div class="seg" data-set="time"><button type="button" data-v="day">Day</button><button type="button" data-v="night">Night</button></div></div>
+    <div class="vrow"><span class="vk">Weather</span><div class="seg" data-set="rain"><button type="button" data-v="clear">Clear</button><button type="button" data-v="rain">Rain</button></div></div>
+    <div class="vrow"><span class="vk">Style</span><div class="seg" data-set="style"><button type="button" data-v="diorama">Natural</button><button type="button" data-v="pixel">Pixel</button></div></div>
+    <div class="vrow"><span class="vk">Sound</span><div class="seg" data-set="sfx"><button type="button" data-v="off">Off</button><button type="button" data-v="on">On</button></div></div>
+    <div class="vrow"><span class="vk">Music</span><div class="seg" data-set="music"><button type="button" data-v="off">Off</button><button type="button" data-v="on">On</button></div></div>
+    <div class="vrow"><span class="vk">Small map</span><div class="seg" data-set="mini"><button type="button" data-v="off">Off</button><button type="button" data-v="on">On</button></div></div>
+    <div class="vrow"><span class="vk">Quality</span><div class="seg" data-set="q"><button type="button" data-q="high">High</button><button type="button" data-q="medium">Medium</button><button type="button" data-q="low">Low</button></div></div>
+    <button type="button" id="btn-help">Controls</button>
+</div>
 
-<div id="minimap" title="Open the map (M)"><canvas></canvas><span class="n">N</span></div>
+<div id="minimap" aria-hidden="true"><canvas></canvas></div>
 <div id="crosshair"></div>
 <div id="place" aria-live="polite"></div>
 <div id="keys" aria-label="Keyboard controls"></div>
@@ -1685,34 +1682,32 @@ def build_campus():
 <div id="toast" role="status"></div>
 <aside id="room-card" hidden aria-live="polite"></aside>
 
-<div id="bigmap" hidden>
+<div id="bigmap" role="dialog" aria-label="Campus map" hidden>
+  <button type="button" class="x" aria-label="Close">×</button>
   <div class="sheet">
-    <button type="button" class="x" aria-label="Close">×</button>
     <h2>Campus map</h2>
-    <p class="meta">Click anywhere to go there, or type a room number.</p>
-    <form id="room-form"><input id="room-q" placeholder="Room, e.g. B107" aria-label="Room number" autocomplete="off"><button>Go</button></form>
+    <form id="room-form"><input id="room-q" placeholder="Room, like B107" aria-label="Room number" autocomplete="off" autocapitalize="characters"><button>Go</button></form>
     <canvas></canvas>
   </div>
 </div>
 
-<div id="help" hidden>
+<div id="help" role="dialog" aria-label="Controls" hidden>
+  <button type="button" class="x" aria-label="Close">×</button>
   <div class="sheet">
-    <button type="button" class="x" aria-label="Close">×</button>
-    <h2>Getting around</h2>
+    <h2>Controls</h2>
     <dl>
-      <dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Walk (arrow keys work too). Hold <kbd>Shift</kbd> to run.</dd>
-      <dt>Mouse</dt><dd>Click the view, then move the mouse to look. <kbd>Esc</kbd> gives the cursor back.</dd>
-      <dt><kbd>Space</kbd></dt><dd id="h-jump">Jump.</dd>
-      <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Jump to a viewpoint: the quad, the front, Building B, the gym, the stadium, the creek.</dd>
-      <dt><kbd>P</kbd></dt><dd>Switch style: the soft peach diorama, or pixel art.</dd>
-      <dt><kbd>N</kbd> <kbd>R</kbd></dt><dd>Day or night, rain or dry.</dd>
-      <dt><kbd>H</kbd></dt><dd>Hide everything but the view (for screenshots).</dd>
-      <dt><kbd>F</kbd></dt><dd>Fly up for the aerial view, and back down. Up there: drag to turn, right-drag to slide, scroll to zoom, double-click the ground to land.</dd>
-      <dt><kbd>M</kbd></dt><dd>The map: click anywhere to jump there, or type a room number.</dd>
-      <dt>Room plates</dt><dd>Point at a room number on a wall and click (or press <kbd>E</kbd>) to open that room on Wilkipedia.</dd>
-      <dt>On a phone</dt><dd>Left thumb walks, right thumb looks. Double-tap the ground from the air to land.</dd>
+      <dt class="keys-only">W A S D</dt><dd class="keys-only">Walk. Hold Shift to run.</dd>
+      <dt class="keys-only">Mouse</dt><dd class="keys-only">Click the view, then move to look. Esc gives the cursor back.</dd>
+      <dt class="keys-only">Space</dt><dd class="keys-only">Jump, or climb what’s in front of you.</dd>
+      <dt class="keys-only">F</dt><dd class="keys-only">Fly up, and back down. Up there: drag to turn, right-drag to slide, scroll to zoom, double-click the ground to land.</dd>
+      <dt class="keys-only">M</dt><dd class="keys-only">The map. Click anywhere on it to go there.</dd>
+      <dt class="keys-only">1 to 6</dt><dd class="keys-only">Go to one of the places in the menu.</dd>
+      <dt class="keys-only">N, R, P</dt><dd class="keys-only">Night, rain, pixel art.</dd>
+      <dt class="keys-only">E</dt><dd class="keys-only">Open the room number you’re pointing at.</dd>
+      <dt class="keys-only">H</dt><dd class="keys-only">Hide everything but the view.</dd>
+      <dt>Touch</dt><dd>Left thumb walks, right thumb looks. Tap to bring the buttons back. From the air, double-tap the ground to land.</dd>
     </dl>
-    <p class="meta">Built from the official campus map and satellite measurements. The streets, houses and creek around the school come from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (© OpenStreetMap contributors, ODbL). Room interiors come building by building.</p>
+    <p class="meta">Streets, houses and creek from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (© OpenStreetMap contributors, ODbL).</p>
   </div>
 </div>
 

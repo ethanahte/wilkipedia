@@ -1378,11 +1378,17 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     GPU streaks + ripples (ink mode 'add': they write zero to the G-buffer) and
     screen-space reflections on wet ground in post.js (near ground only).
   - Keys: WASD, Shift, Space jump, F fly, 1–6 viewpoints, P style, N night, R rain, M map, H hide UI.
-  - Top bar = Fly/Walk (gold, the main action), Map, View, ?. Everything else
-    lives in the View panel (`#vmenu`, built in build.py, wired in hud.bind):
-    segmented toggles for Style / Time / Weather / Quality and "Go to" chips
-    for the six viewpoints. Keep new settings in there, not as more bar
-    buttons. The bottom key bar lists only the essentials.
+  - **Interface** (Ethan 2026-12-24: the white boxes were "很乱"; he wants it like the game Sky: very simple, white). `hud.js` and
+    `campus.css`: thin white icons and words straight on the picture, no boxes, no keycaps, no gold buttons.
+    - Four icons only: back (left), fly / walk, map, menu (right). Everything else is in the menu (`#vmenu` in build.py): the six
+      places, then Season, Time, Weather, Style, Sound, Music, Small map, Quality, Controls. New settings go there as a `.vrow`.
+    - It fades when left alone (`body.calm`, `wake()`), and at once when the mouse is locked for looking. Moving the mouse, a tap,
+      or Tab brings it back. It stays while something is open.
+    - The place name is written across the view when you arrive (not again for 90 s); the keys show once, for 8 s.
+    - The small map is off unless turned on in the menu (localStorage `wilcox-campus-minimap`). The map is white lines on blurred
+      glass; its names are drawn at screen size (`_names`), and one that would overlap another is left out.
+    - Finding a room opens its card, with a gold diamond in front of the wall (a frame where the plate shows, in P).
+    - The OpenStreetMap credit fades with the icons and is also under Controls.
   - Phases: 1 = quad, front, landmarks, whole-campus massing (done). Next: B
     interiors (both floors, stairs), R, gyms/pool/stadium detail, west side.
 - **Announcement bar** (`#announce` under the header on every page,

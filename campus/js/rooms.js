@@ -138,7 +138,8 @@ function plates() {
   return mesh;
 }
 
-// A gold frame round the plate under the cursor: a bigger gold card just behind it.
+// A gold frame round the plate under the cursor: a bigger gold card just behind it. A room whose plate is hidden
+// gets a small gold diamond standing clear of the wall instead.
 export function makeHighlight() {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), gbuffer(new THREE.MeshBasicMaterial({ color: '#f5c400' })));
   m.visible = false;
@@ -149,7 +150,8 @@ export function placeHighlight(h, r) {
   const w = r.kind === 'classroom' ? 1.3 : 1.9;
   h.scale.set(w + 0.18, w * (SLOT_H / SLOT_W) + 0.14, 1);
   h.position.set(r.x - r.nx * 0.02, r.y, r.z - r.nz * 0.02);
-  h.rotation.set(0, Math.atan2(r.nx, r.nz), 0);
+  h.rotation.set(0, Math.atan2(r.nx, r.nz), 0, 'YXZ');
+  if (!r.stand) { h.scale.set(0.3, 0.3, 1); h.position.set(r.x + r.nx * 0.9, r.y, r.z + r.nz * 0.9); h.rotation.z = Math.PI / 4; }
   h.visible = true;
 }
 
