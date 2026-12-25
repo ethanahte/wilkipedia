@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { color, rng } from './geo.js';
 import { canvasTex, decalMat } from './toon.js';
 import { FRONT, CARPORTS, BUILDINGS, COURT, B_BED, B_QUAD } from './layout.js';
-import { wallEdges } from './buildings.js';
+import { wallEdges, ROOM_SIGNS } from './buildings.js';
 import { LIGHTS } from './lights.js';
 import { palm, flax, grassTuft, shrub, shadeTree, youngTree, crapeMyrtle, cards, crown, limb, blade, G } from './nature.js';
 import { umbrellaTable, poppies, bench } from './quad.js';
@@ -227,7 +227,36 @@ export function buildLandmarks(W, group, fontFamily) {
     W.slab('steel', x - 0.015, zc - 0.12, x + 0.015, zc + 0.12, 0, 3.24, g);
     for (const s of [-1, 1]) W.slab('steel', x - 0.075, zc + s * 0.12 - 0.012, x + 0.075, zc + s * 0.12 + 0.012, 0, 3.24, g);
     W.slab('steel', x - 0.12, zc - 0.17, x + 0.12, zc + 0.17, 0, 0.02, g);
+    // the plates that hold it to the beam, and at every third post a downpipe with its foot kicked out (IMG_2363, IMG_2371)
+    W.slab('steel', x - 0.13, zc - 0.16, x + 0.13, zc + 0.16, 3.2, 3.225, g);
+    if (Math.round((x + 15) / 5) % 3 === 1) {
+      W.cyl('steel', x + 0.15, 0.16, wz1 - 0.02, 0.045, 0.045, 3.42, 10, color('#a3a8ad'));
+      W.rod('steel', [x + 0.15, 0.2, wz1 - 0.02], [x + 0.15, 0.06, wz1 + 0.17], 0.09, color('#a3a8ad'));
+      for (const y of [1.1, 2.6]) W.slab('steel', x + 0.09, wz1 - 0.09, x + 0.21, wz1 + 0.035, y, y + 0.035, g);
+    }
   }   // grey steel posts (IMG_2363)
+  // the gutter's joint covers, and a deeper line under its lip (IMG_2364)
+  for (let x = wx0 + 1.2; x < 62; x += 2.48) W.slab('flat', x - 0.03, wz1 - 0.02, x + 0.03, wz1 + 0.032, 3.55, 3.785, color('#dcd4c1'));
+  W.slab('line', wx0, wz1 + 0.021, 62.6, wz1 + 0.024, 3.755, 3.78, color('#8f8672'));
+  // under the soffit: the pipe along the beam on its clips, plaster joints, and small vent grilles (IMG_2367, IMG_2368)
+  W.rod('steel', [wx0 + 0.3, 3.4, wz1 - 0.44], [62.4, 3.4, wz1 - 0.44], 0.07, color('#d6cfbe'));
+  for (let x = wx0 + 1.5; x < 62; x += 2.5) W.slab('steel', x - 0.015, wz1 - 0.49, x + 0.015, wz1 - 0.39, 3.36, 3.5, color('#b9b3a4'));
+  for (let x = -12.4; x < 62; x += 7.5) W.slab('line', x - 0.008, wz0 + 0.02, x + 0.008, wz1 - 0.34, 3.494, 3.499, color('#b5ab94'));
+  for (const [x, z] of [[-10.6, -30.6], [2.2, -29.4], [24.7, -29.4], [47.2, -29.4]]) {
+    W.slab('flat', x - 0.2, z - 0.2, x + 0.2, z + 0.2, 3.48, 3.5, color('#f4f1e8'));
+    for (let k = -3; k <= 3; k++) W.slab('line', x - 0.15, z + k * 0.045 - 0.008, x + 0.15, z + k * 0.045 + 0.008, 3.476, 3.481, color('#77726a'));
+  }
+  // its west end is boarded in two laps with the same beam below (IMG_2371)
+  W.slab('flat', wx0 - 0.05, -33.4, wx0 + 0.02, wz1 + 0.03, 3.5, 3.68, color('#e3dccb')); W.slab('flat', wx0 - 0.08, -33.4, wx0 + 0.02, wz1 + 0.06, 3.66, 3.84, color('#e3dccb'));
+  W.slab('flat', wx0 + 0.02, wz0, wx0 + 0.18, wz1 - 0.16, 3.24, 3.52, color('#ddd5c2'));
+  // the room signs by the doors
+  for (const [x, y, z, lines] of ROOM_SIGNS) {
+    W.box('flat', x, y, z, 0.38, 0.2, 0.015, color('#b9bcbe'));
+    group.add(decal(textCanvas(256, 128, (g, w, h) => {
+      g.clearRect(0, 0, w, h); g.fillStyle = '#1b1d20'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = '700 38px "Helvetica Neue", Arial, sans-serif';
+      lines.forEach((l, i) => g.fillText(l, 18, 42 + i * 46));
+    }), x, y, z + 0.012, 0.38, 0.19));
+  }
 
   // ── Building R: the ASB Office awning on the quad side ──
   const asbZ0 = 13.8, asbZ1 = 20.1;            // the southernmost bay (Ethan: "on the very right side")

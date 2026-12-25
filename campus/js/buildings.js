@@ -181,6 +181,7 @@ function deepDoor(W, e, t, w, h, col, { glass, frameCol, single, plain }) {
     rim(W, -w / 2 - 0.08, w / 2 + 0.08, -0.05, h + 0.07, 0.08, frameCol, 0.12);
     if (!glass) {
       W.box('coat', 0, h / 2, 0.03, w, h, 0.06, col, 0, BACK);
+      if (!plain) { const x = -w * 0.26; glassIn(W, x - 0.06, x + 0.06, 1.15, h - 0.25, DARK, 0.066); rim(W, x - 0.085, x + 0.085, 1.125, h - 0.225, 0.025, col, 0.078, 0.06); }
       for (const y of [0.25, h / 2, h - 0.25]) W.cyl('steel', w / 2 - 0.01, y - 0.06, 0.068, 0.013, 0.013, 0.12, 6, RC.galv);
       W.box('steel', -w / 2 + 0.09, 1.02, 0.065, 0.045, 0.24, 0.012, RC.galv);
       W.box('steel', -w / 2 + 0.14, 1.0, 0.115, 0.13, 0.022, 0.022, RC.galv); W.box('steel', -w / 2 + 0.09, 1.0, 0.09, 0.03, 0.03, 0.05, RC.galv);
@@ -659,40 +660,55 @@ function buildR(W, b) {
 // doors) in groups between cream piers; the tall dining hall set 2.4 m back above
 // it with a band of clerestory windows, white panels over glass; the lower wings
 // either side plain cream with yellow doors, a notice board and a box fountain.
-const CC = { frame: color('#5d6166'), panel: color('#ebe7dc'), pier: color('#ece3cc'), white: color('#f4f3ee') };
+const CC = { frame: color('#5d6166'), caf: color('#868a8e'), panel: color('#ebe7dc'), pier: color('#ece3cc'), white: color('#f4f3ee') };
 const southWall = (x0, x1, z) => rWall(x0, z, x1, z, 0, 1);        // t = x - x0
 
-// A run of storefront along a south-facing wall from x0 to x1. parts: 'p' a window
-// bay, 'd' a pair of glass doors, 's' a single glass door, 'S' a wide one; they stretch to fit.
-function storefront(W, z, x0, x1, parts, top = 3.1) {
-  const want = { p: 1.35, d: 1.9, s: 1.0, S: 2.0 };   // S: a wide single door (the snack bar's)
-  const k = (x1 - x0) / [...parts].reduce((a, c) => a + want[c], 0);
-  onWall(W, southWall(x0, x1, z), 0, 0, 0.03, () => {
-    W.box('flat', (x1 - x0) / 2, top / 2, 0, x1 - x0, top, 0.06, CC.frame);
+// A grey steel leaf with two panes, one over the other, between broad rails, and a black pull on a steel plate
+// (IMG_2364, IMG_2368). hand: the side its pull is on.
+function paneLeaf(W, a, b, h, hand) {
+  for (const [p, q] of [[0.34, 0.98], [1.3, h - 0.17]]) { glassIn(W, a + 0.13, b - 0.13, p, q, DARK, 0.045); rim(W, a + 0.11, b - 0.11, p - 0.02, q + 0.02, 0.025, CC.caf, 0.098, 0.08); }
+  for (const x of [a + 0.065, b - 0.065]) bar(W, x, h / 2, 0.13, h, CC.caf, 0.085);
+  for (const [p, q] of [[0.01, 0.34], [0.98, 1.3], [h - 0.17, h]]) bar(W, (a + b) / 2, (p + q) / 2, b - a - 0.26, q - p, CC.caf, 0.085);
+  const x = hand > 0 ? b - 0.075 : a + 0.075;
+  W.box('steel', x, 1.14, 0.09, 0.07, 0.3, 0.012, RC.steel);
+  W.box('coat', x - hand * 0.035, 1.14, 0.125, 0.07, 0.24, 0.05, RC.shaft);
+}
+// A run of storefront along a south-facing wall from x0 to x1. parts: 'p' a window bay (a white knee panel and three
+// panes up), 'd' a pair of doors, 's' a single door, 'S' a wide one, each door with a pane over it; they stretch to fit.
+// twin: the dining hall's, every bay the same width, with a pair of steel fins between bays running up to the soffit
+// (IMG_2363, IMG_2364). The snack bar's has plain bars (IMG_2368).
+function storefront(W, z, x0, x1, parts, top = 3.1, twin = false) {
+  const want = twin ? { p: 1, d: 1, s: 1, S: 1 } : { p: 1.35, d: 1.9, s: 1.0, S: 2.0 };
+  const k = (x1 - x0) / [...parts].reduce((a, c) => a + want[c], 0), knee = 0.86, rows = (top - knee) / 3, m = twin ? 0.1 : 0.035;
+  onWall(W, southWall(x0, x1, z), 0, 0, 0.02, () => {
     let t = 0;
-    for (const c of parts) {
-      const w = want[c] * k, a = t + 0.05, b = t + w - 0.05;
-      const glass = (y0, y1, col = pane()) => W.quad('glass', [a, y0, 0.05], [b, y0, 0.05], [b, y1, 0.05], [a, y1, 0.05], col, [[0, 0], [b - a, 0], [b - a, y1 - y0], [0, y1 - y0]]);
+    const post = (x) => { if (twin) fins(W, x, 0, 3.5); else bar(W, x, top / 2, 0.07, top, CC.caf, 0.13); };
+    [...parts].forEach((c, i) => {
+      const w = want[c] * k, a = t + m, b = t + w - m, mid = (a + b) / 2;
       if (c === 'p') {
-        W.box('flat', (a + b) / 2, 0.43, 0.05, b - a, 0.82, 0.03, CC.panel);           // solid lower panel
-        glass(0.9, 2.2); glass(2.28, top - 0.06);
-        for (const y of [0.87, 2.24]) W.box('flat', (a + b) / 2, y, 0.07, b - a, 0.06, 0.04, CC.frame);
+        W.box('panel', mid, (0.1 + knee) / 2, 0.025, b - a, knee - 0.1, 0.05, CC.panel, 0, BACK);
+        cells(W, a, b, knee, top, 1, 3, 'glass', CC.caf);
+        bar(W, mid, 0.05, b - a, 0.1, CC.caf, 0.1); bar(W, mid, knee, b - a, 0.07, CC.caf, 0.11);
       } else {
-        const leaves = c === 'd' ? 2 : 1, lw = (b - a) / leaves;
-        for (let i = 0; i < leaves; i++) {
-          const la = a + i * lw + 0.02, lb = la + lw - 0.04;
-          W.box('flat', (la + lb) / 2, 1.12, 0.05, lb - la, 2.24, 0.04, CC.frame);
-          for (const [y0, y1] of [[0.25, 1.0], [1.2, 2.1]]) W.quad('glass', [la + 0.1, y0, 0.075], [lb - 0.1, y0, 0.075], [lb - 0.1, y1, 0.075], [la + 0.1, y1, 0.075], DARK, 'auto');
-          W.box('flat', leaves === 2 && i === 0 ? lb - 0.14 : la + 0.14, 1.05, 0.1, 0.05, 0.3, 0.05, color('#c9ccd0'));   // pull
-        }
-        glass(2.32, top - 0.06);                                                     // transom
+        const h = 2.3;
+        if (c === 'd') { paneLeaf(W, a + 0.03, mid - 0.004, h, 1); paneLeaf(W, mid + 0.004, b - 0.03, h, -1); }
+        else paneLeaf(W, a + 0.03, b - 0.03, h, i ? -1 : 1);
+        glassIn(W, a, b, h + 0.05, top);
+        bar(W, mid, h + 0.035, b - a, 0.07, CC.caf, 0.12);
       }
-      W.box('flat', t, top / 2, 0.07, 0.07, top, 0.04, CC.frame);
-      t += w;
-    }
-    W.box('flat', t, top / 2, 0.07, 0.07, top, 0.04, CC.frame);
+      bar(W, mid, top - 0.03, b - a, 0.06, CC.caf, 0.11);
+      post(t); t += w;
+    });
+    post(t);
   });
 }
+// The hall's mullions: two steel fins with a dark slot between them, standing well out of the glass.
+function fins(W, x, y0, y1) {
+  for (const d of [-0.07, 0.07]) bar(W, x + d, (y0 + y1) / 2, 0.06, y1 - y0, CC.caf, 0.19);
+  bar(W, x, (y0 + y1) / 2, 0.08, y1 - y0, RC.dark, 0.1);
+}
+// Small room signs beside doors, [x, y, z, lines], lettered by landmarks.js.
+export const ROOM_SIGNS = [];
 const cafPier = (W, z, x0, x1, top) => W.slab('plaster', x0, z, x1, z + 0.14, 0, top, CC.pier);
 
 // ── B's entry block (layout.js B-entry) ──
@@ -993,24 +1009,37 @@ function cafFountain(W, e, t) {
   });
 }
 
+// Paned steel doors by themselves in a wall: one leaf or two.
+function steelDoor(W, e, t, w, n) {
+  onWall(W, e, t, 0, 0.02, () => {
+    if (n === 2) { paneLeaf(W, -w / 2, -0.004, 2.3, 1); paneLeaf(W, 0.004, w / 2, 2.3, -1); } else paneLeaf(W, -w / 2, w / 2, 2.3, 1);
+    rim(W, -w / 2 - 0.07, w / 2 + 0.07, -0.05, 2.37, 0.07, CC.caf, 0.12);
+  });
+}
+
 function cafFront(W) {
   const z = -30.4, top = 3.1;
-  // the one-storey front (x 0–50): six groups between cream piers (IMG_2364)
-  const groups = ['ppdpp', 'ppps', 'pdp', 'pppp', 'ppdpp', 'sppp'], P = 0.55, gw = (50 - P * (groups.length + 1)) / groups.length;
-  for (let i = 0; i <= groups.length; i++) cafPier(W, z, i * (gw + P), i * (gw + P) + P, 3.5);
-  groups.forEach((g, i) => storefront(W, z, P + i * (gw + P), P + i * (gw + P) + gw, g, top));
-  // the tall hall's clerestory, set back above the front's roof: white panels over glass (IMG_2362–2364)
-  const ce = southWall(0, 50, -32.8), units = 20, uw = 49.6 / units;
-  onWall(W, ce, 0, 0, 0.03, () => {
-    W.box('flat', 25, 5.15, 0, 49.6, 2.36, 0.08, CC.frame);
+  DEEP = true;
+  // The dining hall (IMG_2362–2365): twenty equal bays, the storefront under the walkway and the clerestory over its
+  // roof on the same lines. Doors in the first bay, the last, and five from the end; no cream piers.
+  const X0 = 0.2, X1 = 49.8, units = 20, uw = (X1 - X0) / units;
+  storefront(W, z, X0, X1, 'd' + 'p'.repeat(13) + 'dppppd', top, true);
+  ROOM_SIGNS.push([X0 + 15 * uw + 0.34, 1.5, z + 0.075, ['MULTI-USE', 'D-103']]);
+  // the clerestory, set back above the front's roof: a white panel over three rows of glass (IMG_2362)
+  const ce = southWall(0, 50, -32.8), c0 = 3.95, c1 = 5.45, c2 = 6.35;
+  onWall(W, ce, 0, 0, 0.02, () => {
     for (let i = 0; i < units; i++) {
-      const a = 0.2 + i * uw + 0.05, b = 0.2 + (i + 1) * uw - 0.05;
-      W.quad('flat', [a, 4.86, 0.045], [b, 4.86, 0.045], [b, 6.25, 0.045], [a, 6.25, 0.045], CC.white);
-      W.quad('glass', [a, 4.05, 0.045], [b, 4.05, 0.045], [b, 4.8, 0.045], [a, 4.8, 0.045], pane(), [[0, 0], [b - a, 0], [b - a, 0.75], [0, 0.75]]);
-      W.box('flat', 0.2 + i * uw, 5.15, 0.06, 0.07, 2.3, 0.04, CC.frame);
+      const a = X0 + i * uw + 0.1, b = a + uw - 0.2;
+      cells(W, a, b, c0, c1, 1, 3, 'glass', CC.caf);
+      W.box('panel', (a + b) / 2, (c1 + c2) / 2, 0.025, b - a, c2 - c1, 0.05, CC.white, 0, BACK);
+      bar(W, (a + b) / 2, c1, b - a, 0.07, CC.caf, 0.11); bar(W, (a + b) / 2, c0 + 0.03, b - a, 0.06, CC.caf, 0.11);
+      fins(W, X0 + i * uw, c0, c2);
     }
-    W.box('flat', 49.8, 5.15, 0.06, 0.07, 2.3, 0.04, CC.frame);
-    W.box('flat', 25, 4.83, 0.06, 49.6, 0.06, 0.04, CC.frame);
+    fins(W, X1, c0, c2);
+    // the stucco band over it, standing out, with its joints (IMG_2363, IMG_2364)
+    W.box('plaster', 25, (c2 + 7.2) / 2, 0.15, 50, 7.2 - c2, 0.34, WALL.caf);
+    W.box('flat', 25, 7.24, 0.16, 50, 0.08, 0.4, C.fin);
+    for (let i = 2; i < units; i += 3) W.box('line', X0 + (i + 0.5) * uw, (c2 + 7.2) / 2, 0.322, 0.02, 7.2 - c2, 0.006, RC.reveal);
   });
   // The west side, west to east (IMG_2367, IMG_2368, IMG_2371, IMG_2391; Ethan). The
   // outlines are in layout.js (YARD-*, CAF-w's notch).
@@ -1018,16 +1047,21 @@ function cafFront(W) {
   //    poster board and, by the niche, a blue accessibility sign.
   const yw = southWall(YARD.x0, -17.8, YARD.zs), yt = (x) => x - YARD.x0;
   onWall(W, yw, yt(-20.0), 1.55, 0.03, () => {
-    W.box('flat', 0, 0, 0, 1.5, 1.2, 0.05, color('#2e3136'));
-    const PC = ['#e9e4d8', '#7fb0d8', '#f0c75a', '#d9776a', '#ffffff', '#9ccf8e'];
-    for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
-      W.box('flat', -0.52 + c * 0.35, 0.25 - r * 0.5, 0.03, 0.27, 0.38, 0.01, color(PC[(r * 4 + c) % PC.length]));
-    }
+    // an empty cork board behind glass in a black frame (IMG_2370, IMG_2371)
+    W.box('flat', 0, 0, 0, 1.4, 1.1, 0.03, color('#b39a78'), 0, BACK); rim(W, -0.75, 0.75, -0.6, 0.6, 0.07, color('#26282b'), 0.07, -0.02);
   });
   onWall(W, yw, yt(-18.3), 1.5, 0.02, () => W.box('flat', 0, 0, 0, 0.2, 0.2, 0.02, color('#2f5fa8')));   // accessibility sign
   //  · The wide (1.9 m) door in its niche between the yard wall and the snack bar, set back
   //    further. It opens into the yard (the building is on your right as you go in).
-  doorAt(W, southWall(-17.8, -15.6, -33.4), 1.1, 1.9, 2.2, C.door, { frameCol: color('#d9ccb0') });
+  //    Two leaves, with black pulls either side of the join (IMG_2370, IMG_2371).
+  onWall(W, southWall(-17.8, -15.6, -33.4), 1.1, 0, 0.02, () => {
+    rim(W, -1.03, 1.03, -0.05, 2.27, 0.08, color('#d9ccb0'), 0.12);
+    for (const d of [-1, 1]) {
+      W.box('coat', d * 0.476, 1.1, 0.03, 0.944, 2.18, 0.06, C.door, 0, BACK);
+      W.box('coat', d * 0.09, 1.08, 0.1, 0.035, 0.32, 0.03, RC.shaft);
+      for (const y of [0.95, 1.21]) W.box('coat', d * 0.09, y, 0.075, 0.03, 0.03, 0.04, RC.shaft);
+    }
+  });
   //  · The snack bar, a shallow room with its glass front set 2.0 m back under the walkway.
   //    Symmetric (Ethan): a wide single glass door and panes; a pane, glass double doors and
   //    a pane; panes and a wide single glass door, with the SNACK BAR plaque by the right one.
@@ -1039,7 +1073,7 @@ function cafFront(W) {
     rx += w;
   });
   const door = 3.075 * 2.0 / (3 * 1.35 + 2.0);                 // the single door's width in that group
-  onWall(W, southWall(rx - door - 0.5, rx - door - 0.1, RZ + 0.14), 0.2, 1.5, 0.01, () => W.box('flat', 0, 0, 0, 0.36, 0.2, 0.02, color('#9aa0a6')));
+  ROOM_SIGNS.push([rx - door - 0.32, 1.45, RZ + 0.075, ['SNACK BAR', 'D-122']], [-15.575 + 3.075 + P2 + 3.75 - 0.75, 1.45, RZ + 0.075, ['SNACK BAR', 'D-122']]);
   //  · The wall comes forward again: a yellow door at the corner, the drinking fountain,
   //    the red fire bell and a yellow notice above it, a white notice, then a dark door.
   const ww = southWall(-17.8, 0, z), wt = (x) => x + 17.8;
@@ -1048,7 +1082,10 @@ function cafFront(W) {
   onWall(W, ww, wt(-3.1), 2.95, 0.03, () => W.box('flat', 0, 0, 0, 0.18, 0.18, 0.06, color('#c8352e')));
   onWall(W, ww, wt(-3.2), 1.78, 0.02, () => W.box('flat', 0, 0, 0, 0.14, 0.24, 0.02, color('#e2b43b')));
   onWall(W, ww, wt(-2.25), 1.78, 0.02, () => W.box('flat', 0, 0, 0, 0.2, 0.3, 0.01, color('#f2f2ee')));
-  doorAt(W, ww, wt(-1.3), 0.95, 2.2, color('#4f5459'), { frameCol: CC.frame, plain: true });
+  steelDoor(W, ww, wt(-1.3), 0.95, 1);
+  onWall(W, ww, wt(-2.0), 0.42, 0.02, () => {                        // the hose tap low on the wall (IMG_2367)
+    W.box('steel', 0, 0, 0.01, 0.1, 0.1, 0.02, RC.galv); W.box('steel', 0, 0, 0.06, 0.04, 0.04, 0.1, RC.galv); W.box('steel', 0, -0.03, 0.11, 0.03, 0.07, 0.03, RC.galv);
+  });
   // The north wall, toward the parking lot and the flagpole (IMG_2402): plain, with two doors near
   // its east end, a small lamp over each, a red sign near its west end (the two blue banners are in
   // landmarks.js).
@@ -1062,7 +1099,7 @@ function cafFront(W) {
   // small standing-seam metal awning, and a small sign beside it.
   const wy = rWall(-15.6, -44.9, -15.6, -52.8, -1, 0), wyt = (z) => Math.abs(z - wy.az);
   doorAt(W, wy, wyt(-48.4), 1.0, 2.2, C.door, { frameCol: color('#d9ccb0'), plain: true });
-  onWall(W, wy, wyt(-48.4), 1.1, 0.1, () => W.box('flat', 0, 0, 0, 0.55, 1.2, 0.02, color('#8d8f8c')));
+  onWall(W, wy, wyt(-48.4), 1.1, 0.07, () => slats(W, 0, 0, 0.5, 1.1, { pitch: 0.06, out: 0.05 }));
   onWall(W, wy, wyt(-48.4), 2.65, 0.45, () => {
     W.box('flat', 0, 0, 0, 1.7, 0.08, 0.9, color('#7c8187'));
     for (let k = -3; k <= 3; k++) W.box('flat', k * 0.24, 0.05, 0, 0.03, 0.04, 0.9, color('#9aa0a6'));
@@ -1071,7 +1108,8 @@ function cafFront(W) {
   // The east wing (IMG_2365): blank wall, then a pair of dark doors. (The fountain
   // that used to be drawn here is the west wing's, in IMG_2367.)
   const ew = southWall(50, 62.6, z), et = (x) => x - 50;
-  doorAt(W, ew, et(60.6), 1.8, 2.3, color('#4f5459'), { frameCol: CC.frame, plain: true });
+  steelDoor(W, ew, et(60.6), 1.8, 2);
+  DEEP = false;
 }
 
 export function buildBuildings(W) {

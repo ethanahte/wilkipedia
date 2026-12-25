@@ -800,10 +800,11 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     photos IMG_2362–2371. The `caf` kit skips south faces.
     - The tall dining hall (`CAF`) stands 2.4 m back behind a one-storey front
       (`CAF-front`), as the satellite shows. Its front carries the clerestory:
-      20 units, white panels over a glass strip.
-    - The front has the storefront under the covered walkway: six groups of
-      `storefront()` bays between cream piers. A bay is glass over a solid
-      lower panel with a transom row, or glass doors.
+      20 units, a white panel over three rows of glass, under a stucco band.
+    - The front has the storefront under the covered walkway: twenty equal
+      `storefront()` bays on the clerestory's lines, with no cream piers
+      (IMG_2362–2364). A bay is a white knee panel and three panes, or a pair
+      of doors with a pane over them (first bay, 15th, last).
     - Ethan's Apple Maps view of this corner (September 2026) was registered
       to the model's satellite crop (`satcrop.py`, 6 control points, ~1 m
       fit). Shapes here come from it. Things within about a meter (the front
@@ -1315,7 +1316,7 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
       casters are double-sided, or light leaks in a saw-tooth where a roof meets a wall.
     - Frame time on Ethan's Mac: high ~17 ms, medium ~9, low ~4. The automatic step-down covers slower computers.
   - **B and R, close up** (same day: "按照片做窗框、百叶和接缝的凹凸，墙面保持光滑"). The helpers near the top of buildings.js, used
-    while `DEEP` is on (B, its entry block, R); other buildings keep the flat kit windows until their turn.
+    while `DEEP` is on (B, its entry block, R, the cafeteria's quad side); other buildings keep the flat kit windows until their turn.
     - `courses()` lays precast panels with real joints between them: 3 cm deep (`G`), dark at the back, a sloping lower lip that
       catches the sun (IMG_2347). `RY` / `RYG` are the heights R's joints run at. At a corner one skin's panels run on past the
       other (`rSkin`'s `face`), so the joints go round it. Never draw joints as raised strips again on these two.
@@ -1324,6 +1325,12 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     - R's bays have glass up BOTH sides, four opening panes across the head and white panels two by three (IMG_2352). B's quad face has
       a beam across the top with the slim columns stopping under it, white panels between the floors, and its louvers toward each
       pier's south side (IMG_2377, 2382). The wall lamps are half pyramids, point UP.
+  - **The cafeteria and its walkway, close up** (same day: "食堂正面、小卖部和走廊的立体细节，不动其他楼"; IMG_2362–2371).
+    - `fins()` are the hall's mullions: pairs of steel fins with a dark slot, standing out of the glass and up to the soffit. The snack bar
+      has plain bars. `paneLeaf()` / `steelDoor()` are the grey two-pane doors with black pulls. Their steel is `CC.caf`.
+    - The walkway (landmarks.js) has a gutter with joint covers, a downpipe with a kicked foot at every third post, and under the soffit a
+      pipe on clips, plaster joints and vent grilles. `ROOM_SIGNS` (MULTI-USE D-103, SNACK BAR D-122) holds only words read off the photos.
+    - Its other faces (north, east) still have the flat kit windows.
   - **The quad's ground, close up** (Ethan 2026-12-24: first a sample round the cedar, then "铺到整个广场… 不动其他楼"). Everything in it is
     from his photos (IMG_2330–2340, 2349–2352, 2366, 2386). The quad really is flat: only the beds and the two lawns have relief.
     - Light: `campus/light/summer.bin` / `winter.bin` (325 KB each, one is fetched), the sky and bounced light at 65 × 52 × 8 points, read
