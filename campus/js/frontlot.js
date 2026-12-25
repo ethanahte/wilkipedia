@@ -112,7 +112,7 @@ const KINDS = {
   suv: { L: 4.8, roof: [0.015, 0.11, 0.56, 0.735], h: 1.75, rw: 0.63, body: [[0, 0.4, 1.12, 0.84], [0.006, 0.36, 1.15, 0.88], [0.05, 0.32, 1.16, 0.93], [0.2, 0.31, 1.14, 0.94], [0.45, 0.29, 1.12, 0.95], [0.7, 0.29, 1.1, 0.94], [0.84, 0.31, 1.04, 0.93], [0.93, 0.31, 0.99, 0.91], [0.988, 0.32, 0.93, 0.86], [1, 0.35, 0.87, 0.79]] },
 };
 const RING = [[0.9, 0], [0.985, 0.12], [1, 0.4], [0.985, 0.7], [0.955, 0.86], [0.86, 0.965], [0.5, 1.01], [0, 1.025]];     // half a section, foot to middle of the top
-function car(W, x, z, rot, kind, paint) {
+export function car(W, x, z, rot, kind, paint) {
   const K = KINDS[kind], L = K.L, B = K.body, GLASS = color('#1d2125'), DARKC = color('#17191c'), wr = kind === 'suv' ? 0.36 : 0.32;
   const station = (s) => { let i = 0; while (i < B.length - 2 && B[i + 1][0] < s) i++; const [a, b] = [B[i], B[i + 1]], k = (s - a[0]) / (b[0] - a[0]); return a.map((v, j) => v + (b[j] - v) * k); };
   const pt = (st, j, side) => { const [s, y0, y1, w] = st, [u, v] = RING[j]; return [side * u * w, y0 + (y1 - y0) * v, (s - 0.5) * L]; };

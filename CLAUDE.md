@@ -1340,7 +1340,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
       has plain bars. `paneLeaf()` / `steelDoor()` are the grey two-pane doors with black pulls. Their steel is `CC.caf`.
     - The walkway (landmarks.js) has a gutter with joint covers, a downpipe with a kicked foot at every third post, and under the soffit a
       pipe on clips, plaster joints and vent grilles. `ROOM_SIGNS` (MULTI-USE D-103, SNACK BAR D-122) holds only words read off the photos.
-    - Its other faces (north, east) still have the flat kit windows.
+    - `cafNorth()` is the side facing the parking lot, from IMG_2402: plaster with joints in pairs, two buff doors, the banners, a full-height
+      glass bay with two stepped canopies (x 0 to 9.4), then a plain wall standing 0.8 m forward. Where the bay and the forward wall sit was judged
+      from the photo, not measured. The east side has never been photographed: plain wall with joints, no invented windows.
   - **The front office, close up** (same day: "行政楼入口、磨砂玻璃和旗杆那边，不动其他楼"; IMG_2395–2397, 2400–2404).
     - `frostFront()` (buildings.js) is its glass on both fronts: white knee panels, frosted film in bands with clear lines between, a
       heavier-framed pane on top; 'w' is the WHS bay. `OFFICE_SIGNS` tells landmarks.js where to letter it. The film must stand 3 cm
@@ -1351,6 +1353,13 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     - The three palms are queen palms (`queenPalm()` in nature.js: feather fronds, seed bunches), not the fan palms used elsewhere.
     - The flag's round bed is flush with the paving, not raised: `clipped()` shrubs, green with gold patches, tree roses, yellow slabs.
     - The covered walk's posts are H-section steel, not round, with an inner row where the wall steps back (IMG_2396, 2397).
+  - **The roses by the flagpole** (same day; IMG_2402, 2403): `rose()` is rings of cupped petals, `roseLeaf()` a folded oval leaf, both in the 'petal'
+    material (light through them from behind). Never balls. Bare in winter.
+  - **The houses across Monroe, close up** (same day: "把 Monroe 街对面的房子和树做细一点，不动校园"). `ranch()` in street.js, ordinary map only (`TOWN`):
+    every one-storey OpenStreetMap house along the far side near the school. Low roofs in shingle courses, white fascias, garage, driveway, front door,
+    windows, shrubs, some cars. `GREY` and `BUFF` are the two houses in IMG_2403; the rest are the same kind of house in other colours, not portraits.
+    Houses further off stay simple (`house()` in props.js). A World splits its geometry by ground patch, so anything drawn round the origin
+    to be instanced must be put back together with `joined()`: the street trees once showed a quarter of their crown.
   - **The library's entrance, close up** (same day: "按照片做图书馆入口的立体细节，不动其他楼"; IMG_2380–2385). `libFront()`: the canopy is a deep
     front beam with a thin, open east end and a leg down at the wall, a metal edge, boxed lights and a perforated vent in its ceiling; H-steel
     posts (three: Ethan), the middle one carrying the drainpipe to a cover in the paving. The library's doors have wide pale leaves, blinds and

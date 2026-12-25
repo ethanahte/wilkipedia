@@ -6,10 +6,11 @@
 import * as THREE from 'three';
 import { color, rng, inPoly, ensureCCW, distToLine, offsetLine, clipLineZ, bankLine } from './geo.js';
 import { gbuffer, TOON } from './toon.js';
+import { ranch, broadTrunk, GREY, BUFF } from './street.js';
 import { CREEK, creekAt, BRIDGES, FIELDS, TRACK, CAMPUS, ISLAND, WORLD, MONROE_PTS, CALABAZAS_PTS, BUILDINGS, TOWN } from './layout.js';
 import { STREETS } from './ground.js';
 import { OSM_HOUSES } from './osm.js';
-import { shadeTree, conifer, youngTree, cards, branches, shuffleSprays, SOLID_UV, G } from './nature.js';
+import { palm, shadeTree, conifer, youngTree, cards, branches, shuffleSprays, SOLID_UV, G } from './nature.js';
 import { World } from './geo.js';
 import { S as SEASONAL, WINTER } from './season.js';
 import { LIGHTS } from './lights.js';
@@ -315,11 +316,20 @@ function neighbourhood(scene, R, M) {
   // the houses go in one batch per material: they ring the whole world, so
   // chunking them would only multiply draw calls
   const HW = new World({ chunk: 1e5 });
-  const homes = OSM_HOUSES.map(([levels, flat]) => {
-    house(HW, R, levels, flat);
-    const xs = flat.filter((_, i) => i % 2 === 0), zs = flat.filter((_, i) => i % 2 === 1);
-    return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
+  const mw = STREETS.find((q) => q.name === 'Monroe Street')?.w || 18, across = [];
+  // Those across Monroe from the school are drawn close up (street.js). edge: how far to the street's kerb, and which way.
+  const edge = (x, z) => { let best = [1e9, 0, 0]; for (let i = 0; i + 1 < MONROE_PTS.length; i++) { const [ax, az] = MONROE_PTS[i], [bx, bz] = MONROE_PTS[i + 1], l2 = (bx - ax) ** 2 + (bz - az) ** 2, t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2)), dx = ax + (bx - ax) * t - x, dz = az + (bz - az) * t - z, d = Math.hypot(dx, dz); if (d < best[0]) best = [d, dx / d, dz / d]; } return [best[0] - mw / 2, best[1], best[2]]; };
+  const homes = OSM_HOUSES.map(([levels, flat], k) => {
+    const xs = flat.filter((_, i) => i % 2 === 0), zs = flat.filter((_, i) => i % 2 === 1), box = { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
+    const cx = (box.x0 + box.x1) / 2, cz = (box.z0 + box.z1) / 2, e = edge(cx, cz);
+    if (levels === 1 && e[0] < 36 && e[2] > 0.5 && cx > -160 && cx < 215 && box.x1 - box.x0 < 30) { const look = cx < -12 && cx > -23 ? GREY : cx > -6 && cx < 5 ? BUFF : {}, dr = ranch(HW, flat, k, edge, { inset, hipDepth }, look); if (dr) across.push(dr); if (look === BUFF) fence(HW, [[box.x1 + 1.5, box.z1 + 1.2], [box.x1 + 14, box.z1 + 1.2]], 1.1); }
+    else house(HW, R, levels, flat);
+    return box;
   });
+  // the street's big round trees (IMG_2403), clear of the driveways
+  const broad = alongLine(MONROE_PTS, mw / 2 + 4.6, 9.5, (x) => x > -165 && x < 215).filter(({ x, z }, i) => !across.some(([dx]) => Math.abs(dx - x) < 4.6) && (i * 0.618) % 1 < 0.8 && !homes.some((h) => x > h.x0 - 2 && x < h.x1 + 2 && z > h.z0 - 2 && z < h.z1 + 2)).map(({ x, z }, i) => ({ x, z, s: 1.0 + ((i * 0.382) % 1) * 0.45, big: true }));
+  broad.forEach((t, i) => broadTrunk(HW, t.x, t.z, 7 * t.s, i));
+  palm(HW, -26.5, -146, rng(77), { h: 13 });               // the tall palm behind the grey house (IMG_2403)
   const hg = new THREE.Group();
   HW.build(M, hg);
   hg.children.forEach((m) => { if (m.name.startsWith('foliage')) shuffleSprays(m.geometry); });
@@ -327,16 +337,18 @@ function neighbourhood(scene, R, M) {
   queueFloors(hg.children, 0.8);                       // (their roofs slope)
 
   // trees: along the streets, then scattered through the yards
-  const trees = [];
+  const trees = broad;
   const clear = (x, z, pad) => {
     if (x < WORLD.x0 + 3 || x > WORLD.x1 - 3 || z < WORLD.z0 + 3 || z > WORLD.z1 - 3) return false;
     if (inPoly(x, z, CAMPUS)) return false;
+    if (x > -20 && x < -1 && z > -104 && z < -85) return false;              // the way in, and the school's sign
     if (distToLine(x, z, CREEK.pts) < creekAt(z).top + 3) return false;
     for (const s of STREETS) if (distToLine(x, z, s.pts) < s.w / 2 + 1.2 + pad) return false;
     for (const h of homes) if (x > h.x0 - pad - 1 && x < h.x1 + pad + 1 && z > h.z0 - pad - 1 && z < h.z1 + pad + 1) return false;
     for (const t of trees) if (Math.hypot(t.x - x, t.z - z) < 5) return false;
     return true;
   };
+  const planted = trees.length;
   for (const s of STREETS) {
     for (const off of [-(s.w / 2 + 2.2), s.w / 2 + 2.2]) {
       for (const p of alongLine(s.pts, off, 13)) if (R() < 0.55 && clear(p.x, p.z, 0)) trees.push({ x: p.x, z: p.z, s: 0.7 + R() * 0.6 });
@@ -348,6 +360,7 @@ function neighbourhood(scene, R, M) {
   }
 
   const mat = () => gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON }));
+  for (let i = trees.length - 1; i >= planted; i--) if (across.some(([x, z]) => Math.abs(trees[i].x - x) < 4 && trees[i].z < -108 && trees[i].z > z)) trees.splice(i, 1);     // none in a driveway
   plant(scene, trees, R, M);
 }
 
@@ -385,28 +398,41 @@ function plant(scene, trees, R, M) {
   const m = new THREE.Matrix4(), qn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   // by the patch, so what's behind you isn't drawn
   const patches = new Map(), tint = new THREE.Color();
-  trees.forEach((t, i) => { const k = `${Math.floor(t.x / 130)},${Math.floor(t.z / 130)}`; if (!patches.has(k)) patches.set(k, []); patches.get(k).push([t, i]); });
-  const trunkG = new THREE.CylinderGeometry(0.16, 0.3, 1, 7).translate(0, 0.5, 0), crownG = crownGeometry(R), trunkM = mat();
+  trees.forEach((t, i) => { const k = `${t.big ? 'b' : ''}${Math.floor(t.x / 130)},${Math.floor(t.z / 130)}`; if (!patches.has(k)) patches.set(k, []); patches.get(k).push([t, i]); });
+  const trunkG = treeTrunk(), crownG = crownGeometry(R), trunkM = gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, side: THREE.DoubleSide })), broadG = trees.some((t) => t.big) ? crownGeometry(rng(31), 20, 24, 0.36) : null;
   for (const list of patches.values()) {
-    const trunk = new THREE.InstancedMesh(trunkG, trunkM, list.length), crown = new THREE.InstancedMesh(crownG, M.foliage, list.length);
+    const trunk = new THREE.InstancedMesh(trunkG, trunkM, list.length), crown = new THREE.InstancedMesh(list[0][0].big ? broadG : crownG, M.foliage, list.length);
     crown.customDepthMaterial = M.foliage.userData.depthMat;
     list.forEach(([t, i], j) => {
       const h = 7 * t.s;
-      m.compose(new THREE.Vector3(t.x, 0, t.z), qn.identity(), new THREE.Vector3(1, h * 0.45, 1));
+      m.compose(new THREE.Vector3(t.x, 0, t.z), qn.identity(), t.big ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(t.s, h, t.s));
       trunk.setMatrixAt(j, m); trunk.setColorAt(j, G.barkDark);
-      m.compose(new THREE.Vector3(t.x, h * 0.62, t.z), qn.setFromAxisAngle(up, (i * 2.4) % 6.283), new THREE.Vector3(h * 0.4, h * 0.36, h * 0.4));
+      m.compose(new THREE.Vector3(t.x, h * 0.62, t.z), qn.setFromAxisAngle(up, (i * 2.4) % 6.283), t.big ? new THREE.Vector3(h * 0.56, h * 0.46, h * 0.56) : new THREE.Vector3(h * 0.4, h * 0.36, h * 0.4));
       crown.setMatrixAt(j, m); crown.setColorAt(j, tint.copy(SEASONAL.meadow ? SEASONAL.meadow[(i * 5 + (i >> 3)) % SEASONAL.meadow.length] : G.dark[i % 3]).multiplyScalar((SEASONAL.meadow ? 1.15 : 1.85) + ((i * 0.618) % 1) * 0.3));
-      addCircle(t.x, t.z, 0.3);
+      if (!t.big) addCircle(t.x, t.z, 0.3);
     });
     for (const im of [trunk, crown]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); }
   }
+}
+
+// A World keeps its geometry by the patch of ground, and one drawn round the origin falls in four: all of it, as one.
+const joined = (W) => { const o = { p: [], n: [], u: [], c: [] }; for (const b of W.buckets.values()) for (const k in o) for (const v of b[k]) o[k].push(v); return o; };
+
+// Their trunk, one unit tall: it forks into limbs that reach up into the leaves.
+function treeTrunk() {
+  const W = new World(), r = rng(19), c = new THREE.Color(1, 1, 1), y = 0.27;
+  const seg = (a, b, r0, r1) => { const d = [b[0] - a[0], b[2] - a[2]], l = Math.hypot(...d) || 1, u = [-d[1] / l, d[0] / l], v = Math.abs(b[1] - a[1]) * 7 > l ? [d[0] / l || 1, d[1] / l] : [0, 0], n = 6; const at = (p, R, k) => { const t = (k / n) * 6.283; return [p[0] + (Math.cos(t) * u[0] + Math.sin(t) * (v[0] || 0)) * R, p[1], p[2] + (Math.cos(t) * u[1] + Math.sin(t) * (v[1] || 0)) * R]; }; for (let k = 0; k < n; k++) { const N = [at([0, 0, 0], 1, k), at([0, 0, 0], 1, k + 1)], P = [at(a, r0, k), at(b, r1, k), at(b, r1, k + 1), at(a, r0, k), at(b, r1, k + 1), at(a, r0, k + 1)]; W.tris('flat', P, [N[0], N[0], N[1], N[0], N[1], N[1]], null, c); } };
+  seg([0, 0, 0], [0.04, y, 0], 0.24, 0.16);
+  for (let i = 0; i < 4; i++) { const a = i * 1.57 + r() * 0.8, d = 0.9 + r() * 0.7; seg([0.04, y - 0.01, 0], [Math.cos(a) * d, 0.52 + r() * 0.12, Math.sin(a) * d], 0.11, 0.05); }
+  const b = joined(W), g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); return g;
 }
 
 // In winter: branches only, painted with the leaf atlas's solid patch (it shares the leaves' material).
 function bareCrown() {
   const W = new World();
   branches(W, 0, -0.75, 0, 0, 1, 0.85, 0.045, new THREE.Color(0.5, 0.5, 0.5), 11);
-  const b = [...W.buckets.values()][0], n = b.p.length / 3;
+  const b = joined(W), n = b.p.length / 3;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
@@ -416,16 +442,16 @@ function bareCrown() {
 }
 
 // One reusable crown for the meadow's trees: clumps of leaf sprays.
-export function crownGeometry(R) {
+export function crownGeometry(R, clumps = 9, per = 20, size = 0.46) {
   const W = new World();
   if (WINTER) return bareCrown();
   // clumps of leaves, uneven all round, with gaps between them (the same idea as nature.js crown(), in one shape)
   const about = [0, -0.1, 0, 1, 0.85], tint = new THREE.Color();
-  for (let i = 0; i < 9; i++) {
-    const u = i ? 0.8 - 1.5 * (i + 0.5) / 9 : 0.95, q = Math.sqrt(Math.max(0, 1 - u * u)), a = i * 2.4 + R() * 0.8, k = 0.5 + R() * 0.12, s = 0.44 + R() * 0.14;
-    cards(W, Math.cos(a) * q * k, u * 0.5, Math.sin(a) * q * k, s, s * 0.85, s, tint.setScalar(0.88 + R() * 0.24), R, 20, 0.46, { about });
+  for (let i = 0; i < clumps; i++) {
+    const u = i ? 0.8 - 1.5 * (i + 0.5) / clumps : 0.95, q = Math.sqrt(Math.max(0, 1 - u * u)), a = i * 2.4 + R() * 0.8, k = 0.5 + R() * 0.12, s = (0.44 + R() * 0.14) * (clumps > 9 ? 0.8 : 1);
+    cards(W, Math.cos(a) * q * k, u * 0.5, Math.sin(a) * q * k, s, s * 0.85, s, tint.setScalar(0.88 + R() * 0.24), R, per, size, { about });
   }
-  const { p: P, n: N, u: U, c: C } = [...W.buckets.values()][0];
+  const { p: P, n: N, u: U, c: C } = joined(W);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));

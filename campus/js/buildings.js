@@ -112,7 +112,7 @@ function slats(W, x, y, w, h, { pitch = 0.13, col = RC.blade, frame = RC.grid, o
 // Precast laid in panels: the joints between them are real grooves, G deep, dark at the back, with a sloping lower lip
 // that catches the sun (IMG_2347). The panels' outer face is at `off`. ys / ts: where the joints run. holes: [ta, tb, ya, yb].
 const G = 0.03, GW = 0.022;
-function courses(W, e, t0, t1, y0, y1, { off = G, ys = [], ts = [], holes = [], col = RC.wall, groove = RC.groove } = {}) {
+function courses(W, e, t0, t1, y0, y1, { off = G, ys = [], ts = [], holes = [], col = RC.wall, groove = RC.groove, mat = 'panel' } = {}) {
   ys = ys.filter((y) => y > y0 + 0.15 && y < y1 - 0.15); ts = ts.filter((t) => t > t0 + 0.15 && t < t1 - 0.15);
   const bands = (a, b, cuts) => { const c = [a - GW, ...cuts, b + GW]; return c.slice(1).map((v, i) => [c[i] + GW, v - GW]); };
   // the stretches of [a, b] that no hole covers, for a strip between p and q across the other way
@@ -126,7 +126,7 @@ function courses(W, e, t0, t1, y0, y1, { off = G, ys = [], ts = [], holes = [], 
         if (b - a < 0.004) continue;
         for (const [p, q] of free(ya, yb, near.filter((h) => h[0] < m && h[1] > m).map((h) => [h[2], h[3]]))) {
           const lip = q === yb && yb < y1 - 0.01;
-          W.box('panel', m, (p + q) / 2, G / 2, b - a, q - p, G, col, 0, lip ? BACKTOP : BACK);
+          W.box(mat, m, (p + q) / 2, G / 2, b - a, q - p, G, col, 0, lip ? BACKTOP : BACK);
           if (lip) W.quad('line', [a, q, G], [b, q, G], [b, q + GW * 1.1, 0.002], [a, q + GW * 1.1, 0.002], col);
         }
       }
@@ -280,18 +280,7 @@ const KITS = {
   yard() {},                                    // the teachers' yard walls: plain (cafFront() adds what's on the quad side)
   bentry() {},                                  // B's entry block: bEntry() draws it whole
   libblock() {},                                // the library's block: libFront() adds its door and fittings
-  caf(W, b, e, R) {
-    if (e.len < 4 || e.nz > 0.5) return;          // the quad side is cafFront()'s
-    if (b.id === 'CAF-w' && e.nx < -0.5) return;  // west wall: the teachers' yard side (no photo of it)
-    if (b.id === 'CAF-w' && e.nz < -0.5) return;  // north wall: plain, with banners and doors (cafFront(), IMG_2402)
-    const tall = b.h > 6;
-    for (const { i, t } of bays(e.len, 4.2, 1.5)) {
-      if (e.nz > 0.5 && i % 3 === 1) doorAt(W, e, t, 1.8, 2.3, C.door);
-      else windowAt(W, e, t, 1.9, 2.4, 1.3);
-      windowAt(W, e, t, 3.3, 2.6, 0.55);                       // clerestory band
-      if (tall) windowAt(W, e, t, 5.6, 3.0, 1.0);
-    }
-  },
+  caf() {},                                     // cafFront() draws its four sides
   p(W, b, e, R) {
     if (e.len < 4) return;
     for (const { i, t } of bays(e.len, 4.6, 1.4)) {
@@ -1245,12 +1234,7 @@ function cafFront(W) {
   // The north wall, toward the parking lot and the flagpole (IMG_2402): plain, with two doors near
   // its east end, a small lamp over each, a red sign near its west end (the two blue banners are in
   // landmarks.js).
-  const nw2 = rWall(0, -52.8, -15.6, -52.8, 0, -1);
-  for (const x of [-3.6, -1.9]) {
-    doorAt(W, nw2, Math.abs(x - nw2.ax), 0.95, 2.2, color('#d8cfb8'), { frameCol: color('#cfc5ae'), plain: true });
-    onWall(W, nw2, Math.abs(x - nw2.ax), 2.55, 0.03, () => W.box('flat', 0, 0, 0.04, 0.16, 0.12, 0.08, color('#3d4044')));
-  }
-  onWall(W, nw2, Math.abs(-14.6 - nw2.ax), 2.3, 0.02, () => W.box('flat', 0, 0, 0, 0.2, 0.28, 0.02, color('#d9544c')));
+  cafNorth(W);
   // The west wall north of the teachers' yard (IMG_2399): a yellow door with a grille in it under a
   // small standing-seam metal awning, and a small sign beside it.
   const wy = rWall(-15.6, -44.9, -15.6, -52.8, -1, 0), wyt = (z) => Math.abs(z - wy.az);
@@ -1266,6 +1250,67 @@ function cafFront(W) {
   const ew = southWall(50, 62.6, z), et = (x) => x - 50;
   steelDoor(W, ew, et(60.6), 1.8, 2);
   DEEP = false;
+}
+
+// The cafeteria toward the parking lot (IMG_2402, looking along it from the flagpole). From the west: plain plaster with a
+// notice, a poster, sensors and lamps, and joints in close pairs; two buff doors with steel kick plates; then the hall's
+// steel and glass, full height, under two stepped canopies; then a plain volume standing a little forward. What is beyond
+// it, and the east side, hasn't been photographed: plain plaster with the same joints, and no windows.
+const NIGHTLAMP = color('#33363a');
+function cafNorth(W) {
+  const z = -52.8, e = rWall(0, z, -15.6, z, 0, -1), at = (x) => Math.abs(x - e.ax), pair = (x) => [at(x) - 0.13, at(x) + 0.13], doors = [-5.4, -2.9];
+  const plain = (e2, len, h, ts, holes = []) => courses(W, e2, 0, len, 0, h, { off: 0.045, ts: ts.sort((a, b) => a - b), holes, col: WALL.caf, mat: 'plaster', groove: color('#a9a294') });
+  plain(e, 15.6, 4.05, [...pair(-10.7), ...pair(-7.0), at(-4.55), ...pair(-1.75)], doors.map((x) => [at(x) - 0.55, at(x) + 0.55, -1, 2.3]));
+  doors.forEach((x, k) => onWall(W, e, at(x), 0, 0.0, () => {
+    const buff = color('#dccfae'), jamb = color('#cdbf9d');
+    W.box('coat', 0, 1.12, 0.012, 0.94, 2.2, 0.024, buff);                                          // the leaf, set back in its frame
+    for (const s of [-1, 1]) W.box('coat', s * 0.51, 1.15, 0.03, 0.08, 2.3, 0.07, jamb); W.box('coat', 0, 2.26, 0.03, 1.1, 0.08, 0.07, jamb);
+    W.box('steel', 0, 0.27, 0.027, 0.88, 0.42, 0.006, RC.galv); W.box('steel', 0, 0.012, 0.04, 0.94, 0.024, 0.1, RC.galv);      // kick plate, sill
+    const h = k ? 1 : -1; W.box('steel', h * 0.39, 1.02, 0.032, 0.07, 0.24, 0.016, RC.galv); W.box('steel', h * 0.33, 1.05, 0.08, 0.15, 0.022, 0.02, RC.galv); W.box('steel', h * 0.39, 1.05, 0.055, 0.025, 0.025, 0.05, RC.galv);
+    for (const y of [0.25, 1.12, 1.98]) W.cyl('steel', -h * 0.47, y - 0.05, 0.032, 0.011, 0.011, 0.1, 6, RC.galv);
+    W.box('steel', h * 0.2, 2.1, 0.05, 0.24, 0.05, 0.05, RC.galv);                                   // the closer
+    if (k) { W.box('coat', h * 0.3, 1.55, 0.027, 0.15, 0.82, 0.008, color('#a59c85')); W.quad('glass', [h * 0.3 - 0.05, 1.18, 0.034], [h * 0.3 + 0.05, 1.18, 0.034], [h * 0.3 + 0.05, 1.92, 0.034], [h * 0.3 - 0.05, 1.92, 0.034], DARK, 'auto'); }
+  }));
+  const pack = (x) => onWall(W, e, at(x), 2.95, 0.03, () => {                                        // a wall lamp: a hooded box, its light underneath
+    W.quad('coat', [-0.13, -0.17, 0.07], [0.13, -0.17, 0.07], [0.13, 0.05, 0.19], [-0.13, 0.05, 0.19], NIGHTLAMP);
+    W.box('coat', 0, 0.09, 0.095, 0.26, 0.1, 0.19, NIGHTLAMP); W.box('coat', 0, -0.06, 0.035, 0.26, 0.22, 0.07, NIGHTLAMP);
+    W.box('glow', 0, 0.02, 0.12, 0.2, 0.02, 0.1, color('#ffe2b0'));
+  });
+  for (const x of doors) { pack(x - 0.1); LIGHTS.push([x - 0.1, z - 0.4, 2.8, 4]); }
+  const small = (x, y, w, h, d, c, m = 'coat') => onWall(W, e, at(x), y, 0.03, () => { W.box(m, 0, 0, d / 2, w, h, d, c); });
+  for (const x of doors) { small(x + 0.78, 1.55, 0.2, 0.2, 0.012, color('#8b8f93')); small(x + 0.78, 1.55, 0.17, 0.17, 0.016, color('#6c7276')); }   // room plates (not readable in the photo)
+  for (const x of [-4.1, -1.2]) onWall(W, e, at(x), 2.35, 0.03, () => { W.cyl('coat', 0, 0, 0.05, 0.035, 0.05, 0.05, 10, NIGHTLAMP); W.box('coat', 0, 0.03, 0.02, 0.05, 0.05, 0.04, NIGHTLAMP); });
+  for (const [x, y] of [[-7.9, 1.5], [-13.9, 1.45]]) { small(x, y, 0.19, 0.25, 0.09, NIGHTLAMP); small(x - 0.03, y + 0.02, 0.06, 0.14, 0.11, color('#8b9094')); }
+  small(-14.25, 1.5, 0.22, 0.42, 0.006, color('#2a2f3b')); for (const a of [-0.1, 0.1]) for (const b of [-0.2, 0.2]) small(-14.25 + a, 1.5 + b, 0.05, 0.05, 0.008, color('#3f66a8'));   // a poster on blue tape
+  small(-14.95, 2.75, 0.34, 0.5, 0.012, color('#f1efea')); small(-14.95, 2.92, 0.3, 0.12, 0.016, color('#c4443e')); for (const y of [2.6, 2.69, 2.78]) small(-14.95, y, 0.26, 0.035, 0.016, color('#cf6a62'));
+  // a drain grate in the walk before the doors
+  W.box('steel', -4.2, 0.052, z - 1.5, 0.9, 0.012, 0.22, color('#5b5f63')); for (let k = -8; k <= 8; k++) W.box('line', -4.2 + k * 0.05, 0.06, z - 1.5, 0.018, 0.004, 0.18, color('#22252a'));
+
+  // the hall's glass: steel fins the full height, a rail at each canopy, doors under them
+  const g = rWall(9.4, z, 0, z, 0, -1), T = 9.4, n = 8, w = (T - 0.5) / n, blue = CC.caf;
+  onWall(W, g, 0, 0, 0.02, () => {
+    for (let k = 0; k < n; k++) {
+      const a = 0.25 + k * w + 0.1, b = a + w - 0.2, door = k === 2 || k === 5;
+      if (door) { paneLeaf(W, a, (a + b) / 2 - 0.004, 2.3, 1); paneLeaf(W, (a + b) / 2 + 0.004, b, 2.3, -1); bar(W, (a + b) / 2, 2.34, b - a, 0.07, blue, 0.12); glassIn(W, a, b, 2.38, 3.1); }
+      else cells(W, a, b, 0.12, 3.1, 1, 2, 'glass', blue);
+      cells(W, a, b, 3.5, 6.35, 1, 3, 'glass', blue); bar(W, (a + b) / 2, 3.3, b - a, 0.4, blue, 0.08); bar(W, (a + b) / 2, 0.06, b - a, 0.12, blue, 0.11);
+      fins(W, 0.25 + k * w, 0, 6.4);
+    }
+    fins(W, T - 0.25, 0, 6.4);
+    for (const [a, b, out, y] of [[T - 4.3, T - 0.1, 1.0, 3.3], [0.5, 4.9, 1.7, 3.12]]) {              // the canopies: a deep steel edge, a flat soffit with lights
+      W.box('coat', (a + b) / 2, y, out / 2, b - a, 0.38, out, blue); W.box('coat', (a + b) / 2, y + 0.2, out / 2, b - a + 0.08, 0.04, out + 0.06, color('#777c81'));
+      W.box('coat', (a + b) / 2, y - 0.2, out / 2, b - a - 0.16, 0.02, out - 0.12, color('#c9cbca'));
+      for (const t of [0.25, 0.75]) W.box('glow', a + (b - a) * t, y - 0.215, out * 0.55, 0.18, 0.012, 0.18, color('#ffe2b0'));
+      LIGHTS.push([T - (a + b) / 2, z - out * 0.6, y - 0.3, 5]);
+    }
+    W.box('plaster', T / 2, 6.8, 0.1, T, 0.8, 0.24, WALL.caf);
+  });
+  onWall(W, e, at(-0.5), 3.55, 0.03, () => { W.box('coat', 0, 0, 0.08, 0.05, 0.05, 0.16, color('#d8dad9')); W.box('coat', -0.05, -0.04, 0.2, 0.09, 0.09, 0.2, color('#e4e5e3')); });     // the camera at the corner
+  // the plain volume beyond, 0.8 m forward, and the wing after it
+  W.slab('plaster', 9.4, z - 0.8, 50.02, z + 0.2, 0, 7.2, WALL.caf); W.slab('flat', 9.34, z - 0.86, 50.08, z + 0.2, 7.2, 7.27, color('#c9c4b6'));
+  const f = rWall(50.02, z - 0.8, 9.4, z - 0.8, 0, -1), ts = []; for (let t = 3.8; t < 39; t += 4.1) ts.push(t - 0.13, t + 0.13); plain(f, 40.62, 7.05, ts);
+  plain(rWall(62.6, z, 50, z, 0, -1), 12.6, 4.05, [4.07, 4.33, 8.27, 8.53]);
+  const E = rWall(62.6, -30.4, 62.6, z, 1, 0), te = []; for (let t = 3.7; t < 21; t += 3.75) te.push(t - 0.13, t + 0.13); plain(E, 22.4, 4.05, te);
 }
 
 export function buildBuildings(W) {

@@ -137,7 +137,7 @@ vec3 reliefSlope(vec3 p, vec3 n, float soil, float amt){
 const RAMP = (leaf) => `#include <gradientmap_pars_fragment>
 vec3 realIrradiance(vec3 n, vec3 l){
   float d = dot(n, l);
-  ${leaf ? 'vec3 lit = vec3(0.85 * max(d * 0.8 + 0.2, 0.0)) + ' + (WINTER ? 'vec3(0.3, 0.32, 0.34)' : 'vec3(0.75, 0.8, 0.22)') + ' * max(-d * 0.7 + 0.3, 0.0);' : 'vec3 lit = vec3(max(d, 0.0));'}
+  ${leaf ? 'vec3 lit = vec3(0.85 * max(d * 0.8 + 0.2, 0.0)) + ' + (leaf === 'petal' ? 'vec3(1.3, 1.2, 0.62)' : WINTER ? 'vec3(0.3, 0.32, 0.34)' : 'vec3(0.75, 0.8, 0.22)') + ' * max(-d * 0.7 + 0.3, 0.0);' : 'vec3 lit = vec3(max(d, 0.0));'}
   return mix(getGradientIrradiance(n, l), lit, uReal);
 }`;
 const PX_FNS = `uniform float uPixel;
@@ -346,7 +346,7 @@ export function gbuffer(mat, { noInk = false, ink = noInk ? 'none' : 'normal', p
     }
     s.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => `gbufA|${smooth ? 1 : 0}|${wallPhoto}|${barkPhoto}|${soil ? 1 : 0}|${snow}|${relief}|${gloss}|${shine}|${leaf ? 1 : 0}|${detail ? 1 : 0}|${ink}|${paint ? 1 : 0}|${emissiveByColor ? 1 : 0}|${rim ? 1 : 0}|${streaks ? 1 : 0}|${mat.type}|${mat.map ? 1 : 0}|${mat.alphaTest}`;
+  mat.customProgramCacheKey = () => `gbufA|${smooth ? 1 : 0}|${wallPhoto}|${barkPhoto}|${soil ? 1 : 0}|${snow}|${relief}|${gloss}|${shine}|${leaf === 'petal' ? 2 : leaf ? 1 : 0}|${detail ? 1 : 0}|${ink}|${paint ? 1 : 0}|${emissiveByColor ? 1 : 0}|${rim ? 1 : 0}|${streaks ? 1 : 0}|${mat.type}|${mat.map ? 1 : 0}|${mat.alphaTest}`;
   return mat;
 }
 
@@ -796,6 +796,7 @@ export function makeMaterials(T) {
     steel: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true }), { relief: 0.05, gloss: 0.55, shine: 60 }),
     car: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true }), { detail: false, relief: 0, gloss: 0.6, shine: 70 }),   // paint, dark glass, tyres (frontlot.js)
     leaf: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, side: THREE.DoubleSide }), { leaf: true, relief: 0, gloss: 0.16 }),
+    petal: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, side: THREE.DoubleSide }), { ink: 'soft', detail: false, leaf: 'petal', relief: 0, gloss: 0.03 }),   // roses, their leaves and canes (landmarks.js)
     foliage: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, map: T.leaves, alphaTest: 0.5, side: THREE.DoubleSide }), { ink: 'soft', leaf: true, relief: 0, gloss: 0.05 }),
     fence: toon({ map: T.chain, alphaTest: 0.5, side: THREE.DoubleSide }),
     soft: gbuffer(new THREE.MeshToonMaterial({ gradientMap: SOFT, vertexColors: true })),

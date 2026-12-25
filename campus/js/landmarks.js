@@ -13,7 +13,7 @@ import { FRONT, BUILDINGS, COURT, B_BED, B_QUAD } from './layout.js';
 import { wallEdges, ROOM_SIGNS, OFFICE_SIGNS, frostFront, rWall } from './buildings.js';
 import { LIGHTS } from './lights.js';
 import { WINTER } from './season.js';
-import { palm, flax, grassTuft, shrub, shadeTree, youngTree, crapeMyrtle, cards, crown, limb, blade, G, queenPalm, clipped } from './nature.js';
+import { tube, palm, flax, grassTuft, shrub, shadeTree, youngTree, crapeMyrtle, cards, crown, limb, blade, G, queenPalm, clipped } from './nature.js';
 import { umbrellaTable, poppies, bench } from './quad.js';
 import { brute } from './quadwear.js';
 import { frontLot } from './frontlot.js';
@@ -236,10 +236,10 @@ export function buildLandmarks(W, group, fontFamily) {
   const ban = textCanvas(512, 280, (g, w, h) => {
     g.fillStyle = '#23407e'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.fillRect(10, 10, w - 20, h - 20);
     g.fillStyle = '#23407e'; g.fillRect(18, 18, w - 36, h - 36); g.fillStyle = '#ffffff'; g.textAlign = 'center';
-    g.font = '800 48px "Helvetica Neue", Arial, sans-serif'; g.fillText('WILCOX HIGH SCHOOL', w / 2, 120);
+    g.font = '800 48px "Helvetica Neue", Arial, sans-serif'; g.fillText('WILCOX HIGH SCHOOL', w / 2, 120, w - 70);
     g.font = '700 40px "Helvetica Neue", Arial, sans-serif'; g.fillText('#CHARGERSTRONG', w / 2, 190);
   });
-  for (const [xx, bw] of [[-12.5, 2.3], [-7.5, 1.5]]) group.add(decal(ban, xx, 3.1, -52.83, bw, bw * 280 / 512, Math.PI));
+  for (const [xx, bw] of [[-12.7, 2.3], [-8.6, 1.5]]) group.add(decal(ban, xx, 3.35, -52.86, bw, bw * 280 / 512, Math.PI));
   // the flagpole, in its round planter: a ring of shrubs round a paved circle
   const [fx, fz] = FRONT.flag, fb = FRONT.flagBed;
   // Flush with the paving, not raised (IMG_2403): a thin concrete edge, bark, and a round of yellow paving slabs in the middle.
@@ -635,17 +635,60 @@ function steelFence(W, ax, az, bx, bz, gates = [], h = 2.0) {
 // A rose bush: a leafy mound dotted with blooms.
 function roseBush(W, x, z, R, bloom, y = 0) {
   shrub(W, x, z, R, { y, s: 1.0, cols: G.leaf });
-  for (let k = 0; k < 9; k++) { const a = R() * Math.PI * 2, d = R() * 0.4; W.blob('flat', x + Math.cos(a) * d, y + 0.55 + R() * 0.35, z + Math.sin(a) * d, 0.07, 0.06, 0.07, bloom); }
+  for (let k = 0; k < 9; k++) { const a = R() * Math.PI * 2, d = R() * 0.4, Y = y + 0.55 + R() * 0.35; if (!WINTER) rose(W, x + Math.cos(a) * d * 1.15, Y + 0.03, z + Math.sin(a) * d * 1.15, [Math.cos(a) * d, 0.5, Math.sin(a) * d], 0.055, bloom, k, 2); }
 }
-// A tree rose (a standard): a bare stem with a round, flowering head.
+// One rose (IMG_2402, 2403): petals in rings, each a cupped sheet with a turned-back lip, open outside and furled in the
+// heart; paler and a little pink toward the edges. to: the way it faces.
+const PINK = color('#e9a58c'), CREAM = color('#f7ecc0');
+function rose(W, x, y, z, to, s, col, seed, rings = 4) {
+  const r = rng(seed * 977 + 13), n = new THREE.Vector3(...to).normalize(), u = new THREE.Vector3(0, 1, 0).cross(n); if (u.lengthSq() < 0.01) u.set(1, 0, 0); u.normalize();
+  const v = n.clone().cross(u), P = [], N = [], C = new THREE.Color(), open = 0.75 + r() * 0.45, base = [x, y, z];
+  const at = (a, d, h) => base.map((q, i) => q + (u.getComponent(i) * Math.cos(a) + v.getComponent(i) * Math.sin(a)) * d + n.getComponent(i) * h);
+  for (let k = 0; k < rings; k++) {
+    const f = rings > 1 ? k / (rings - 1) : 1, m = 3 + Math.round(f * 2), spread = 0.28 + f * 0.95 * open, tall = 1.05 - f * 0.62 * open;    // 0 the heart … 1 outside
+    for (let q = 0; q < m; q++) {
+      const a = (q / m) * 6.283 + k * 0.9 + r() * 0.35, half = (Math.PI / m) * (1.25 - f * 0.1), S = [-1, -0.6, 0, 0.6, 1];
+      // rows from the foot to the lip: how far out, how high, how wide
+      const row = [[0.1, 0, 0.35], [spread * 0.62, tall * 0.55, 0.95], [spread * 0.95, tall * 0.95, 1], [spread * 1.1, tall * (1 - f * 0.12), 0.78]];
+      const pt = row.map(([d, h, w], i) => S.map((t) => at(a + t * half * w, s * d * (1 - Math.abs(t) * 0.08), s * (h - (i > 1 ? Math.abs(t) ** 2 * (i - 1) * 0.13 : 0) + (r() - 0.5) * 0.04))));
+      C.copy(col).lerp(CREAM, 0.08 + r() * 0.16).multiplyScalar(1.95);
+      for (let i = 0; i < 3; i++) {
+        P.length = N.length = 0;
+        const o = at(a, 1, 0).map((c, w) => c - base[w]), nn = o.map((c, w) => c * (0.35 + f * 0.2) + n.getComponent(w) * 0.8), l = Math.hypot(...nn), nr = nn.map((c) => c / l);
+        for (let j = 0; j < 4; j++) for (const w of [pt[i][j], pt[i][j + 1], pt[i + 1][j + 1], pt[i][j], pt[i + 1][j + 1], pt[i + 1][j]]) { P.push(w); N.push(nr); }
+        const c = C.clone().multiplyScalar(0.86 + i * 0.1 - (1 - f) * 0.08); if (i === 2) c.lerp(PINK, 0.12 + r() * 0.3); W.tris('petal', P.slice(), N.slice(), null, c);
+      }
+    }
+  }
+}
+// A leaf of a rose: oval, folded along its middle, glossy above.
+function roseLeaf(W, p, dir, up, L, col) {
+  const d = new THREE.Vector3(...dir).normalize(), n = new THREE.Vector3(...up).addScaledVector(d, -new THREE.Vector3(...up).dot(d)).normalize(), t = d.clone().cross(n);
+  const q = (l, w, h) => p.map((c, i) => c + d.getComponent(i) * l * L + t.getComponent(i) * w * L + n.getComponent(i) * h * L), a = q(0, 0, 0), b = q(0.4, 0, -0.06), e = q(1, 0, -0.16), nn = n.toArray();
+  for (const s of [-1, 1]) { const k = q(0.28, s * 0.27, 0.05), m = q(0.62, s * 0.25, 0.02), o = n.clone().addScaledVector(t, -s * 0.35).normalize().toArray(); W.tris('petal', [a, k, b, b, k, m, b, m, e], [nn, o, nn, nn, o, o, nn, o, nn], null, col); }
+}
+// A tree rose (a standard): a bare, knobbly stem staked upright, forking into thorny canes, a loose head of oval leaves,
+// and roses held out on the canes' ends (IMG_2402).
 function treeRose(W, x, z, R, bloom) {
-  limb(W, [x, 0, z], [x + (R() - 0.5) * 0.08, 0.95, z + (R() - 0.5) * 0.08], 0.045, 0.035, G.bark, 7);
-  crown(W, x, 1.35, z, 0.62, 0.5, G.leaf[2], { n: 7, per: 26, size: 0.34, from: [x, 0.9, z], th: 0.02 });
-  for (let k = 0; k < 16; k++) {                                        // blooms: a few cupped petals round a deeper heart
-    const a = R() * Math.PI * 2, e = 0.15 + R() * 1.2, X = x + Math.cos(a) * Math.cos(e) * 0.6, Y = 1.4 + Math.sin(e) * 0.5, Z = z + Math.sin(a) * Math.cos(e) * 0.6, s = 0.045 + R() * 0.015;
-    if (WINTER) continue;                                               // bare in winter, like its leaves
-    for (let q = 0; q < 4; q++) { const b = q * 1.571 + a; W.blob('flat', X + Math.cos(b) * s * 0.55, Y, Z + Math.sin(b) * s * 0.55, s * 0.62, s * 0.7, s * 0.62, bloom.clone().multiplyScalar(0.92 + 0.12 * (q % 2)), 1); }
-    W.blob('flat', X, Y + s * 0.3, Z, s * 0.45, s * 0.5, s * 0.45, bloom.clone().multiplyScalar(0.85), 0);
+  const top = [x + (R() - 0.5) * 0.08, 0.95, z + (R() - 0.5) * 0.08], r = rng(Math.round(Math.abs(x * 97 + z * 31))), cane = color('#8d7a5c'), young = color('#7f8a45');
+  limb(W, [x, 0, z], top, 0.045, 0.04, G.bark, 9);
+  W.rod('coat', [x + 0.09, 0, z + 0.02], [x + 0.07, 1.15, z + 0.02], 0.022, color('#5d7466'));
+  for (let k = 0; k < 5; k++) { const a = k * 1.257 + r(); W.blob('bark', top[0] + Math.cos(a) * 0.04, 0.94 + r() * 0.05, top[2] + Math.sin(a) * 0.04, 0.045, 0.05, 0.045, cane, 1); }
+  const greens = G.leaf.concat(G.dark);
+  for (let k = 0; k < 16; k++) {
+    const a = R() * Math.PI * 2, e = 0.15 + R() * 1.2, s = 0.045 + R() * 0.015, ce = Math.cos(e), se = Math.sin(e), len = (0.92 + r() * 0.25) * (1 - se * 0.18);
+    const tip = [x + Math.cos(a) * ce * 0.68 * len, 1.28 + se * 0.62 * len, z + Math.sin(a) * ce * 0.68 * len], mid = [x + Math.cos(a) * ce * 0.27, 1.18 + se * 0.24, z + Math.sin(a) * ce * 0.27];
+    tube(W, [top, mid, tip], (t) => 0.016 - 0.011 * t, k % 3 ? young : cane, { mat: 'petal', seg: 6, rings: 7 });
+    if (WINTER) continue;                                               // bare in winter
+    for (let q = 0; q < 70; q++) {                                      // leaves up the cane, the outer ones largest, none right at the flower
+      const t = 0.12 + (q / 70) * 0.86, b = q * 2.4 + a, o = 0.02 + r() * 0.11, p = mid.map((c, i) => c + (tip[i] - c) * t), dir = [Math.cos(b) + Math.cos(a) * 0.5, 0.25 - r() * 0.7, Math.sin(b) + Math.sin(a) * 0.5];
+      p[0] += dir[0] * o; p[1] += dir[1] * o; p[2] += dir[2] * o;
+      const c = greens[Math.floor(r() * greens.length)].clone().multiplyScalar(1.0 + r() * 0.5 + t * 0.35); if (r() < 0.06) c.lerp(color('#a9742f'), 0.6);
+      roseLeaf(W, p, dir, [Math.cos(a) * 0.4, 1, Math.sin(a) * 0.4], 0.055 + r() * 0.045, c);
+    }
+    if (k % 4 === 3) { W.blob('petal', tip[0], tip[1] + 0.012, tip[2], 0.013, 0.022, 0.013, bloom, 1); continue; }     // a bud
+    rose(W, ...tip, [Math.cos(a) * ce, 0.45 + se * 0.6, Math.sin(a) * ce], s * 1.15, bloom, k + Math.round(Math.abs(x * 10)), 4);
+    for (let q = 0; q < 5; q++) { const b = q * 1.257; W.tris('petal', [tip, [tip[0] + Math.cos(b) * s * 0.7, tip[1] - s * 0.2, tip[2] + Math.sin(b) * s * 0.7], [tip[0] + Math.cos(b + 0.7) * s * 0.3, tip[1] - s * 0.1, tip[2] + Math.sin(b + 0.7) * s * 0.3]], [[0, 1, 0], [0, 1, 0], [0, 1, 0]], null, young); }
   }
   addCircle(x, z, 0.1);
 }
