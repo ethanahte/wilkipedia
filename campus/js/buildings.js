@@ -73,9 +73,79 @@ const WR = rng(99);
 const LIT = color('#ffffff'), DARK = color('#b9bec8');
 const pane = () => (WR() < 0.6 ? LIT : DARK);
 
+// ── B and R close up (Ethan 2026-12-24: 按照片做窗框、百叶和接缝的凹凸, walls stay smooth) ──
+// All in a wall's own coordinates (inside onWall): x along it, y up, z out. Real depth, not drawn lines: frames stand
+// 11 cm out with the glass set back between them, louvers are tilted blades over a dark shaft, seams are cut 3 cm deep.
+let DEEP = false;                 // drawing B, its entry block or R
+const BACK = new Set(['n']), BACKTOP = new Set(['n', 'top']);
+const bar = (W, x, y, w, h, col, z1 = 0.11, z0 = 0) => W.box('coat', x, y, (z0 + z1) / 2, w, h, z1 - z0, col, 0, BACK);
+function rim(W, x0, x1, y0, y1, t, col, z1 = 0.11, z0 = 0) {
+  for (const x of [x0 + t / 2, x1 - t / 2]) bar(W, x, (y0 + y1) / 2, t, y1 - y0, col, z1, z0);
+  for (const y of [y0 + t / 2, y1 - t / 2]) bar(W, (x0 + x1) / 2, y, x1 - x0 - 2 * t, t, col, z1, z0);
+}
+const glassIn = (W, a, b, p, q, col = pane(), z = 0.036) => W.quad('glass', [a, p, z], [b, p, z], [b, q, z], [a, q, z], col, [[0, 0], [b - a, 0], [b - a, q - p], [0, q - p]]);
+// Part of a window: nc × nr cells with bars between them (its outer edge is the caller's). kind: 'glass'; 'sash', panes
+// that open, each in its own frame (IMG_2374); 'white', the solid panels.
+function cells(W, x0, x1, y0, y1, nc, nr, kind, col, tint) {
+  const cw = (x1 - x0) / nc, ch = (y1 - y0) / nr;
+  for (let i = 0; i < nc; i++) for (let j = 0; j < nr; j++) {
+    const a = x0 + i * cw, b = a + cw, p = y0 + j * ch, q = p + ch;
+    if (kind === 'white') { W.box('panel', (a + b) / 2, (p + q) / 2, 0.03, cw, ch, 0.06, CC.white, 0, BACK); continue; }
+    glassIn(W, a, b, p, q, tint || pane());
+    if (kind === 'sash') rim(W, a + 0.03, b - 0.03, p + 0.03, q - 0.03, 0.045, col, 0.085, 0.036);
+  }
+  for (let i = 1; i < nc; i++) bar(W, x0 + i * cw, (y0 + y1) / 2, 0.055, y1 - y0, col);
+  for (let j = 1; j < nr; j++) bar(W, (x0 + x1) / 2, y0 + j * ch, x1 - x0, 0.045, col, 0.1);
+}
+// A louver: a steel frame, a dark shaft behind, and blades leaning out and down, each with a lit lip (IMG_2352, IMG_2377).
+function slats(W, x, y, w, h, { pitch = 0.13, col = RC.blade, frame = RC.grid, out = 0.12 } = {}) {
+  W.box('line', x, y, 0.005, w, h, 0.01, RC.shaft, 0, BACK);
+  const n = Math.max(2, Math.round(h / pitch)), p = h / n, a = x - w / 2, b = x + w / 2, zb = 0.015, zf = out - 0.02, lip = Math.min(0.022, p * 0.2);
+  for (let k = 0; k < n; k++) {
+    const y0 = y - h / 2 + k * p + p * 0.1, y1 = y0 + p * 0.62;
+    W.quad('coat', [a, y0 + lip, zf], [b, y0 + lip, zf], [b, y1, zb], [a, y1, zb], col);
+    W.quad('coat', [a, y0, zf], [b, y0, zf], [b, y0 + lip, zf], [a, y0 + lip, zf], col);
+  }
+  rim(W, a - 0.06, b + 0.06, y - h / 2 - 0.06, y + h / 2 + 0.06, 0.06, frame, out);
+}
+// Precast laid in panels: the joints between them are real grooves, G deep, dark at the back, with a sloping lower lip
+// that catches the sun (IMG_2347). The panels' outer face is at `off`. ys / ts: where the joints run. holes: [ta, tb, ya, yb].
+const G = 0.03, GW = 0.022;
+function courses(W, e, t0, t1, y0, y1, { off = G, ys = [], ts = [], holes = [], col = RC.wall, groove = RC.groove } = {}) {
+  ys = ys.filter((y) => y > y0 + 0.15 && y < y1 - 0.15); ts = ts.filter((t) => t > t0 + 0.15 && t < t1 - 0.15);
+  const bands = (a, b, cuts) => { const c = [a - GW, ...cuts, b + GW]; return c.slice(1).map((v, i) => [c[i] + GW, v - GW]); };
+  // the stretches of [a, b] that no hole covers, for a strip between p and q across the other way
+  const free = (a, b, list) => { const out = []; let at = a; for (const [u, v] of list.sort((m, n) => m[0] - n[0])) { if (u > at + 0.004) out.push([at, Math.min(u, b)]); at = Math.max(at, v); } if (b > at + 0.004) out.push([at, b]); return out.filter(([u, v]) => v > u); };
+  onWall(W, e, 0, 0, off - G, () => {
+    for (const [ta, tb] of bands(t0, t1, ts)) for (const [ya, yb] of bands(y0, y1, ys)) {
+      const near = holes.filter((h) => h[0] < tb && h[1] > ta && h[2] < yb && h[3] > ya);
+      const xs = [...new Set([ta, tb, ...near.flatMap((h) => [h[0], h[1]])])].filter((t) => t >= ta && t <= tb).sort((a, b) => a - b);
+      for (let i = 0; i + 1 < xs.length; i++) {
+        const a = xs[i], b = xs[i + 1], m = (a + b) / 2;
+        if (b - a < 0.004) continue;
+        for (const [p, q] of free(ya, yb, near.filter((h) => h[0] < m && h[1] > m).map((h) => [h[2], h[3]]))) {
+          const lip = q === yb && yb < y1 - 0.01;
+          W.box('panel', m, (p + q) / 2, G / 2, b - a, q - p, G, col, 0, lip ? BACKTOP : BACK);
+          if (lip) W.quad('line', [a, q, G], [b, q, G], [b, q + GW * 1.1, 0.002], [a, q + GW * 1.1, 0.002], col);
+        }
+      }
+    }
+    for (const y of ys) for (const [a, b] of free(t0, t1, holes.filter((h) => h[2] < y && h[3] > y).map((h) => [h[0], h[1]]))) W.quad('line', [a, y - GW, 0.0015], [b, y - GW, 0.0015], [b, y + GW, 0.0015], [a, y + GW, 0.0015], groove);
+    for (const t of ts) for (const [p, q] of free(y0, y1, holes.filter((h) => h[0] < t && h[1] > t).map((h) => [h[2], h[3]]))) W.quad('line', [t - GW, p, 0.0015], [t + GW, p, 0.0015], [t + GW, q, 0.0015], [t - GW, q, 0.0015], groove);
+  });
+}
+const every = (a, b, d) => { const o = []; for (let t = a + d; t < b - 0.4; t += d) o.push(t); return o; };
+
 // A window: dark frame box and a glass pane just in front of it. (x,y) = centre.
 function windowAt(W, e, t, y, w, h, { frame = C.frame, depth = 0.12 } = {}) {
   if (meets(e, t, y - h / 2, w)) return;
+  if (DEEP) {                      // B and R: a tall narrow one is four panes high (IMG_2345)
+    onWall(W, e, t, y, 0.03, () => {
+      cells(W, -w / 2, w / 2, -h / 2, h / 2, Math.max(1, Math.round(w / 1.3)), h > 1.9 && w < 1 ? 4 : 1, 'glass', frame);
+      rim(W, -w / 2 - 0.05, w / 2 + 0.05, -h / 2 - 0.05, h / 2 + 0.05, 0.07, frame);
+    });
+    return;
+  }
   onWall(W, e, t, y, 0.03, () => {
     W.box('flat', 0, 0, 0, w + 0.16, h + 0.16, depth, frame);
     W.quad('glass', [-w / 2, -h / 2, depth / 2 + 0.01], [w / 2, -h / 2, depth / 2 + 0.01], [w / 2, h / 2, depth / 2 + 0.01], [-w / 2, h / 2, depth / 2 + 0.01], pane(),
@@ -88,6 +158,7 @@ function windowAt(W, e, t, y, w, h, { frame = C.frame, depth = 0.12 } = {}) {
 
 function doorAt(W, e, t, w, h, col, { glass = false, frameCol = C.frame, single = false, plain = false } = {}) {
   if (meets(e, t, 0, w)) return;
+  if (DEEP) { deepDoor(W, e, t, w, h, col, { glass, frameCol, single, plain }); return; }
   onWall(W, e, t, h / 2, 0.02, () => {
     W.box('flat', 0, 0, 0, w + 0.2, h + 0.1, 0.1, frameCol);
     if (glass) {
@@ -103,8 +174,33 @@ function doorAt(W, e, t, w, h, col, { glass = false, frameCol = C.frame, single 
   });
 }
 
+// A door on B or R: a steel frame, leaves with their own stiles and rails and the glass set back in them, a push bar on
+// brackets (IMG_2345); a plain one is a flush slab with three hinges and a lever (IMG_2347).
+function deepDoor(W, e, t, w, h, col, { glass, frameCol, single, plain }) {
+  onWall(W, e, t, 0, 0.02, () => {
+    rim(W, -w / 2 - 0.08, w / 2 + 0.08, -0.05, h + 0.07, 0.08, frameCol, 0.12);
+    if (!glass) {
+      W.box('coat', 0, h / 2, 0.03, w, h, 0.06, col, 0, BACK);
+      for (const y of [0.25, h / 2, h - 0.25]) W.cyl('steel', w / 2 - 0.01, y - 0.06, 0.068, 0.013, 0.013, 0.12, 6, RC.galv);
+      W.box('steel', -w / 2 + 0.09, 1.02, 0.065, 0.045, 0.24, 0.012, RC.galv);
+      W.box('steel', -w / 2 + 0.14, 1.0, 0.115, 0.13, 0.022, 0.022, RC.galv); W.box('steel', -w / 2 + 0.09, 1.0, 0.09, 0.03, 0.03, 0.05, RC.galv);
+      return;
+    }
+    const n = single ? 1 : 2, lw = w / n;
+    for (let k = 0; k < n; k++) {
+      const a = -w / 2 + k * lw + 0.006, b = a + lw - 0.012;
+      glassIn(W, a + 0.08, b - 0.08, 0.2, h - 0.09, C.glassTint);
+      rim(W, a, b, 0.01, h - 0.005, 0.09, frameCol, 0.085);
+      bar(W, (a + b) / 2, 0.15, b - a - 0.18, 0.12, frameCol, 0.085);
+      W.box('steel', (a + b) / 2, 1.02, 0.125, b - a - 0.12, 0.04, 0.03, color('#c9ccd0'));
+      for (const x of [a + 0.08, b - 0.08]) W.box('steel', x, 1.02, 0.1, 0.05, 0.06, 0.05, color('#aeb2b6'));
+    }
+  });
+}
+
 function louverAt(W, e, t, y, w, h) {
   if (meets(e, t, y - h / 2, w)) return;
+  if (DEEP) { onWall(W, e, t, y, 0.02, () => slats(W, 0, 0, w, h, { frame: C.frame })); return; }
   onWall(W, e, t, y, 0.02, () => {
     W.box('flat', 0, 0, 0, w + 0.14, h + 0.14, 0.1, C.frame);
     W.box('louver', 0, 0, 0.06, w, h, 0.04, C.louver);
@@ -174,7 +270,9 @@ const KITS = {
       for (const f of fl) if (!(f === 0 && atDoors(t, 3.3))) windowAt(W, e, t, f + 2.0, 2.8, 1.55);
     }
     // belt course between the floors
-    onWall(W, e, e.len / 2, 4.35, 0.06, () => W.box('flat', 0, 0, 0, e.len, 0.16, 0.12, C.fin));
+    // (not on the quad face: IMG_2382 has none)
+    const q = b.id === 'B' && e.nx > 0.5 ? [(BQ.z0 - e.az) * e.dz, (BQ.z1 - e.az) * e.dz].sort((m, n) => m - n) : [e.len, e.len];
+    for (const [p, r] of [[0, Math.min(q[0], e.len)], [Math.max(0, q[1]), e.len]]) if (r - p > 0.1) onWall(W, e, (p + r) / 2, 4.35, 0.06, () => W.box('flat', 0, 0, 0, r - p, 0.16, 0.12, C.fin));
   },
   r() {},                                       // buildR() draws R whole
   yard() {},                                    // the teachers' yard walls: plain (cafFront() adds what's on the quad side)
@@ -273,25 +371,26 @@ const WALL = {
 const RC = {
   reveal: color('#d2c6ab'), tower: color('#a4a8aa'), towerLine: color('#8e9294'), panel: color('#eef0eb'),
   grid: color('#7c8186'), teal: color('#a9dcd6'), canopy: color('#8a8f94'), sconce: color('#6f7378'), cap: color('#ece0c4'),
+  groove: color('#a3967a'), blade: color('#a9adb1'), shaft: color('#23262a'), towerGroove: color('#6d7174'),   // the joints' backs, the louvers
   wall: color('#ece0c4'), steel: color('#b8bcc0'), galv: color('#a9aeb3'), dark: color('#5f6368'),
 };
-const R_FLOORS = [0, 4.4, 8.8];
+const R_FLOORS = [0, 4.4, 8.8], R_TEAL = [color('#a9dcd6'), color('#a9dcd6'), null];   // the panes' tint by floor: blinds down behind the lower two (IMG_2352)
+// where the cream walls' level joints run (IMG_2345): four at each floor's windows, then a tall blank band
+const RY = [0.9, 1.6, 2.3, 3.03, 4.47, 5.15, 5.85, 6.55, 7.23, 8.47, 9.12, 9.78, 10.42, 11.03], RYG = [3.55, 5.25, 7.95, 9.65];   // RYG: the grey shafts', at their louvers' heads and sills
 const RD = 0.22;             // the precast skin laid over R's end walls: its openings are set this far in
 const RQ = 33.2, RF = 31.6, RS = 41.1, RE = 54.7, RN = -21.6, RNW = -23.75, RSN = 25.2, RSW = 27.3, RX0 = 43.1, RX1 = 46.2, RIN = 0.9;
 
-// The precast's reveals: a groove every 1.2 m up and every 2.7 m along.
-function reveals(W, e, t0, t1, top, off = 0) {
-  if (t1 - t0 < 0.3) return;
-  onWall(W, e, (t0 + t1) / 2, 0, off + 0.012, () => {
-    for (let y = 1.2; y < top - 0.3; y += 1.2) W.box('line', 0, y, 0, t1 - t0, 0.035, 0.02, RC.reveal);
-  });
-  for (let t = t0 + 2.7; t < t1 - 0.4; t += 2.7) onWall(W, e, t, top / 2, off + 0.012, () => W.box('line', 0, 0, 0, 0.035, top, 0.02, RC.reveal));
+// The cream walls' joints: level ones at RY, upright ones every 2.7 m.
+function reveals(W, e, t0, t1, top, off = G) {
+  if (t1 - t0 >= 0.3) courses(W, e, t0, t1, 0, top, { off, ys: RY, ts: every(t0, t1, 2.7) });
 }
 // The triangular wall lamps (Ethan): a dark three-sided shade, lit underneath at night.
 function sconce(W, e, t, y, off = 0) {
   onWall(W, e, t, y, off + 0.02, () => {
-    W.cyl('flat', 0, 0, 0.12, 0, 0.21, 0.26, 3, RC.sconce);
-    W.cyl('glow', 0, -0.005, 0.12, 0.19, 0.19, 0.01, 3, color('#ffe6bd'), { top: false, bottom: true });
+    // half a pyramid, its point up against the wall and an edge toward you (IMG_2345, IMG_2377)
+    const A = [0, 0.27, 0], L = [-0.25, 0, 0], F = [0, 0, 0.28], Q = [0.25, 0, 0], nl = [-0.6, 0.55, 0.58], nr = [0.6, 0.55, 0.58], dn = [0, -1, 0];
+    W.tris('coat', [L, F, A, F, Q, A], [nl, nl, nl, nr, nr, nr], null, RC.sconce);
+    W.tris('glow', [[-0.21, 0.015, 0.02], [0.21, 0.015, 0.02], [0, 0.015, 0.24]], [dn, dn, dn], null, color('#ffe6bd'));
   });
   LIGHTS.push([e.ax + e.dx * t + e.nx * (off + 0.3), e.az + e.dz * t + e.nz * (off + 0.3), y - 0.2, 3.5]);
 }
@@ -308,7 +407,8 @@ const span = (e, p, q) => { const a = tAt(e, ...p), b = tAt(e, ...q); return [Ma
 // A skin of precast RD thick laid over a wall from t0 to t1, ground to `top`,
 // with openings [ta, tb, ya, yb]: the windows and doors set in them sit back
 // from its face, as the real ones do (Ethan). Its reveals break at the openings.
-function rSkin(W, e, t0, t1, top, holes = []) {
+// face: how far its panels run, where they go on past the skin to close a corner (the skin round it then starts G in).
+function rSkin(W, e, t0, t1, top, holes = [], face = [t0, t1]) {
   const ts = [...new Set([t0, t1, ...holes.flatMap(([a, b]) => [a, b])])].filter((t) => t >= t0 && t <= t1).sort((a, b) => a - b);
   for (let i = 0; i + 1 < ts.length; i++) {
     const a = ts[i], b = ts[i + 1], m = (a + b) / 2;
@@ -318,16 +418,14 @@ function rSkin(W, e, t0, t1, top, holes = []) {
     let y = 0;
     for (const [ya, yb] of cut) { if (ya > y + 0.005) pieces.push([y, ya]); y = Math.max(y, yb); }
     if (top > y + 0.005) pieces.push([y, top]);
-    for (const [ya, yb] of pieces) {
-      onWall(W, e, m, 0, RD / 2, () => {
-        W.box('panel', 0, (ya + yb) / 2, 0, b - a, yb - ya, RD, RC.wall);
-        for (let yy = 1.2; yy < top - 0.3; yy += 1.2) if (yy > ya + 0.03 && yy < yb - 0.03) W.box('line', 0, yy, RD / 2 + 0.006, b - a, 0.035, 0.012, RC.reveal);
-      });
-      for (let tt = t0 + 2.7; tt < t1 - 0.4; tt += 2.7) {
-        if (tt > a + 0.03 && tt < b - 0.03) onWall(W, e, tt, (ya + yb) / 2, RD + 0.006, () => W.box('line', 0, 0, 0, 0.035, yb - ya, 0.012, RC.reveal));
-      }
-    }
+    for (const [ya, yb] of pieces) onWall(W, e, m, 0, 0, () => W.box('panel', 0, (ya + yb) / 2, (RD - G) / 2, b - a, yb - ya, RD - G, RC.wall));
   }
+  courses(W, e, ...face, 0, top, { off: RD, ys: RY, ts: every(t0, t1, 2.7), holes });
+  // a thin metal drip over each opening, and one under each window (IMG_2345, IMG_2347)
+  for (const [ta, tb, ya, yb] of holes) onWall(W, e, (ta + tb) / 2, 0, RD, () => {
+    W.box('flat', 0, yb + 0.015, 0.02, tb - ta + 0.1, 0.03, 0.06, C.fin);
+    if (ya > 0.12) W.box('flat', 0, ya - 0.01, 0.02, tb - ta + 0.1, 0.025, 0.06, C.fin);
+  });
   onWall(W, e, (t0 + t1) / 2, top + 0.04, RD / 2, () => W.box('flat', 0, 0, 0, t1 - t0, 0.08, RD + 0.06, C.fin));
 }
 // An opening for a window drawn by windowAt at (t, y, w, h).
@@ -336,29 +434,27 @@ const winHole = (t, y, w, h) => [t - w / 2 - 0.08, t + w / 2 + 0.08, y - h / 2 -
 // of the width, rows equal.
 function gridWindow(W, e, t, y, w, h, cols, rows) {
   onWall(W, e, t, y, 0.03, () => {
-    W.box('flat', 0, 0, 0, w + 0.14, h + 0.14, 0.1, RC.grid);
-    W.quad('glass', [-w / 2, -h / 2, 0.06], [w / 2, -h / 2, 0.06], [w / 2, h / 2, 0.06], [-w / 2, h / 2, 0.06], pane(), [[0, 0], [w, 0], [w, h], [0, h]]);
     let x = -w / 2;
-    for (const c of cols.slice(0, -1)) { x += c * w; W.box('flat', x, 0, 0.08, 0.06, h, 0.05, RC.grid); }
-    for (let k = 1; k < rows; k++) W.box('flat', 0, -h / 2 + (k * h) / rows, 0.08, w, 0.05, 0.05, RC.grid);
+    cols.forEach((c, i) => { cells(W, x, x + c * w, -h / 2, h / 2, 1, rows, 'glass', RC.grid); x += c * w; if (i < cols.length - 1) bar(W, x, 0, 0.06, h, RC.grid, 0.115); });
+    rim(W, -w / 2 - 0.05, w / 2 + 0.05, -h / 2 - 0.05, h / 2 + 0.05, 0.07, RC.grid, 0.12);
   });
 }
 
-// A bay of white panels on a grey grid, a row of teal glass at the head of each
-// floor and a strip of glass up one side (IMG_2350, IMG_2352).
+// A bay (IMG_2352): on each floor a row of teal panes at the head, each in its own opening frame; a column of four panes
+// up both sides; white panels between, two across and three high; and a plain white spandrel with one joint below.
 function rBay(W, e, t0, t1, { storefront = false } = {}) {
   const w = t1 - t0, mid = (t0 + t1) / 2;
   R_FLOORS.forEach((f, k) => {
     if (k === 0 && storefront) return;
-    const y0 = f + 0.8, y1 = f + 3.4;
+    const y0 = f + 0.8, y1 = f + 3.4, x0 = -w / 2 + 0.15, x1 = -x0, sw = 0.72, yh = y1 - 0.62, a = x0 + sw, b = x1 - sw;
     onWall(W, e, mid, 0, 0.03, () => {
-      W.box('flat', 0, (y0 + y1) / 2, 0, w - 0.3, y1 - y0, 0.05, RC.panel);
-      const gx0 = -w / 2 + 0.25, gx1 = w / 2 - 0.95;
-      W.quad('glass', [gx0, y1 - 0.62, 0.03], [gx1, y1 - 0.62, 0.03], [gx1, y1 - 0.08, 0.03], [gx0, y1 - 0.08, 0.03], RC.teal, 'auto');
-      W.quad('glass', [w / 2 - 0.8, y0 + 0.08, 0.03], [w / 2 - 0.25, y0 + 0.08, 0.03], [w / 2 - 0.25, y1 - 0.08, 0.03], [w / 2 - 0.8, y1 - 0.08, 0.03], pane(), 'auto');
-      for (const y of [y0, (y0 + y1 - 0.62) / 2, y1 - 0.62, y1]) W.box('flat', 0, y, 0.04, w - 0.3, 0.05, 0.03, RC.grid);
-      for (let x = gx0; x <= gx1 + 0.01; x += (gx1 - gx0) / Math.max(1, Math.round((gx1 - gx0) / 1.25))) W.box('flat', x, (y0 + y1) / 2, 0.04, 0.05, y1 - y0, 0.03, RC.grid);
-      for (const x of [w / 2 - 0.82, w / 2 - 0.23]) W.box('flat', x, (y0 + y1) / 2, 0.04, 0.05, y1 - y0, 0.03, RC.grid);
+      for (const [p, q] of [[x0, a], [b, x1]]) { cells(W, p, q, y0, yh, 1, 3, 'glass', RC.grid, R_TEAL[k]); cells(W, p, q, yh, y1, 1, 1, 'glass', RC.grid, R_TEAL[k]); }
+      cells(W, a, b, yh, y1, 4, 1, 'sash', RC.grid, R_TEAL[k]);
+      cells(W, a, b, y0, yh, 2, 3, 'white', RC.grid);
+      for (const x of [a, b]) bar(W, x, (y0 + y1) / 2, 0.065, y1 - y0, RC.grid, 0.12);
+      bar(W, 0, yh, x1 - x0, 0.065, RC.grid, 0.12);
+      rim(W, x0 - 0.04, x1 + 0.04, y0 - 0.04, y1 + 0.04, 0.075, RC.grid, 0.13);
+      if (k) for (const d of [-1, 1]) W.box('panel', d * (w / 4), f - 0.07, 0, w / 2 - 0.012, 1.68, 0.05, CC.white, 0, BACK);   // the white spandrel, in two
     });
   });
   if (storefront) asbFront(W, e, t0 + 0.3, t1 - 0.3);
@@ -410,9 +506,8 @@ function asbFront(W, e, t0, t1) {
 function rSideDoor(W, e, t, glassTop = false) {
   doorAt(W, e, t, 0.95, 2.3, null, { glass: true, frameCol: RC.grid, single: true });
   onWall(W, e, t, 2.72, 0.02, () => {
-    W.box('flat', 0, 0, 0, 1.15, 0.74, 0.1, RC.grid);
-    if (glassTop) W.quad('glass', [-0.45, -0.29, 0.06], [0.45, -0.29, 0.06], [0.45, 0.29, 0.06], [-0.45, 0.29, 0.06], pane(), 'auto');
-    else W.box('louver', 0, 0, 0.06, 0.92, 0.56, 0.03, color('#9ca1a6'));
+    if (glassTop) { glassIn(W, -0.5, 0.5, -0.31, 0.31); rim(W, -0.57, 0.57, -0.37, 0.37, 0.08, RC.grid, 0.12); }
+    else slats(W, 0, 0, 1.0, 0.62, { pitch: 0.045, out: 0.09 });                    // fine blades (IMG_2347)
   });
   return [t - 0.58, t + 0.58, 0, 3.09];
 }
@@ -443,24 +538,23 @@ function rBlock(W, h, z0, z1, kind, { louvers = [], door = false, sides = [] } =
   const front = rWall(RF, z0, RF, z1, -1, 0), [a, b] = span(front, [RF, z0], [RF, z1]);
   const sideFaces = sides.map((z) => rWall(RF, z, RQ, z, 0, z === z0 ? -1 : 1));
   addBox(RF, Math.min(z0, z1), RQ, Math.max(z0, z1), h);
+  // the block is drawn G short of its faces, and its panels bring them out to where they are
+  const core = (top, col) => W.slab('panel', RF + G, Math.min(z0, z1) + (sides.includes(Math.min(z0, z1)) ? G : 0), RQ, Math.max(z0, z1) - (sides.includes(Math.max(z0, z1)) ? G : 0), 0, top, col);
+  const faces = [[front, a, b], ...sideFaces.map((e) => [e, ...span(e, [RF + G, e.az], [RQ, e.az])])];
   if (kind === 'grey') {
-    W.slab('panel', RF, z0, RQ, z1, 0, h - 0.7, RC.tower);
-    W.slab('panel', RF, z0, RQ, z1, h - 0.7, h + 0.08, RC.wall);
-    for (const e of [front, ...sideFaces]) onWall(W, e, e.len / 2, 0, 0.012, () => { for (const y of [2.2, 6.6, 11]) W.box('flat', 0, y, 0, e.len, 0.035, 0.02, RC.towerLine); });
-    for (const f of louvers) {
-      onWall(W, front, (a + b) / 2, R_FLOORS[f] + 2.2, 0.02, () => {
-        W.box('flat', 0, 0, 0, b - a - 0.4, 2.5, 0.06, RC.towerLine);
-        W.box('louver', 0, 0, 0.04, b - a - 0.6, 2.3, 0.03, color('#b7bbbe'));
-      });
+    core(h, RC.tower);
+    for (const [e, p, q] of faces) {
+      courses(W, e, p, q, 0, h - 0.7, { off: 0, ys: RYG, col: RC.tower, groove: RC.towerGroove });
+      courses(W, e, p, q, h - 0.7, h + 0.08, { off: 0 });
     }
+    for (const f of louvers) onWall(W, front, (a + b) / 2, R_FLOORS[f] + 2.2, 0, () => slats(W, 0, 0, b - a - 0.55, 2.45, { col: color('#a4a8ac') }));
     if (door) doorAt(W, front, (a + b) / 2, 0.95, 2.2, color('#8f9496'), { frameCol: RC.grid });
     return;
   }
   if (kind === 'cream') {
-    W.slab('panel', RF, z0, RQ, z1, 0, h, RC.wall);
+    core(h, RC.wall);
     W.slab('flat', RF - 0.03, z0, RQ, z1, h, h + 0.08, C.fin);
-    reveals(W, front, a, b, h - 0.6);
-    for (const e of sideFaces) reveals(W, e, 0, e.len, h - 0.6);
+    for (const [e, p, q] of faces) reveals(W, e, p, q, h, 0);
     sconce(W, front, (a + b) / 2, 3.1);
     return;
   }
@@ -469,7 +563,8 @@ function rBlock(W, h, z0, z1, kind, { louvers = [], door = false, sides = [] } =
   W.slab('panel', RF + RD, z0, RQ, z1, 0, h, RC.wall);
   const inner = rWall(RF + RD, z0, RF + RD, z1, -1, 0), m = inner.len / 2, holes = [rSideDoor(W, inner, m, true)];
   for (const f of [4.4, 8.8]) { windowAt(W, inner, m, f + 2.1, 0.62, 2.6, { frame: RC.grid }); holes.push(winHole(m, f + 2.1, 0.62, 2.6)); }
-  rSkin(W, inner, 0, inner.len, h, holes);
+  const zc = z0 === RN ? RN - RD : RSN + RD, zi = z0 === RN ? z1 : z0;
+  rSkin(W, inner, 0, inner.len, h, holes, span(inner, [RF, zc], [RF, zi]));
   sconce(W, front, m - 1.0, 3.1);
 }
 
@@ -483,21 +578,21 @@ function rEnd(W, h, north) {
   const nE = rWall(RF, zN, RS, zN, 0, s), kx = (k) => tAt(nE, RS - RD - k, zN);   // from the corner as seen
   const holes = [rSideDoor(W, nE, kx(1.75))];
   for (const f of [4.4, 8.8]) { windowAt(W, nE, kx(1.75), f + 2.4, 0.75, 0.7, { frame: RC.grid }); holes.push(winHole(kx(1.75), f + 2.4, 0.75, 0.7)); }
-  rSkin(W, nE, ...span(nE, [RF, zN], [RS, zN]), h, holes);
+  rSkin(W, nE, ...span(nE, [RF + G, zN], [RS, zN]), h, holes);
   rFountain(W, nE, kx(0.42), RD);
   rGuard(W, nE, kx(1.0), RD);
   sconce(W, nE, kx(3.4), 3.1, RD);
   // the step: the white service door by the inside corner, a card reader, the fire bell
-  const st = rWall(RS, zN, RS, zW, -1, 0), [p0, p1] = span(st, [RS, zN + s * RD], [RS, zW + s * RD]);
+  const st = rWall(RS, zN, RS, zW, -1, 0), [p0, p1] = span(st, [RS, zN + s * RD], [RS, zW]);
   const sk = (k) => tAt(st, RS, zN + s * (RD + k));
   serviceDoor(W, st, sk(0.75));
-  rSkin(W, st, p0, p1, h, [[sk(0.75) - 0.55, sk(0.75) + 0.55, 0, 2.3]]);
+  rSkin(W, st, p0, p1, h, [[sk(0.75) - 0.55, sk(0.75) + 0.55, 0, 2.3]], span(st, [RS, zN + s * RD], [RS, zW + s * RD]));
   onWall(W, st, sk(1.55), 1.3, RD + 0.01, () => W.box('flat', 0, 0, 0, 0.12, 0.16, 0.04, color('#26282b')));
   onWall(W, st, sk(0.95), 3.8, RD + 0.03, () => W.box('flat', 0, 0, 0, 0.24, 0.24, 0.06, color('#c8352e')));
   // the wide end: a pier by the step with a lamp and camera, the entrance, then
   // tall narrow windows (the lowest reaching the ground) with a lamp either side
   const wE = rWall(RS - RD, zW, RE, zW, 0, s), wx = (x) => tAt(wE, x, zW);
-  rSkin(W, wE, ...span(wE, [RS - RD, zW], [RX0, zW]), h);
+  rSkin(W, wE, ...span(wE, [RS - RD + G, zW], [RX0, zW]), h);
   sconce(W, wE, wx(42.4), 3.1, RD);
   onWall(W, wE, wx(42.6), 3.9, RD, () => { W.box('flat', 0, 0, 0.08, 0.05, 0.05, 0.16, C.white); W.cyl('flat', 0, -0.1, 0.18, 0.07, 0.07, 0.1, 8, C.white); });
   onWall(W, wE, wx(RX0 - 0.12), 0, RD + 0.08, () => W.cyl('flat', 0, 0, 0, 0.05, 0.05, 3.25, 8, color('#efe7d6')));
@@ -505,7 +600,7 @@ function rEnd(W, h, north) {
   for (const [y, hh] of [[1.55, 2.95], [5.85, 2.75], [9.75, 2.55]]) { windowAt(W, wE, wx(nx), y, 0.7, hh, { frame: RC.grid }); wholes.push(winHole(wx(nx), y, 0.7, hh)); }
   if (north) {
     // the big cream louver panel beside the north entrance (IMG_2357)
-    onWall(W, wE, wx(47.75), 2.05, 0.03, () => { W.box('flat', 0, 0, 0, 2.3, 3.5, 0.1, RC.cap); W.box('louver', 0, 0, 0.06, 2.0, 3.2, 0.03, color('#f2ead8')); });
+    onWall(W, wE, wx(47.75), 2.05, 0.03, () => { slats(W, 0, 0, 2.12, 3.32, { pitch: 0.12, col: color('#efe6d2'), frame: RC.cap, out: 0.14 }); });
     wholes.push([...span(wE, [46.6, zW], [48.9, zW]), 0.3, 3.8]);
   } else sconce(W, wE, wx(49.2), 3.1, RD);
   sconce(W, wE, wx(54.0), 3.1, RD);
@@ -523,7 +618,7 @@ function rEnd(W, h, north) {
   windowAt(W, bE, bm, 2.85, bE.len - 0.3, 0.5, { frame: RC.grid });
   // the big windows: narrow side lights either side of a wide middle, four rows (IMG_2345)
   for (const [y, hh] of [[5.8, 3.2], [9.9, 2.8]]) gridWindow(W, bE, bm, y, bE.len - 0.3, hh, [0.16, 0.68, 0.16], 4);
-  for (const [x, n] of [[RX0, 1], [RX1, -1]]) reveals(W, rWall(x, zR, x, zW, n, 0), 0, RIN, 12.2);
+  for (const [x, n] of [[RX0, 1], [RX1, -1]]) reveals(W, rWall(x, zR, x, zW + s * RD, n, 0), 0, RIN + RD, 12.2);
   W.slab('panel', RX0, Math.min(zR, zW + s * RD), RX1, Math.max(zR, zW + s * RD), 12.2, h, RC.wall);
   onWall(W, wE, (wx(RX0) + wx(RX1)) / 2, h + 0.04, RD / 2, () => W.box('flat', 0, 0, 0, RX1 - RX0, 0.08, RD + 0.06, C.fin));
 }
@@ -547,7 +642,7 @@ function buildR(W, b) {
   // the pool side: a sawtooth of grey towers with cream caps, the cream wall
   // between with a few doors and lights (IMG_2356, IMG_2361)
   const e = rWall(RE, RNW, RE, RSW, 1, 0);
-  reveals(W, e, 0.2, e.len - 0.2, h - 0.6);
+  reveals(W, e, -RD, e.len + RD, h);
   for (let t = 3.5, k = 0; t < e.len - 2; t += 7, k++) {
     onWall(W, e, t, 0, 0.45, () => {
       W.box('panel', 0, (h - 0.7) / 2, 0, 1.8, h - 0.7, 0.92, RC.tower);
@@ -615,36 +710,32 @@ const cafPier = (W, z, x0, x1, top) => W.slab('plaster', x0, z, x1, z + 0.14, 0,
 //  · Where it meets B, B carries a tall louvered air-conditioning shaft (IMG_2372, IMG_2374).
 const BE = { x0: -54.7, xf: -47.7, xe: -48.2, xr: -48.8, zN: -35.8, zS: -26.5, pS: -27.3, pN: -35.0, rS: -32.2, h: 9.6, band: 8.4 };
 function bEntry(W) {
-  const rev = color('#cdc3ae'), frame = CC.frame, steelC = color('#b8bcc0'), wall = WALL.bentry;
+  const rev = color('#9c927c'), frame = CC.frame, steelC = color('#b8bcc0'), wall = WALL.bentry;
   const S = rWall(BE.x0, BE.zS, BE.xf, BE.zS, 0, 1);               // t = x - x0
   const N = rWall(BE.xf, BE.zN, BE.x0, BE.zN, 0, -1);              // t = xf - x
   const E = rWall(BE.xe, BE.pS, BE.xe, BE.rS, 1, 0);               // inside the frame, south of the entrance: t = pS - z
   const Rw = rWall(BE.xr, BE.rS, BE.xr, BE.pN, 1, 0);              // the entrance's back: t = rS - z
   const PS = rWall(BE.xf, BE.zS, BE.xf, BE.pS, 1, 0), PN = rWall(BE.xf, BE.pN, BE.xf, BE.zN, 1, 0);   // the piers' faces
-  const line = (e, y) => onWall(W, e, e.len / 2, y, 0.012, () => W.box('flat', 0, 0, 0, e.len, 0.05, 0.02, rev));
-  for (let y = 1.25; y < BE.h - 0.4; y += 1.25) {
-    line(S, y); line(N, y); line(PS, y); line(PN, y);
-    if (y < BE.band) line(E, y);
-  }
-  for (const x of [-52.6, -50.4]) onWall(W, S, x - BE.x0, BE.h / 2, 0.012, () => W.box('flat', 0, 0, 0, 0.05, BE.h, 0.02, rev));
+  // the joints (IMG_2374): close together at each floor's windows, a taller band between
+  const ys = [0.9, 1.75, 2.6, 3.4, 4.85, 5.6, 6.35, 7.1, 7.9], lay = (e, a, b, top, ts = []) => courses(W, e, a, b, 0, top, { ys, ts, col: wall, groove: rev });
+  lay(S, 0, S.len + G, BE.h, [-52.9 - BE.x0, -49.8 - BE.x0]); lay(N, -G, N.len, BE.h, [N.len - 1.9]);
+  lay(PS, 0, PS.len, BE.band); lay(PN, 0, PN.len, BE.band); lay(E, 0, E.len, BE.band);
   // the frame's top band, across the face and over the entrance
   W.box('panel', (BE.xr + BE.xf) / 2, (BE.band + BE.h) / 2, (BE.pS + BE.pN) / 2, BE.xf - BE.xr, BE.h - BE.band, BE.pS - BE.pN, wall);
-  onWall(W, rWall(BE.xf, BE.pS, BE.xf, BE.pN, 1, 0), (BE.pS - BE.pN) / 2, BE.band + 0.6, 0.012, () => W.box('flat', 0, 0, 0, BE.pS - BE.pN, 0.05, 0.02, rev));
+  courses(W, rWall(BE.xf, BE.zS, BE.xf, BE.zN, 1, 0), 0, BE.zS - BE.zN, BE.band, BE.h, { col: wall });
   // two narrow windows stacked by the south pier, below and above the V roof (IMG_2390)
   for (const [y, h] of [[2.5, 2.0], [6.3, 2.4]]) windowAt(W, E, 0.35, y, 0.42, h);
   // lamp, sign and vent
   sconce(W, E, BE.pS - -30.4, 2.7);
-  onWall(W, E, BE.pS - -31.1, 1.7, 0.02, () => W.box('flat', 0, 0, 0, 0.34, 0.12, 0.02, color('#f4f4f2')));
-  onWall(W, E, BE.pS - -29.6, 3.5, 0.02, () => W.box('flat', 0, 0, 0, 0.26, 0.26, 0.03, color('#dcd6c6')));
+  onWall(W, E, BE.pS - -31.1, 1.7, 0.02 + G, () => W.box('flat', 0, 0, 0, 0.34, 0.12, 0.02, color('#f4f4f2')));
+  onWall(W, E, BE.pS - -29.6, 3.7, G, () => slats(W, 0, 0, 0.22, 0.22, { pitch: 0.055, col: C.white, frame: C.white, out: 0.05 }));
   // the entrance: glass double doors, a side light to the north, a transom, a big grid window above
   doorAt(W, Rw, 1.0, 1.8, 2.3, null, { glass: true, frameCol: frame });
   onWall(W, Rw, 2.3, 1.2, 0.03, () => {
-    W.box('flat', 0, 0, 0, 0.66, 2.3, 0.08, frame);
-    W.quad('glass', [-0.27, -1.08, 0.05], [0.27, -1.08, 0.05], [0.27, 1.08, 0.05], [-0.27, 1.08, 0.05], color('#ffffff'), 'auto');
+    glassIn(W, -0.29, 0.29, -1.1, 1.1, LIT); rim(W, -0.33, 0.33, -1.15, 1.15, 0.065, frame);
   });
   onWall(W, Rw, 1.35, 2.72, 0.03, () => {
-    W.box('flat', 0, 0, 0, 2.6, 0.62, 0.08, frame);
-    W.quad('glass', [-1.23, -0.24, 0.05], [1.23, -0.24, 0.05], [1.23, 0.24, 0.05], [-1.23, 0.24, 0.05], color('#ffffff'), 'auto');
+    cells(W, -1.27, 1.27, -0.28, 0.28, 3, 1, 'glass', frame, LIT); rim(W, -1.3, 1.3, -0.31, 0.31, 0.065, frame);
   });
   gridWindow(W, Rw, 1.4, 6.4, 2.5, 3.5, [1 / 3, 1 / 3, 1 / 3], 3);
   // cameras on the corner piers, and the push-button post at the north pier's foot
@@ -659,17 +750,17 @@ function bEntry(W) {
   // quad face: a narrow window high by B, a lamp, a small vent, a conduit
   windowAt(W, S, -53.3 - BE.x0, 7.4, 0.5, 1.5);
   sconce(W, S, -50.9 - BE.x0, 4.6);
-  onWall(W, S, -53.4 - BE.x0, 2.9, 0.02, () => W.box('flat', 0, 0, 0, 0.36, 0.28, 0.03, color('#dcd6c6')));
-  W.rod('flat', [BE.x0 + 0.3, 3.75, BE.zS + 0.05], [BE.xf - 0.1, 3.75, BE.zS + 0.05], 0.035, color('#cfd1d3'));
+  onWall(W, S, -53.4 - BE.x0, 3.0, G, () => slats(W, 0, 0, 0.32, 0.26, { pitch: 0.065, col: C.white, frame: C.white, out: 0.05 }));
+  for (const y of [3.75, 3.62]) {                               // two conduits, on their clips (IMG_2374)
+    W.rod('steel', [BE.x0 + 0.7, y, BE.zS + G + 0.04], [BE.xf - 0.1, y, BE.zS + G + 0.04], 0.035, color('#cfd1d3'));
+    for (let x = BE.x0 + 1.2; x < BE.xf - 0.2; x += 1.5) W.box('steel', x, y, BE.zS + G + 0.03, 0.03, 0.07, 0.06, color('#b9bcbf'));
+  }
   // B's louvered air-conditioning shaft in the corner where the block meets it (IMG_2372, IMG_2374)
   const sx0 = BE.x0, sx1 = BE.x0 + 0.7, sz0 = BE.zS, sz1 = BE.zS + 1.5;
   W.slab('panel', sx0, sz0, sx1, sz1, 0, BE.h, WALL.b);
   const SH = rWall(sx1, sz1, sx1, sz0, 1, 0), SF = rWall(sx0, sz1, sx1, sz1, 0, 1);
   for (const e of [SH, SF]) for (const [y, h] of [[2.3, 2.8], [6.7, 3.0]]) {
-    onWall(W, e, e.len / 2, y, 0.02, () => {
-      W.box('flat', 0, 0, 0, e.len - 0.3, h, 0.05, color('#6b6f74'));
-      for (let k = 0; k < Math.floor(h / 0.12); k++) W.box('flat', 0, -h / 2 + 0.08 + k * 0.12, 0.04, e.len - 0.4, 0.03, 0.05, color('#8e9297'));
-    });
+    onWall(W, e, e.len / 2, y, 0, () => slats(W, 0, 0, e.len - 0.34, h, { frame: color('#6b6f74') }));
   }
 }
 
@@ -679,15 +770,14 @@ function bEntry(W) {
 const BCA = { z: -46.3, w: 2.2, d: 1.1 };
 function bCourtAC(W) {
   const x0 = -54.7, x1 = x0 + BCA.d, z0 = BCA.z - BCA.w / 2, z1 = BCA.z + BCA.w / 2, h = 9.6;
-  W.slab('panel', x0, z0, x1, z1, 0, h - 0.7, RC.tower);
-  W.slab('panel', x0, z0, x1, z1, h - 0.7, h + 0.08, RC.wall);
+  W.slab('panel', x0, z0 + G, x1 - G, z1 - G, 0, h + 0.08, RC.tower);
   addBox(x0, z0, x1, z1);
   const F = rWall(x1, z1, x1, z0, 1, 0), S1 = rWall(x0, z1, x1, z1, 0, 1), S0 = rWall(x1, z0, x0, z0, 0, -1);
-  for (const e of [F, S1, S0]) onWall(W, e, e.len / 2, 0, 0.012, () => { for (const y of [2.2, 6.6]) W.box('flat', 0, y, 0, e.len, 0.035, 0.02, RC.towerLine); });
-  for (const y of [2.3, 6.7]) onWall(W, F, F.len / 2, y, 0.02, () => {
-    W.box('flat', 0, 0, 0, F.len - 0.4, 2.5, 0.06, RC.towerLine);
-    W.box('louver', 0, 0, 0.04, F.len - 0.6, 2.3, 0.03, color('#b7bbbe'));
-  });
+  for (const [e, a, b] of [[F, 0, F.len], [S1, 0, S1.len - G], [S0, G, S0.len]]) {
+    courses(W, e, a, b, 0, h - 0.7, { off: 0, ys: [3.65, 5.35, 8.05], col: RC.tower, groove: RC.towerGroove });
+    courses(W, e, a, b, h - 0.7, h + 0.08, { off: 0 });
+  }
+  for (const y of [2.3, 6.7]) onWall(W, F, F.len / 2, y, 0, () => slats(W, 0, 0, F.len - 0.55, 2.45, { col: color('#a4a8ac') }));
 }
 
 // B's quad (east) face from the entry block south to the library's block (IMG_2376–2386). Two
@@ -700,18 +790,22 @@ function bCourtAC(W) {
 const BQ = { x: -54.7, z0: -26.5, z1: 24.6, piers: [-21.1, -11.7, -2.3, 7.1, 16.5, 23.6], pw: 2.0, doors: 2.4, side: 5.25, ccrc: [17.5, 22.6] };   // doors: the middle of the face, facing the quad's middle (Ethan)
 function bQuad(W, h) {
   const e = rWall(BQ.x, BQ.z1, BQ.x, BQ.z0, 1, 0), tz = (z) => BQ.z1 - z;
-  const rev = color('#cdbf9e'), lvF = color('#7c8186'), lvS = color('#a3a8ad');
+  const rev = color('#9b8b68'), lvF = color('#7c8186'), lvS = color('#a3a8ad');
   // the piers
   for (const p of BQ.piers) {
-    onWall(W, e, tz(p), 0, 0, () => {
-      W.box('panel', 0, (h + 0.75) / 2, 0.25, BQ.pw, h + 0.75, 0.5, C.tan);
-      for (let y = 1.2; y < h; y += 1.2) W.box('flat', 0, y, 0.505, BQ.pw, 0.04, 0.02, rev);
-      for (const [y, lh] of [[2.1, 2.6], [6.9, 2.6]]) {
-        W.box('flat', 0, y, 0.52, 1.44, lh + 0.14, 0.06, lvF);
-        for (let k = 0; k < Math.floor(lh / 0.14); k++) W.box('flat', 0, y - lh / 2 + 0.08 + k * 0.14, 0.56, 1.3, 0.05, 0.05, lvS);
-      }
+    // its louvers sit toward its south side, with close joints up the strip beside them (IMG_2377, IMG_2382)
+    const t = tz(p), top = h + 0.75, hw = BQ.pw / 2, sv = t + 0.5, ys = [0.72, 1.62, 2.52, 3.5, 5.5, 6.2, 6.9, 7.6, 8.3], wide = [3.5, 5.5, 8.3];
+    onWall(W, e, t, 0, 0, () => {
+      W.box('panel', 0, top / 2, (0.5 - G) / 2, BQ.pw - 2 * G, top, 0.5 - G, C.tan);
+      W.box('flat', 0, top + 0.03, 0.26, BQ.pw + 0.06, 0.06, 0.56, C.fin);
+      for (const y of [2.1, 6.9]) W.with(0, 0, 0.5, 0, () => slats(W, -0.22, y, 1.26, 2.55, { frame: lvF, col: lvS }));
     });
-    sconce(W, e, tz(p) + 0.55, 3.8, 0.5);
+    const lay = (f, a, b, l, ts = []) => courses(W, f, a, b, 0, top, { off: 0, ys: l, ts, col: C.tan, groove: rev });
+    const face = rWall(BQ.x + 0.5, BQ.z1, BQ.x + 0.5, BQ.z0, 1, 0);
+    lay(face, t - hw, sv - GW, wide); lay(face, sv + GW, t + hw, ys);
+    onWall(W, face, sv, 0, -G, () => W.quad('line', [-GW, 0, 0.0015], [GW, 0, 0.0015], [GW, top, 0.0015], [-GW, top, 0.0015], rev));
+    lay(rWall(BQ.x, p + hw, BQ.x + 0.5, p + hw, 0, 1), 0, 0.5 - G, ys); lay(rWall(BQ.x, p - hw, BQ.x + 0.5, p - hw, 0, -1), G, 0.5, ys);
+    sconce(W, e, t - 0.22, 4.3, 0.5);
     addBox(BQ.x, p - BQ.pw / 2, BQ.x + 0.5, p + BQ.pw / 2);
   }
   // camera at the top of the southern pier (IMG_2382)
@@ -722,22 +816,36 @@ function bQuad(W, h) {
     const a = cuts[i], g = cuts[i + 1] - a;
     if (g < 1.5) continue;
     const n = g > 6.5 ? 3 : g > 3.8 ? 2 : 1;
+    // the beam across the top, from pier to pier; the slim columns stop under it (IMG_2374, IMG_2382)
+    onWall(W, e, tz(a + g / 2), 0, 0, () => {
+      W.box('panel', 0, (8.75 + h) / 2, 0.16, g, h - 8.75, 0.32, C.cream, 0, BACK);
+      W.box('flat', 0, h + 0.04, 0.16, g, 0.08, 0.38, C.fin);
+    });
+    courses(W, rWall(BQ.x + 0.32, BQ.z1, BQ.x + 0.32, BQ.z0, 1, 0), tz(a + g), tz(a), 8.75, h, { ts: every(tz(a + g), tz(a), 2.45), col: C.cream });
     // the entrance's bay is the wide one: two pairs of doors side by side (IMG_2377)
     const ws = n === 3 && BQ.doors > a && BQ.doors < a + g ? [(g - 4.0) / 2, 3.2, (g - 4.0) / 2] : Array(n).fill((g - 0.4 * (n - 1)) / n);
     let z0 = a;
     for (let k = 0; k < n; k++) {
       const w = ws[k], c = z0 + w / 2;
-      if (k < n - 1) onWall(W, e, tz(z0 + w + 0.2), 0, 0, () => W.box('panel', 0, (h + 0.55) / 2, 0.12, 0.4, h + 0.55, 0.24, CC.white));
+      if (k < n - 1) onWall(W, e, tz(z0 + w + 0.2), 0, 0, () => W.box('panel', 0, 8.75 / 2, 0.12, 0.4, 8.75, 0.24, CC.white));
       const skip = z0 < -24.9;                                   // behind the entry block's AC shaft
       z0 += w + 0.4;
       if (skip) continue;
       // each window's glass column runs down the side toward the bay's pier (the middle bay: south)
       const side = k === 0 && n > 1 ? 1 : -1, near = (z) => Math.abs(c - z) < 0.3;
+      // white panels between the floors, with an upright joint; cream over the upper windows
+      const two = w > 1.6 ? 2 : 1, by = near(BQ.side) ? 6.85 : 4.68;
+      onWall(W, e, tz(c), 0, 0, () => {
+        for (let q = 0; q < two; q++) {
+          const x = -w / 2 + ((q + 0.5) * w) / two, pw = w / two - 0.02;
+          W.box('panel', x, (3.44 + by) / 2, 0.025, pw, by - 3.44, 0.05, near(BQ.side) ? C.cream : CC.white, 0, BACK);
+          W.box('panel', x, (8.04 + 8.75) / 2, 0.025, pw, 0.71, 0.05, C.cream, 0, BACK);
+        }
+      });
       if (near(BQ.doors)) {
         for (const d of [-0.8, 0.8]) doorAt(W, e, tz(c) + d, 1.55, 2.4, null, { glass: true, frameCol: C.frame });
         onWall(W, e, tz(c), 2.9, 0.03, () => {                 // a transom of four panes over them
-          W.box('flat', 0, 0, 0, 3.2, 0.7, 0.08, C.frame);
-          for (let q = 0; q < 4; q++) { const u = -1.55 + q * 0.775 + 0.03, v = u + 0.715; W.quad('glass', [u, -0.3, 0.05], [v, -0.3, 0.05], [v, 0.3, 0.05], [u, 0.3, 0.05], color('#ffffff'), 'auto'); }
+          cells(W, -1.57, 1.57, -0.32, 0.32, 4, 1, 'glass', C.frame, LIT); rim(W, -1.6, 1.6, -0.35, 0.35, 0.065, C.frame);
         });
         lWin(W, e, tz(c), 4.75, 7.95, w - 0.3, -1);
       } else if (near(BQ.side)) {
@@ -745,15 +853,13 @@ function bQuad(W, h) {
         // panels beside a single glass door at the entrance's side; a ribbon of glass high upstairs
         const bw = w - 0.3, dx = bw / 2 - 0.5;
         onWall(W, e, tz(c), 0, 0.03, () => {
-          W.box('flat', 0, 1.8, 0, bw + 0.12, 3.2, 0.06, C.frame);
-          for (let q = 0; q < 3; q++) {
-            const u = -bw / 2 + (q * bw) / 3 + 0.04, v = -bw / 2 + ((q + 1) * bw) / 3 - 0.04;
-            W.quad('glass', [u, 2.62, 0.05], [v, 2.62, 0.05], [v, 3.34, 0.05], [u, 3.34, 0.05], pane(), [[0, 0], [v - u, 0], [v - u, 0.72], [0, 0.72]]);
-          }
-          W.box('flat', (-bw / 2 + dx - 0.5) / 2, 1.39, 0.045, dx - 0.5 + bw / 2 - 0.08, 2.3, 0.02, CC.white);
+          cells(W, -bw / 2, bw / 2, 2.6, 3.36, 3, 1, 'sash', C.frame);
+          cells(W, -bw / 2, dx - 0.5, 0.22, 2.6, 1, 3, 'white', C.frame);
+          bar(W, 0, 2.6, bw, 0.065, C.frame, 0.12);
+          rim(W, -bw / 2 - 0.04, bw / 2 + 0.04, 0.16, 3.4, 0.07, C.frame, 0.12);
         });
         doorAt(W, e, tz(c) + dx, 0.9, 2.45, null, { glass: true, frameCol: C.frame, single: true });
-        panelWin(W, e, tz(c), 6.95, 7.95, w - 0.3, 3, 1, [0]);
+        panelWin(W, e, tz(c), 6.95, 7.95, w - 0.3, 4);
       } else {
         lWin(W, e, tz(c), 4.75, 7.95, w - 0.3, side);
         lWin(W, e, tz(c), 0.25, 3.35, w - 0.3, side);
@@ -774,32 +880,23 @@ function bQuad(W, h) {
 // B's classroom window (IMG_2377, IMG_2382, IMG_2386): a row of clear panes across the top, a narrow
 // glass column down one side (side -1 toward smaller t, +1 toward larger), white panels in the rest.
 function lWin(W, e, t, y0, y1, w, side) {
-  const h = y1 - y0, th = h * 0.27, cw = Math.max(0.42, w * 0.22), panes = w > 1.8 ? 3 : 2, m = 0.04;
+  const h = y1 - y0, th = h * 0.27, cw = Math.max(0.42, w * 0.22), L = -w / 2, split = h / 2 - th;
   onWall(W, e, t, (y0 + y1) / 2, 0.03, () => {
-    const gl = (a, b, p, q) => W.quad('glass', [a, p, 0.05], [b, p, 0.05], [b, q, 0.05], [a, q, 0.05], pane(), [[0, 0], [b - a, 0], [b - a, q - p], [0, q - p]]);
-    W.box('flat', 0, 0, 0, w + 0.12, h + 0.12, 0.06, C.frame);
-    const L = -w / 2, split = h / 2 - th;
-    for (let k = 0; k < panes; k++) gl(L + (w * k) / panes + m, L + (w * (k + 1)) / panes - m, split + m, h / 2 - m);
     const [ca, cb] = side < 0 ? [L, L + cw] : [-L - cw, -L], [pa, pb] = side < 0 ? [L + cw, -L] : [L, -L - cw];
-    const rh = (h - th) / 3;
-    for (let r = 0; r < 3; r++) {
-      const p = -h / 2 + r * rh + m, q = -h / 2 + (r + 1) * rh - m;
-      gl(ca + m, cb - m, p, q);
-      W.box('flat', (pa + pb) / 2, (p + q) / 2, 0.045, pb - pa - 2 * m, q - p, 0.02, CC.white);
-    }
+    cells(W, L, -L, split, h / 2, w > 1.8 ? 3 : 2, 1, 'sash', C.frame);
+    cells(W, ca, cb, -h / 2, split, 1, 3, 'glass', C.frame);
+    cells(W, pa, pb, -h / 2, split, 1, 3, 'white', C.frame);
+    bar(W, side < 0 ? cb : ca, (split - h / 2) / 2, 0.06, h - th, C.frame, 0.115);
+    bar(W, 0, split, w, 0.065, C.frame, 0.12);
+    rim(W, L - 0.04, -L + 0.04, -h / 2 - 0.04, h / 2 + 0.04, 0.07, C.frame, 0.125);
   });
 }
-// A grid of panes on B's quad face: glass in the rows listed (0 = bottom), white panels in the rest.
-function panelWin(W, e, t, y0, y1, w, cols, rows, glassRows) {
-  const h = y1 - y0;
+// A ribbon of opening panes on B's quad face.
+function panelWin(W, e, t, y0, y1, w, cols) {
   onWall(W, e, t, (y0 + y1) / 2, 0.03, () => {
-    W.box('flat', 0, 0, 0, w + 0.12, h + 0.12, 0.06, C.frame);
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const a = -w / 2 + (w * c) / cols + 0.04, b = -w / 2 + (w * (c + 1)) / cols - 0.04;
-      const p = -h / 2 + (h * r) / rows + 0.04, q = -h / 2 + (h * (r + 1)) / rows - 0.04;
-      if (glassRows.includes(r)) W.quad('glass', [a, p, 0.05], [b, p, 0.05], [b, q, 0.05], [a, q, 0.05], pane(), [[0, 0], [b - a, 0], [b - a, q - p], [0, q - p]]);
-      else W.box('flat', (a + b) / 2, (p + q) / 2, 0.045, b - a, q - p, 0.02, CC.white);
-    }
+    const h = y1 - y0;
+    cells(W, -w / 2, w / 2, -h / 2, h / 2, cols, 1, 'sash', C.frame);
+    rim(W, -w / 2 - 0.04, w / 2 + 0.04, -h / 2 - 0.04, h / 2 + 0.04, 0.07, C.frame, 0.12);
   });
 }
 
@@ -980,12 +1077,14 @@ function cafFront(W) {
 export function buildBuildings(W) {
   const R = rng(42);
   for (const b of BUILDINGS) {
+    DEEP = false;
     const wall = WALL[b.style] || C.cream;
     const roofY = b.h - 0.5;
     if (b.style !== 'portable') addPoly(b.poly, b.style === 'theatre-lobby' ? b.h : roofY, b.h + 0.1);   // solid, and its roof can be climbed onto
     if (b.style === 'theatre-lobby') { KIT = b; lobbyGlass(W, b); KIT = null; continue; }
     if (b.style === 'portable') continue;           // portables.js
     WM = { library: 'panel', libblock: 'panel', r: 'panel', bentry: 'panel', caf: 'plaster', admin: 'plaster', yard: 'plaster' }[b.style] || 'stucco';
+    DEEP = b.style === 'b' || b.style === 'r' || b.style === 'bentry';
     W.prism(WM, b.poly, 0, roofY, wall, { top: true, topMat: 'roof', topCol: C.roof });
     // no parapet on a wall shared with a neighbour at least as tall: it would be
     // hidden, and its coping would overlap the neighbour's and flicker

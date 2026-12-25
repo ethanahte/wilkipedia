@@ -1314,6 +1314,16 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     - Shadows are redrawn only when their box moves (or every 40 frames), not every frame: `shadowKey` in main.js. Shadow
       casters are double-sided, or light leaks in a saw-tooth where a roof meets a wall.
     - Frame time on Ethan's Mac: high ~17 ms, medium ~9, low ~4. The automatic step-down covers slower computers.
+  - **B and R, close up** (same day: "按照片做窗框、百叶和接缝的凹凸，墙面保持光滑"). The helpers near the top of buildings.js, used
+    while `DEEP` is on (B, its entry block, R); other buildings keep the flat kit windows until their turn.
+    - `courses()` lays precast panels with real joints between them: 3 cm deep (`G`), dark at the back, a sloping lower lip that
+      catches the sun (IMG_2347). `RY` / `RYG` are the heights R's joints run at. At a corner one skin's panels run on past the
+      other (`rSkin`'s `face`), so the joints go round it. Never draw joints as raised strips again on these two.
+    - `slats()` is a louver of tilted blades over a dark shaft; `cells()` / `rim()` / `bar()` make windows with the glass set back
+      8 cm; opening panes have their own frame ('sash'). `deepDoor()`: stiles, rails, push bar, or hinges and a lever.
+    - R's bays have glass up BOTH sides, four opening panes across the head and white panels two by three (IMG_2352). B's quad face has
+      a beam across the top with the slim columns stopping under it, white panels between the floors, and its louvers toward each
+      pier's south side (IMG_2377, 2382). The wall lamps are half pyramids, point UP.
   - **The quad's ground, close up** (Ethan 2026-12-24: first a sample round the cedar, then "铺到整个广场… 不动其他楼"). Everything in it is
     from his photos (IMG_2330–2340, 2349–2352, 2366, 2386). The quad really is flat: only the beds and the two lawns have relief.
     - Light: `campus/light/summer.bin` / `winter.bin` (325 KB each, one is fetched), the sky and bounced light at 65 × 52 × 8 points, read
