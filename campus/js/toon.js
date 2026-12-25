@@ -813,8 +813,10 @@ export function makeMaterials(T) {
 // An unlit textured plane material for signs and lettering.
 // It writes the wall's own normal to the G-buffer, so the ink pass sees one
 // continuous wall and never outlines the plane's rectangle.
+// (Never `transparent`: blending would also mix the depth written beside the picture, and a sign seen at a slant then turned
+// white. Its edges are softened by the picture's own smoothing instead.)
 export function decalMat(tex, { transparent = true } = {}) {
-  const m = new THREE.MeshToonMaterial({ map: tex, gradientMap: TOON, transparent, alphaTest: transparent ? 0.35 : 0 });
+  const m = new THREE.MeshToonMaterial({ map: tex, gradientMap: TOON, alphaToCoverage: transparent, alphaTest: transparent ? 0.35 : 0 });
   m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
   return gbuffer(m, { detail: false });
 }

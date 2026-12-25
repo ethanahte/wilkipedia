@@ -18,6 +18,7 @@ import { color, rng, ensureCCW } from './geo.js';
 import { BUILDINGS, YARD, COURT } from './layout.js';
 import { LIGHTS } from './lights.js';
 import { addBox, addPoly } from './collide.js';
+import { tube } from './nature.js';
 
 const C = {
   cream: color('#f0e5cc'), tan: color('#e0cca2'), panel: color('#f5eedf'), frame: color('#5f6368'),
@@ -305,7 +306,9 @@ const KITS = {
       // the quad (north) side and the side toward the math portables (east) are plain precast
       // panels, no windows (IMG_2378, IMG_2385; Ethan); the north side's west end, under the
       // entrance canopy, is libFront()'s
-      for (let t = 3.3; t < e.len - (e.nz < -0.5 ? 12.3 : 0.5); t += 3.3) onWall(W, e, t, b.h / 2 - 0.1, 0.012, () => W.box('flat', 0, 0, 0, 0.05, b.h - 0.5, 0.02, color('#d6cfc0')));
+// Real joints, in pairs with a narrow strip between them (IMG_2381, IMG_2383)
+      const N = e.nz < -0.5, end = N ? tAt(e, LC.x1, LC.z) : e.len, ts = []; for (let t = 3.3; t < end - 0.8; t += 3.3) ts.push(t, t + 0.42);
+      courses(W, e, 0, e.len, 0, b.h - 0.52, { off: 0.032, ts, holes: N ? [[end, e.len + 1, -1, LC.y1]] : [], col: WALL.library });
       return;
     }
     for (const { t } of bays(e.len, 3.4, 1.5)) windowAt(W, e, t, 3.3, 2.6, 4.6);
@@ -923,34 +926,128 @@ function panelWin(W, e, t, y0, y1, w, cols) {
 // a dark door on its north face by the corner, a downpipe there, and on its east face an
 // electrical box with conduits into the ground and a white standpipe.
 const LC = { x0: -51.4, x1: -42.8, z0: 33.3, z: 37.9, y0: 3.0, y1: 3.8 };   // longer than the satellite's roof: Ethan
+const LB = { skin: color('#efe8d8'), leaf: color('#b3b1a9'), post: color('#7d8794'), cope: color('#c3c7ca'), white: color('#eceeed'), galv: color('#a4a8ab'), soffit: color('#e6ddca'), film: color('#d9dedb'), dark: color('#4a4c48') };
 function libFront(W) {
-  W.slab('panel', LC.x0, LC.z0, LC.x1, LC.z, LC.y0, LC.y1, WALL.library);
-  for (const px of [-50.3, -46.8, -43.3]) { W.slab('flat', px - 0.1, LC.z0 + 0.15, px + 0.1, LC.z0 + 0.35, 0, LC.y0, color('#8d9399')); addBox(px - 0.1, LC.z0 + 0.15, px + 0.1, LC.z0 + 0.35); }
-  const e = rWall(LC.x1, LC.z, LC.x0, LC.z, 0, -1), t = (x) => LC.x1 - x;
-  doorAt(W, e, t(-49.1), 2.2, 2.4, null, { glass: true, frameCol: C.frame });           // wider (Ethan)
-  for (const d of [-1.45, 1.45]) onWall(W, e, t(-49.1) + d, 1.25, 0.03, () => {
-    W.box('flat', 0, 0, 0, 0.66, 2.4, 0.08, C.frame);
-    W.quad('glass', [-0.27, -1.12, 0.05], [0.27, -1.12, 0.05], [0.27, 1.12, 0.05], [-0.27, 1.12, 0.05], color('#ffffff'), 'auto');
-  });
-  onWall(W, e, t(-49.1), 1.5, 0.09, () => W.box('flat', 0, 0, 0, 1.2, 0.2, 0.01, color('#f4f4f2')));      // WHS on the doors
-  // the second pair, and a third into B through the block's east face (Ethan): the same kind
-  const bd = rWall(LC.x0, LC.z, LC.x0, LC.z0, 1, 0);
-  for (const [w, tt, dw] of [[e, t(-45.4), 2.0], [bd, (LC.z - LC.z0) / 2, 2.6]]) {         // B's is the wider (Ethan)
-    doorAt(W, w, tt, dw, 2.3, null, { glass: true, frameCol: C.frame });
-    onWall(W, w, tt, 2.72, 0.03, () => {
-      W.box('flat', 0, 0, 0, dw + 0.1, 0.6, 0.08, C.frame);
-      W.quad('glass', [-dw / 2 + 0.02, -0.23, 0.05], [dw / 2 - 0.02, -0.23, 0.05], [dw / 2 - 0.02, 0.23, 0.05], [-dw / 2 + 0.02, 0.23, 0.05], color('#ffffff'), 'auto');
-    });
+  DEEP = true;
+  const { x0, x1, z0, z, y0, y1 } = LC, sy = 3.44, roof = 3.76;
+  // ── the canopy: a deep beam across the front, a thin edge at the open east end with a leg down at the wall, and a
+  // ceiling set up between them; a metal edge on top in lengths, with covers over the joints (IMG_2381, IMG_2383)
+  W.slab('plaster', x0, z0 + 0.3, x1 - 0.28, z, sy, roof, LB.soffit);
+  W.slab('plaster', x0, z0, x1, z0 + 0.3, y0, y1, LB.skin);
+  W.slab('plaster', x1 - 0.28, z0 + 0.3, x1, z, sy + 0.02, y1, LB.skin);
+  W.slab('plaster', x1 - 0.28, z - 0.62, x1, z, y0, sy + 0.02, LB.skin);
+  // the corner's leg, cut at a slant on its inner side
+  const cz = z0 + 0.3, cx = x1 - 0.28;
+  W.quad('plaster', [x1, y0, cz], [x1, y0 + 0.12, cz + 0.34], [x1, sy + 0.02, cz + 0.34], [x1, sy + 0.02, cz], LB.skin);
+  W.quad('plaster', [cx, y0 + 0.12, cz + 0.34], [cx, y0, cz], [cx, sy + 0.02, cz], [cx, sy + 0.02, cz + 0.34], LB.skin);
+  W.quad('plaster', [cx, y0, cz], [cx, y0 + 0.12, cz + 0.34], [x1, y0 + 0.12, cz + 0.34], [x1, y0, cz], LB.skin);
+  W.quad('plaster', [x1, y0 + 0.12, cz + 0.34], [cx, y0 + 0.12, cz + 0.34], [cx, sy + 0.02, cz + 0.34], [x1, sy + 0.02, cz + 0.34], LB.skin);
+  W.slab('coat', x0, z0 - 0.03, x1 + 0.03, z0 + 0.16, y1 - 0.07, y1 + 0.03, LB.cope); W.slab('coat', x1 - 0.14, z0 + 0.16, x1 + 0.03, z, y1 - 0.07, y1 + 0.03, LB.cope);
+  for (let x = x0 + 1.9; x < x1 - 0.5; x += 2.4) W.slab('coat', x - 0.05, z0 - 0.036, x + 0.05, z0 + 0.164, y1 - 0.074, y1 + 0.036, LB.cope);
+  W.slab('coat', x1 - 0.144, z0 + 2.3, x1 + 0.036, z0 + 2.4, y1 - 0.074, y1 + 0.036, LB.cope);
+  // under it: two boxed lights on plates, one small round one, and a long perforated vent beside the beam
+  for (const gx of [-49.4, -44.0]) {
+    W.slab('coat', gx - 0.3, 35.3, gx + 0.3, 35.9, sy - 0.02, sy, LB.skin); W.slab('coat', gx - 0.19, 35.41, gx + 0.19, 35.79, sy - 0.05, sy - 0.02, color('#8b8678'));
+    W.slab('glow', gx - 0.17, 35.43, gx + 0.17, 35.77, sy - 0.14, sy - 0.05, color('#ffe6bd'));
   }
-  for (const gx of [-49.4, -46.4, -44.0]) { W.slab('glow', gx - 0.3, 35.3, gx + 0.3, 35.9, LC.y0 - 0.04, LC.y0, color('#ffe6bd')); LIGHTS.push([gx, 35.6, LC.y0 - 0.05, 4]); }
-  // the block
-  const bn = rWall(-51.4, 24.6, -54.7, 24.6, 0, -1), bt = (x) => -51.4 - x;
-  doorAt(W, bn, bt(-52.2), 0.95, 2.2, color('#3a4250'), { frameCol: color('#4a5260'), plain: true });
-  W.cyl('flat', -51.52, 0, 24.48, 0.05, 0.05, 6.5, 8, color('#c9ccce'));
-  const be = rWall(-51.4, LC.z0, -51.4, 24.6, 1, 0), bz = (z) => LC.z0 - z;
-  onWall(W, be, bz(29.3), 1.35, 0.02, () => W.box('flat', 0, 0, 0.12, 0.9, 1.0, 0.24, color('#d9dbd6')));
-  for (let k = 0; k < 4; k++) W.rod('flat', [-51.2, 0.85, 29.0 + k * 0.2], [-51.2, 0, 29.0 + k * 0.2], 0.03, color('#c9ccce'));
-  W.cyl('flat', -51.2, 0, 27.4, 0.05, 0.05, 0.9, 8, color('#eef0f0'));
+  W.cyl('flat', -46.6, sy - 0.05, 35.4, 0.12, 0.14, 0.05, 20, LB.white, { bottom: true }); W.cyl('glow', -46.6, sy - 0.062, 35.4, 0.085, 0.085, 0.012, 16, color('#ffe6bd'), { bottom: true });
+  for (const gx of [-49.4, -46.4, -44.0]) LIGHTS.push([gx, 35.6, sy - 0.2, 4]);
+  const va = x0 + 0.5, vb = x1 - 0.7, vz = z0 + 0.95;
+  W.slab('flat', va, vz - 0.1, vb, vz + 0.1, sy - 0.006, sy, color('#cfc7b4'));
+  for (const q of [-0.115, 0.115]) W.slab('coat', va, vz + q - 0.014, vb, vz + q + 0.014, sy - 0.016, sy, LB.soffit);
+  for (let x = va + 0.05; x < vb; x += 0.075) W.quad('line', [x, sy - 0.008, vz - 0.075], [x + 0.022, sy - 0.008, vz - 0.075], [x + 0.022, sy - 0.008, vz + 0.075], [x, sy - 0.008, vz + 0.075], color('#8d8674'));
+  // ── three H-shaped steel posts on plates; the middle one carries the roof's drainpipe down to its cover in the paving
+  for (const px of [-50.3, -46.8, -43.3]) {
+    const pz = z0 + 0.25;
+    for (const q of [-0.1, 0.1]) W.slab('coat', px - 0.1, pz + q - 0.012, px + 0.1, pz + q + 0.012, 0, y0, LB.post);
+    W.slab('coat', px - 0.011, pz - 0.09, px + 0.011, pz + 0.09, 0, y0, LB.post);
+    W.slab('coat', px - 0.13, pz - 0.14, px + 0.13, pz + 0.14, 0, 0.065, LB.post); W.slab('coat', px - 0.14, pz - 0.14, px + 0.14, pz + 0.14, y0 - 0.025, y0, LB.post);
+    addBox(px - 0.1, pz - 0.1, px + 0.1, pz + 0.1);
+  }
+  const dx = -46.8 + 0.17, dz = z0 + 0.25;
+  tube(W, [[dx + 0.02, sy, dz + 0.62], [dx + 0.02, 3.1, dz + 0.62], [dx + 0.02, 2.92, dz + 0.52], [dx, 2.8, dz + 0.16], [dx, 2.66, dz], [dx, 2.4, dz]], () => 0.042, LB.post, { mat: 'steel', seg: 10, rings: 24 });
+  W.cyl('steel', dx, 0, dz, 0.042, 0.042, 2.42, 10, LB.post);
+  for (const y of [0.45, 1.5, 2.4]) W.cyl('steel', dx, y, dz, 0.052, 0.052, 0.05, 10, LB.post);
+  const lid = (r, y, col) => { const P = [], N = []; for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10, b = (i + 1) * Math.PI / 10; P.push([dx + 0.45, y, dz + 0.1], [dx + 0.45 + Math.cos(b) * r, y, dz + 0.1 + Math.sin(b) * r], [dx + 0.45 + Math.cos(a) * r, y, dz + 0.1 + Math.sin(a) * r]); N.push([0, 1, 0], [0, 1, 0], [0, 1, 0]); } W.tris('chip', P, N, null, col); };
+  lid(0.19, 0.05, color('#4b4843')); lid(0.172, 0.053, color('#77756f'));
+
+  // ── the library's own doors: wide leaves in pale frames between side lights with blinds, WHS in the film (IMG_2381, 2383)
+  const e = rWall(x1, z, x0, z, 0, -1), t = (x) => x1 - x, H = 2.32, hd = 2.4, m0 = t(-49.2), pale = LB.leaf;
+  const sign = (w, tt, y, off, kind) => OFFICE_SIGNS.push([w.ax + w.dx * tt + w.nx * off, y, w.az + w.dz * tt + w.nz * off, w.rot, kind]);
+  onWall(W, e, m0, 0, 0.02, () => {
+    for (const [a, b, posters] of [[-1.93, -0.97, 2], [0.97, 1.8, 1]]) {
+      W.box('panel', (a + b) / 2, 0.51, 0.03, b - a, 0.88, 0.06, color('#dcdcd8'), 0, BACK); rim(W, a + 0.03, b - 0.03, 0.08, 0.93, 0.025, CC.caf, 0.075, 0.05);
+      glassIn(W, a, b, 0.97, hd, LIT);
+      for (let y = 1.98; y < hd - 0.04; y += 0.05) W.box('flat', (a + b) / 2, y, 0.04, b - a - 0.08, 0.018, 0.006, color('#8f979c'));      // blinds
+      for (const [p, q] of [[1.42, 1.5], [1.72, 1.86]]) W.quad('flat', [a, p, 0.05], [b, p, 0.05], [b, q, 0.05], [a, q, 0.05], LB.film);
+      bar(W, (a + b) / 2, 0.95, b - a, 0.07, CC.caf); rim(W, a - 0.03, b + 0.03, 0, hd + 0.05, 0.07, CC.caf, 0.13);
+      const sheet = (x, y, w, h, c) => W.box('flat', x, y, 0.058, w, h, 0.006, color(c));
+      if (posters === 2) { sheet(a + 0.24, 1.27, 0.2, 0.29, '#2a2824'); sheet(a + 0.24, 1.3, 0.12, 0.1, '#d9b23c'); sheet(b - 0.26, 1.3, 0.25, 0.38, '#3f79b8'); sheet(b - 0.26, 1.27, 0.17, 0.2, '#e8e6e0'); sheet(a + 0.17, 1.08, 0.18, 0.2, '#f4f4f1'); sheet(a + 0.4, 1.08, 0.18, 0.2, '#f4f4f1'); }
+      else sheet(a + 0.22, 1.12, 0.19, 0.25, '#f4f4f1');
+    }
+    for (const s of [-1, 1]) {
+      const a = s < 0 ? -0.93 : 0.005, b = s < 0 ? -0.005 : 0.93;
+      glassIn(W, a + 0.15, b - 0.15, 0.3, H - 0.16, DARK, 0.05); rim(W, a + 0.13, b - 0.13, 0.28, H - 0.14, 0.028, pale, 0.105, 0.085);
+      for (const x of [a + 0.07, b - 0.07]) bar(W, x, H / 2, 0.14, H, pale, 0.09);
+      bar(W, (a + b) / 2, 0.15, b - a - 0.28, 0.28, pale, 0.09); bar(W, (a + b) / 2, H - 0.075, b - a - 0.28, 0.15, pale, 0.09);
+      for (const [p, q] of [[1.42, 1.46], [1.76, 1.86]]) W.quad('flat', [a + 0.16, p, 0.056], [b - 0.16, p, 0.056], [b - 0.16, q, 0.056], [a + 0.16, q, 0.056], LB.film);
+      for (const y of [0.28, H / 2, H - 0.25]) W.cyl('steel', s < 0 ? a - 0.005 : b + 0.005, y - 0.07, 0.105, 0.015, 0.015, 0.14, 7, LB.galv);     // hinges
+      const hx = s < 0 ? b - 0.07 : a + 0.07;
+      W.box('steel', hx, 1.03, 0.094, 0.05, 0.2, 0.012, LB.galv); W.box('steel', hx - 0.0, 1.02, 0.125, 0.026, 0.026, 0.06, LB.galv); W.box('steel', hx + s * 0.055, 1.02, 0.152, 0.13, 0.024, 0.022, LB.galv);
+      W.box('flat', (a + b) / 2, 1.24, 0.058, 0.19, 0.27, 0.006, color('#f4f4f1'));
+    }
+    rim(W, -0.97, 0.97, -0.05, hd + 0.05, 0.05, CC.caf, 0.13);
+  });
+  for (const d of [-0.47, 0.47]) sign(e, m0 + d, 1.6, 0.082, 'whs');
+  sign(e, m0 + 1.55, 1.42, 0.085, 'lib');
+  // ── the second pair, to the east, and the wider way into B through the block's east face: two pairs side by side under
+  // a row of four panes (Ethan; IMG_2381)
+  const bd = rWall(x0, z, x0, z0, 1, 0), bm = 2.15;
+  const pairs = (w, tt, n, lw, top) => onWall(W, w, tt, 0, 0.02, () => {
+    const L = -n * lw, h = 2.28;
+    for (let k = 0; k < 2 * n; k++) {
+      const a = L + k * lw + 0.012, b = a + lw - 0.024; glassLeaf(W, a, b, h, k % 2 ? -1 : 1);
+      glassIn(W, a, b, h + 0.09, top, LIT); rim(W, a + 0.012, b - 0.012, h + 0.1, top - 0.02, 0.045, CC.caf, 0.105, 0.03);
+      if (n > 1 && (k === 1 || k === 3)) W.box('flat', (a + b) / 2, 1.42, 0.054, 0.17, 0.24, 0.006, color('#f4f4f1'));
+      W.box('coat', (a + b) / 2, h - 0.1, 0.11, 0.3, 0.055, 0.05, LB.post);                                  // the closers
+    }
+    bar(W, 0, h + 0.045, 2 * n * lw, 0.09, CC.caf, 0.14); for (let k = 1; k < n; k++) bar(W, L + 2 * k * lw, top / 2, 0.07, top, CC.caf, 0.145);
+    rim(W, L - 0.08, -L + 0.08, -0.05, top + 0.05, 0.08, CC.caf, 0.14);
+  });
+  pairs(e, t(-45.4), 1, 0.96, 2.98); pairs(bd, bm, 2, 0.84, 2.98);
+  onWall(W, bd, bm + 2.05, 1.5, 0.012, () => W.box('coat', 0, 0, 0, 0.26, 0.12, 0.018, color('#9a9d9c')));         // the room plate
+  onWall(W, bd, 0.42, 3.2, 0, () => {                                                                       // a camera
+    W.box('coat', 0, 0.05, 0.03, 0.1, 0.13, 0.06, LB.white); W.rod('coat', [0, 0.08, 0.05], [0, 0.08, 0.2], 0.035, LB.white);
+    W.cyl('coat', 0, -0.02, 0.2, 0.075, 0.06, 0.1, 16, LB.white, { bottom: true }); W.cyl('glass', 0, -0.085, 0.2, 0.03, 0.062, 0.065, 14, DARK, { bottom: true });
+  });
+  onWall(W, e, 0.3, 1.75, 0.02, () => { W.box('coat', 0, 0, 0.06, 0.09, 0.36, 0.09, LB.white); W.box('steel', 0.09, 0, 0.04, 0.1, 0.05, 0.03, LB.galv); });
+
+  // ── the block (IMG_2380): smooth, a thin ledge all round near the top, a downpipe down its corner
+  const X = -51.4, top = 5.75;
+  for (const [a, b, c, d] of [[X, 24.6, X + 0.05, z], [-54.7, 24.55, X + 0.05, 24.6]]) { W.slab('flat', a, b, c, d, top, top + 0.045, LB.skin); W.slab('line', a, b + (c - a > 1 ? 0.035 : 0), c - (c - a > 1 ? 0 : 0.035), d, top - 0.018, top, color('#a79f8c')); }
+  const bn = rWall(X, 24.6, -54.7, 24.6, 0, -1), bt = (x) => X - x;
+  deepDoor(W, bn, bt(-52.2), 0.95, 2.2, color('#363d4a'), { frameCol: color('#4a5260'), plain: true });
+  onWall(W, bn, bt(-52.2), 1.78, 0.082, () => W.box('flat', 0, 0, 0, 0.16, 0.05, 0.006, LB.white));
+  onWall(W, bn, 0, 2.62, 0, () => { W.box('coat', 1.75, 0, 0.022, 3.0, 0.05, 0.044, LB.skin); W.quad('line', [0.25, -0.05, 0.002], [3.25, -0.05, 0.002], [3.25, -0.024, 0.002], [0.25, -0.024, 0.002], color('#8f8874')); });   // the ledge over the door
+  W.cyl('steel', X - 0.12, 0.05, 24.52, 0.052, 0.052, 5.7, 12, LB.white);
+  for (const y of [0.5, 1.9, 3.6, 5.1]) { W.cyl('steel', X - 0.12, y, 24.52, 0.064, 0.064, 0.05, 12, LB.white); W.slab('steel', X - 0.21, 24.55, X - 0.03, 24.6, y, y + 0.05, LB.white); }
+  // the electrical cabinet on its east face: two doors under a drip, five pipes sweeping down into the ground
+  W.slab('coat', X, 28.78, X + 0.24, 29.82, 0.86, 1.98, LB.white); W.slab('coat', X, 28.74, X + 0.28, 29.86, 1.98, 2.01, LB.white);
+  for (const [a, b] of [[28.81, 29.29], [29.31, 29.79]]) { W.slab('coat', X + 0.24, a, X + 0.256, b, 0.9, 1.95, LB.white); for (const y of [1.05, 1.42, 1.8]) W.slab('steel', X + 0.24, a < 29 ? a - 0.012 : b, X + 0.262, a < 29 ? a : b + 0.012, y - 0.05, y + 0.05, LB.galv); }
+  W.slab('steel', X + 0.256, 29.32, X + 0.285, 29.36, 1.36, 1.5, LB.galv);
+  for (let k = 0; k < 5; k++) { const pz = 28.9 + k * 0.17; tube(W, [[X + 0.12, 0.9, pz], [X + 0.12, 0.6, pz], [X + 0.12, 0.32, pz + 0.07], [X + 0.12, 0.05, pz + 0.24]], () => 0.036, LB.white, { mat: 'steel', seg: 8, rings: 10 }); W.cyl('steel', X + 0.12, 0.8, pz, 0.046, 0.046, 0.06, 8, LB.white); }
+  // a galvanised riser with its cap and clamp, and a thin water pipe with a tap
+  tube(W, [[X + 0.11, 1.0, 27.4], [X + 0.11, 0.5, 27.4], [X + 0.11, 0.25, 27.46], [X + 0.11, 0.0, 27.56]], () => 0.045, LB.galv, { mat: 'steel', seg: 10, rings: 12 });
+  W.cyl('steel', X + 0.11, 0.92, 27.4, 0.072, 0.072, 0.16, 12, LB.galv); W.cyl('steel', X + 0.11, 1.08, 27.4, 0.06, 0.045, 0.03, 12, LB.galv); W.slab('steel', X, 27.28, X + 0.17, 27.52, 0.6, 0.63, LB.galv);
+  W.rod('steel', [X + 0.07, 0.03, 26.35], [X + 0.07, 0.6, 26.35], 0.03, LB.white); W.rod('steel', [X + 0.07, 0.6, 26.35], [X + 0.18, 0.6, 26.35], 0.036, LB.galv); W.cyl('steel', X + 0.13, 0.63, 26.35, 0.035, 0.035, 0.02, 8, LB.galv);
+  // two small boxes and their wire high by the corner
+  for (const [y, w] of [[4.9, 0.26], [4.5, 0.22]]) { W.slab('coat', X, 25.2 - w / 2, X + 0.13, 25.2 + w / 2, y, y + 0.24, LB.skin); }
+  tube(W, [[X + 0.05, 5.1, 25.07], [X + 0.05, 4.85, 24.85], [X + 0.03, 4.95, 24.6], [X - 0.08, 5.6, 24.56]], () => 0.012, LB.dark, { mat: 'coat', seg: 5, rings: 12 });
+  // the grey cabinet on its slab in the corner with B
+  W.slab('conc', -54.62, 23.5, -53.6, 24.5, 0, 0.09, color('#c3bfb6')); W.slab('coat', -54.5, 23.62, -53.74, 24.38, 0.09, 1.12, color('#6f7680')); W.slab('coat', -54.54, 23.56, -53.68, 24.42, 1.12, 1.17, color('#7a818b'));
+  W.slab('coat', -53.74, 23.68, -53.725, 24.32, 0.16, 1.05, color('#777e88')); W.slab('steel', -53.725, 23.74, -53.7, 23.78, 0.62, 0.78, LB.galv); W.slab('flat', -53.725, 23.95, -53.72, 24.15, 0.92, 0.97, LB.white);
+  addBox(-54.6, 23.56, -53.68, 24.45, 1.17);
+  DEEP = false;
 }
 
 // The front office's courtyard (south) side, behind its covered walk (IMG_2392, 2395, 2396, 2397):

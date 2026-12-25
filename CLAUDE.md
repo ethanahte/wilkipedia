@@ -1351,6 +1351,11 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     - The three palms are queen palms (`queenPalm()` in nature.js: feather fronds, seed bunches), not the fan palms used elsewhere.
     - The flag's round bed is flush with the paving, not raised: `clipped()` shrubs, green with gold patches, tree roses, yellow slabs.
     - The covered walk's posts are H-section steel, not round, with an inner row where the wall steps back (IMG_2396, 2397).
+  - **The library's entrance, close up** (same day: "按照片做图书馆入口的立体细节，不动其他楼"; IMG_2380–2385). `libFront()`: the canopy is a deep
+    front beam with a thin, open east end and a leg down at the wall, a metal edge, boxed lights and a perforated vent in its ceiling; H-steel
+    posts (three: Ethan), the middle one carrying the drainpipe to a cover in the paving. The library's doors have wide pale leaves, blinds and
+    WHS in the film; B's way in is two pairs under four panes. The library's quad and east walls have real joints, in pairs. The block has its
+    ledges, downpipe, electrical cabinet with five pipes, riser and tap, and a grey cabinet in the corner with B. Posters are plain shapes.
   - **The quad's ground, close up** (Ethan 2026-12-24: first a sample round the cedar, then "铺到整个广场… 不动其他楼"). Everything in it is
     from his photos (IMG_2330–2340, 2349–2352, 2366, 2386). The quad really is flat: only the beds and the two lawns have relief.
     - Light: `campus/light/summer.bin` / `winter.bin` (325 KB each, one is fetched), the sky and bounced light at 65 × 52 × 8 points, read

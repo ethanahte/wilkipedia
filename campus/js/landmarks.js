@@ -15,6 +15,7 @@ import { LIGHTS } from './lights.js';
 import { WINTER } from './season.js';
 import { palm, flax, grassTuft, shrub, shadeTree, youngTree, crapeMyrtle, cards, crown, limb, blade, G, queenPalm, clipped } from './nature.js';
 import { umbrellaTable, poppies, bench } from './quad.js';
+import { brute } from './quadwear.js';
 import { addCircle, addPoly, addSegment, addBox } from './collide.js';
 import { inPoly, ensureCCW } from './geo.js';
 
@@ -187,7 +188,8 @@ export function buildLandmarks(W, group, fontFamily) {
   // the lettering on the glass
   const whs = textCanvas(256, 144, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#d9dedb'; g.textAlign = 'center'; g.font = '900 86px "Arial Black", "Helvetica Neue", Arial, sans-serif'; g.fillText('WHS', w / 2, 88); g.font = '800 20px "Helvetica Neue", Arial, sans-serif'; g.fillText('WILCOX HIGH SCHOOL', w / 2, 122); });
   const pub = textCanvas(256, 80, (g, w, h) => { g.fillStyle = '#eef2ec'; g.fillRect(0, 0, w, h); g.fillStyle = '#2b4a3a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 34px "Helvetica Neue", Arial, sans-serif'; g.fillText('Public Entrance', w / 2, h / 2 + 2); });
-  for (const [x, y, zz, rot, kind] of OFFICE_SIGNS) group.add(kind === 'whs' ? decal(whs, x, y, zz, 0.62, 0.35, rot) : decal(pub, x, y, zz, 0.6, 0.19, rot));
+  const lib = textCanvas(256, 116, (g, w, h) => { g.fillStyle = '#1d3f8f'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 44px "Helvetica Neue", Arial, sans-serif'; g.fillText('LIBRARY', w / 2, h / 2 + 3); });
+  for (const [x, y, zz, rot, kind] of OFFICE_SIGNS) group.add(kind === 'whs' ? decal(whs, x, y, zz, 0.62, 0.35, rot) : kind === 'lib' ? decal(lib, x, y, zz, 0.2, 0.09, rot) : decal(pub, x, y, zz, 0.6, 0.19, rot));
 
   for (let i = 0; i < 168; i++) R();                             // (keeps the random numbers after this where they were)
   for (const [x, zz, h] of FRONT.palms) { queenPalm(W, x, zz, { h, y: FRONT.bed.h - 0.1 }); addCircle(x, zz, 0.25); }   // in the bed round the wall (below)
@@ -283,7 +285,10 @@ export function buildLandmarks(W, group, fontFamily) {
     g.fillStyle = '#26292e'; g.font = '600 110px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('Library', w / 2, h / 2 + 6);
   });
-  group.add(decal(libSign, -48.2, 3.4, 33.27, 1.3, 1.3 * 180 / 512, Math.PI));
+  W.slab('coat', -46.16, 33.272, -44.84, 33.298, 3.16, 3.64, color('#e9eae8'));                                              // a sheet on the beam, screwed at its corners (IMG_2381)
+  group.add(decal(libSign, -45.5, 3.4, 33.24, 1.28, 1.28 * 180 / 512, Math.PI));
+  for (const x of [-46.1, -44.9]) for (const y of [3.21, 3.59]) W.rod('steel', [x, y, 33.272], [x, y, 33.232], 0.022, steel);
+  brute(W, -42.75, 33.35); addCircle(-42.75, 33.35, 0.32, 0.77);
 
   // ── Building B's grey steel canopy, running to the snack bar (IMG_2391, Ethan) ──
   // A butterfly (V) roof on ONE row of posts: the row nearer the parking lot, under the
