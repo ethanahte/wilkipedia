@@ -210,14 +210,13 @@ export function buildGround(scene, q = 1) {
   for (const L of LOTS) {
     const [x0, z0, x1, z1] = L.r;
     p.rect(x0, z0, x1, z1, '#6c7075');
+    if (L.name === 'Visitor parking' || z0 === -90) continue;      // the front lot's lines are drawn for real (frontlot.js)
     for (let z = z0 + 0.6; z + 11 <= z1; z += 18.3) {
       for (const zz of [z, z + 5.5, z + 11]) p.line([[x0 + 1, zz], [x1 - 1, zz]], 0.14, '#f4f4f0', { cap: 'butt' });
       for (let x = x0 + 1; x <= x1 - 1; x += 2.75) p.line([[x, z], [x, z + 11]], 0.14, '#f4f4f0', { cap: 'butt' });
     }
   }
-  // the front drive: yellow curb, yellow arrows (photo of the flagpole)
-  p.line([[-75, -80.2], [-11.2, -80.2], [-11.2, -57.5]], 0.35, '#e3c43a', { cap: 'butt' });   // and down the flagpole's side
-  arrow(p, -40, -86, 0, '#e3c43a'); arrow(p, -58, -86, 0, '#e3c43a');
+  p.rect(-17.2, -99, -2.6, -89, '#6c7075');                         // the way in from Monroe
   // the gym-entrance lot: yellow curb and white arrows
   p.line([[108, -49.2], [205, -49.2]], 0.35, '#e3c43a', { cap: 'butt' });
   for (const x of [125, 150, 175]) arrow(p, x, -55, Math.PI, '#f4f4f0');

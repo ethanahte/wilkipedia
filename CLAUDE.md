@@ -1356,6 +1356,15 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     posts (three: Ethan), the middle one carrying the drainpipe to a cover in the paving. The library's doors have wide pale leaves, blinds and
     WHS in the film; B's way in is two pairs under four panes. The library's quad and east walls have real joints, in pairs. The block has its
     ledges, downpipe, electrical cabinet with five pipes, riser and tap, and a grey cabinet in the corner with B. Posters are plain shapes.
+  - **The front lot and the name wall, close up** (same day: "做学校正门外的校名墙和停车场，不动其他地方"; IMG_2401–2403). All in `frontlot.js`; landmarks.js only calls it.
+    - The front lot's lines, arrows and curbs are geometry (`strip`, `shape`, `curb`); ground.js paints only its asphalt. The other lots are
+      still painted. In winter the paint shows faintly through snow (`under`) and the cracks are left out.
+    - Carports: one slope, higher on Monroe's side, on blue-grey steel columns standing on concrete piers. Cars are plain, no make, about half
+      full, in the 'car' material, each with a collider.
+    - The school's marquee stands in a stone-edged bed at the way in from Monroe. Its place and the width of the way in were judged from the
+      photo, not measured. Left out on purpose: the cones and orange posts (road works), the horse on the marquee, the red box's words.
+    - The name stands off the wall in two layers (`raised`). Its face has never been photographed close up.
+    - Decals must never be `transparent`: blending mixes the picture's depth and signs turn white at a slant (`decalMat` uses alphaToCoverage).
   - **The quad's ground, close up** (Ethan 2026-12-24: first a sample round the cedar, then "铺到整个广场… 不动其他楼"). Everything in it is
     from his photos (IMG_2330–2340, 2349–2352, 2366, 2386). The quad really is flat: only the beds and the two lawns have relief.
     - Light: `campus/light/summer.bin` / `winter.bin` (325 KB each, one is fetched), the sky and bounced light at 65 × 52 × 8 points, read

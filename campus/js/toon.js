@@ -794,6 +794,7 @@ export function makeMaterials(T) {
     mesh: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, map: T.mesh, alphaTest: 0.4, side: THREE.DoubleSide }), { relief: 0, gloss: 0.35, shine: 40 }),
     coat: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, side: THREE.DoubleSide }), { relief: 0.05, gloss: 0.3, shine: 30 }),   // powder-coated steel, stretched canvas
     steel: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true }), { relief: 0.05, gloss: 0.55, shine: 60 }),
+    car: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true }), { detail: false, relief: 0, gloss: 0.6, shine: 70 }),   // paint, dark glass, tyres (frontlot.js)
     leaf: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, side: THREE.DoubleSide }), { leaf: true, relief: 0, gloss: 0.16 }),
     foliage: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, map: T.leaves, alphaTest: 0.5, side: THREE.DoubleSide }), { ink: 'soft', leaf: true, relief: 0, gloss: 0.05 }),
     fence: toon({ map: T.chain, alphaTest: 0.5, side: THREE.DoubleSide }),

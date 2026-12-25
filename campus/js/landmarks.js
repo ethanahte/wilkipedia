@@ -9,13 +9,14 @@
 import * as THREE from 'three';
 import { color, rng } from './geo.js';
 import { canvasTex, decalMat } from './toon.js';
-import { FRONT, CARPORTS, BUILDINGS, COURT, B_BED, B_QUAD } from './layout.js';
+import { FRONT, BUILDINGS, COURT, B_BED, B_QUAD } from './layout.js';
 import { wallEdges, ROOM_SIGNS, OFFICE_SIGNS, frostFront, rWall } from './buildings.js';
 import { LIGHTS } from './lights.js';
 import { WINTER } from './season.js';
 import { palm, flax, grassTuft, shrub, shadeTree, youngTree, crapeMyrtle, cards, crown, limb, blade, G, queenPalm, clipped } from './nature.js';
 import { umbrellaTable, poppies, bench } from './quad.js';
 import { brute } from './quadwear.js';
+import { frontLot } from './frontlot.js';
 import { addCircle, addPoly, addSegment, addBox } from './collide.js';
 import { inPoly, ensureCCW } from './geo.js';
 
@@ -95,7 +96,8 @@ export function buildLandmarks(W, group, fontFamily) {
   // ── the front of the school ──
   const z = FRONT.wallZ;
   const s = FRONT.sign;
-  const signTex = textCanvas(2048, 400, (g, w, h) => {
+  // two layers: the name in letters that stand off the wall, the address in smaller, thinner ones
+  const signTex = (part) => textCanvas(2048, 400, (g, w, h) => {
     g.clearRect(0, 0, w, h);
     g.fillStyle = '#141414';
     g.textBaseline = 'alphabetic';
@@ -105,14 +107,13 @@ export function buildLandmarks(W, group, fontFamily) {
     g.font = `600 88px ${serif}`;
     const small = 'HIGH SCHOOL', sw = g.measureText(small).width;
     const total = bw + 50 + sw, x0 = (w - total) / 2;
-    g.font = `600 150px ${serif}`; g.fillText(big, x0, 200);
-    g.font = `600 88px ${serif}`; g.fillText(small, x0 + bw + 50, 200);
+    if (!part) { g.font = `600 150px ${serif}`; g.fillText(big, x0, 200); g.font = `600 88px ${serif}`; g.fillText(small, x0 + bw + 50, 200); return; }
     g.fillStyle = '#9a968e';
     g.font = `500 44px ${serif}`;
     g.textAlign = 'center';
     g.fillText('3250 MONROE STREET   ·   SANTA CLARA UNIFIED SCHOOL DISTRICT', w / 2, 290);
   });
-  group.add(decal(signTex, s.x, s.y, z - 0.03, s.w, s.w * 400 / 2048, Math.PI));
+  group.add(raised(signTex(0), s.x, s.y, z - 0.012, s.w, s.w * 400 / 2048, Math.PI, 0.05, 8)); group.add(raised(signTex(1), s.x, s.y, z - 0.012, s.w, s.w * 400 / 2048, Math.PI, 0.02, 4));
 
   // roof edge over the sign wall, and the stepped-up volume behind it
   W.slab('flat', -47.2, z - 1.3, FRONT.entry.x + FRONT.entry.depth, z, 4.45, 4.85, fin);   // wraps round to the entrance overhang
@@ -400,16 +401,8 @@ export function buildLandmarks(W, group, fontFamily) {
   // ── Building R's roof: rows of solar panels ──
   solarRows(W, 34.6, -21.5, 53.3, 23.8, 13.15, 0);
 
-  // ── solar carports over the faculty lot ──
-  for (const pc of CARPORTS) {
-    const [[x0, z0], , [x1, z1]] = pc;
-    const mz = (z0 + z1) / 2;
-    for (let x = x0 + 3; x < x1 - 1; x += 9) {
-      W.slab('flat', x - 0.2, mz - 0.2, x + 0.2, mz + 0.2, 0, 4.3, color('#9da2a8'));
-      W.slab('flat', x - 0.12, z0 + 0.5, x + 0.12, z1 - 0.5, 4.1, 4.35, color('#9da2a8'));
-    }
-    solarRows(W, x0, z0, x1, z1, 4.35, 0.12, true);
-  }
+  // ── the parking lot in front: lines, curbs, carports, signs, cars ──
+  frontLot(W, group, decal, textCanvas);
 
   // ── the main gym: WILCOX in huge black letters on its east wall ──
   const wilcox = textCanvas(2048, 360, (g, w, h) => {
