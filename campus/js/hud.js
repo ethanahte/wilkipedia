@@ -7,7 +7,8 @@
 // from, so the dot is always where you are. It is styled after the official
 // campus map: white buildings, black outlines, north up.
 
-import { BUILDINGS, LOTS, FIELDS, TRACK, CREEK, CAMPUS, ROADS, LAWN_E, LAWN_W, STAGE, WORLD } from './layout.js';
+import { BUILDINGS, LOTS, FIELDS, TRACK, CREEK, CAMPUS, ROADS, LAWN_E, LAWN_W, STAGE, WORLD, TOWN } from './layout.js';
+import { OSM_HOUSES } from './osm.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const LABELS = [
@@ -97,6 +98,7 @@ export class Hud {
     g.fillStyle = '#eceae3'; g.fillRect(0, 0, W, H);
     poly(CAMPUS, '#f8f7f3');
     for (const r of ROADS) line(r.pts, r.w, '#d6d3cb');
+    if (TOWN) for (const [, f] of OSM_HOUSES) { const pts = []; for (let i = 0; i < f.length; i += 2) pts.push([f[i], f[i + 1]]); poly(pts, '#e0ddd5'); }
     line(CREEK.pts, 9, '#b9d4e3');
     for (const L of LOTS) { const [x0, z0, x1, z1] = L.r; poly([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], '#e2e0da'); }
     for (const f of [FIELDS.soccer, FIELDS.practice]) poly(f, '#cfe3c0');

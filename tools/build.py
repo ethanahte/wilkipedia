@@ -1621,9 +1621,6 @@ def build_campus():
     if not (CAMPUS / "js" / "main.js").exists():
         return
     mods = {f"./js/{f.name}": f"./js/{f.name}?v={_version(f)}" for f in sorted((CAMPUS / "js").glob("*.js"))}
-    # The ordinary 3D map is the campus as it was before the island (Ethan 2026-12-12: "keep it like the very
-    # beginning"): a frozen copy in js/classic. The island and its particles (js/) are only the home page's ?hero.
-    mods.update({f"./js/classic/{f.name}": f"./js/classic/{f.name}?v={_version(f)}" for f in sorted((CAMPUS / "js" / "classic").glob("*.js"))})
     mods["three"] = f"./vendor/three.module.min.js?v={_version(CAMPUS / 'vendor' / 'three.module.min.js')}"
     css = _version(CAMPUS / "campus.css")
     canon = f'<link rel="canonical" href="{e(SITE_URL.rstrip("/") + "/campus/")}">' if SITE_URL else ""
@@ -1718,7 +1715,7 @@ def build_campus():
 </div>
 
 <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#faf8f2;font:18px Georgia,serif;margin:0">The 3D campus needs JavaScript. The <a href="../map/">campus map</a> works without it.</p></noscript>
-<script type="module">import(new URLSearchParams(location.search).has('hero') ? './js/main.js' : './js/classic/main.js');</script>
+<script type="module">import './js/main.js';</script>
 </body>
 </html>
 """)

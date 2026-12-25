@@ -12,7 +12,7 @@ import { canvasTex, decalMat } from './toon.js';
 import { FRONT, CARPORTS, BUILDINGS, COURT, B_BED, B_QUAD } from './layout.js';
 import { wallEdges } from './buildings.js';
 import { LIGHTS } from './lights.js';
-import { palm, flax, grassTuft, shrub, shadeTree, youngTree, crapeMyrtle, cards, G } from './nature.js';
+import { palm, flax, grassTuft, shrub, shadeTree, youngTree, crapeMyrtle, cards, crown, limb, blade, G } from './nature.js';
 import { umbrellaTable, poppies, bench } from './quad.js';
 import { addCircle, addPoly, addSegment, addBox } from './collide.js';
 import { inPoly, ensureCCW } from './geo.js';
@@ -327,10 +327,8 @@ function court(W, group) {
   // (IMG_2392, IMG_2395); drawn with a set crown so no leaves cut into B or the roof
   {
     const [rx, rz] = COURT.redTree, pc = color('#5e2b3a');
-    W.cyl('flat', rx, 0, rz, 0.2, 0.13, 4.6, 7, G.barkDark);
-    for (const [dx, dz] of [[-0.7, 0.3], [0.6, -0.4]]) W.rod('flat', [rx, 3.2, rz], [rx + dx, 4.9, rz + dz], 0.09, G.barkDark);
-    W.blob('flat', rx, 6.2, rz, 2.3 * 0.62, 2.0 * 0.66, 2.3 * 0.62, darker(pc));
-    cards(W, rx, 6.2, rz, 2.3, 2.0, 2.3, pc, R, 190, 1.0);
+    limb(W, [rx, -0.05, rz], [rx + 0.1, 2.4, rz], 0.27, 0.2, G.barkDark, 9); limb(W, [rx + 0.1, 2.4, rz], [rx, 4.5, rz], 0.2, 0.14, G.barkDark, 9);
+    crown(W, rx, 6.2, rz, 2.45, 2.15, pc.multiplyScalar(1.35), { n: 13, per: 34, size: 0.8, from: [rx, 4.4, rz], th: 0.08, bark: G.barkDark });
     addCircle(rx, rz, 0.3);
   }
   const [sx, sz] = COURT.smallTree; youngTree(W, sx, sz, R, { h: 3.2, stake: false, cols: [color('#c7793f'), color('#b8683a')] }); addCircle(sx, sz, 0.15);
@@ -393,11 +391,12 @@ function bedFill(W, P, R, n, plant) {
   const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
   for (let k = 0; k < n; k++) { const x = x0 + R() * (x1 - x0), z = z0 + R() * (z1 - z0); if (inPoly(x, z, P)) plant(x, z); }
 }
-// A low fern: a rosette of arching fronds (leaf cards round a small core).
+// A low fern: a rosette of arching fronds.
 function fern(W, x, z, R) {
   const s = 0.55 + R() * 0.3;
-  W.blob('flat', x, 0.2, z, s * 0.35, s * 0.25, s * 0.35, color('#2f5a2c'));
-  cards(W, x, 0.3, z, s, s * 0.45, s, G.dark[Math.floor(R() * G.dark.length)], R, 26, 0.8, { droop: 0.4 });
+  const col = G.dark[Math.floor(R() * G.dark.length)], a0 = R() * 6.283;
+  for (let i = 0; i < 11; i++) blade(W, x, 0.07, z, a0 + i * 2.4, 0.35 + (i / 11) * 0.7, s * (0.8 + R() * 0.4), 0.2, col.clone().multiplyScalar(0.8 + R() * 0.5), 1.0, 4);
+  cards(W, x, 0.2, z, s * 0.55, s * 0.22, s * 0.55, col, R, 12, 0.45);
 }
 // A ceramic totem pole (IMG_2374, IMG_2387): a thin rod threaded with glazed blocks and balls.
 function totem(W, x, z, R) {
@@ -461,8 +460,7 @@ function roseBush(W, x, z, R, bloom, y = 0) {
 // A tree rose (a standard): a bare stem with a round, flowering head.
 function treeRose(W, x, z, R, bloom) {
   W.cyl('flat', x, 0, z, 0.03, 0.025, 1.1, 5, G.bark);
-  W.blob('flat', x, 1.35, z, 0.42, 0.36, 0.42, darker(G.leaf[2]));
-  cards(W, x, 1.35, z, 0.55, 0.45, 0.55, G.leaf[0], R, 30, 0.6);
+  cards(W, x, 1.35, z, 0.46, 0.38, 0.46, G.leaf[0], R, 54, 0.36);
   for (let k = 0; k < 12; k++) { const a = R() * Math.PI * 2, e = R() * Math.PI - Math.PI / 2; W.blob('flat', x + Math.cos(a) * Math.cos(e) * 0.5, 1.35 + Math.sin(e) * 0.4, z + Math.sin(a) * Math.cos(e) * 0.5, 0.07, 0.06, 0.07, bloom); }
   addCircle(x, z, 0.1);
 }

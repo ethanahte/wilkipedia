@@ -13,7 +13,7 @@ import { color, rng, inPoly, ensureCCW } from './geo.js';
 import * as THREE from 'three';
 import { STAGE, CEDAR, R_FRONT, CEDAR_PICNIC, CEDAR_CANS, CEDAR_TABLES, CEDAR_TREES, QUAD_SPOTS, LAWN_TREES, LAMPS, PICNIC, PICNIC_COLOR, PICNIC_LIB, lawnHeight } from './layout.js';
 import { canvasTex, decalMat } from './toon.js';
-import { cedar, youngTree, crapeMyrtle, grassTuft, shrub, shadeTree, flax, G } from './nature.js';
+import { cedar, groundcover, youngTree, crapeMyrtle, grassTuft, shrub, shadeTree, flax, G } from './nature.js';
 import { addCircle, addOBB, addBox, addHeight, addPoly } from './collide.js';
 import { LIGHTS } from './lights.js';
 
@@ -49,7 +49,7 @@ export function buildQuad(W, decals) {
       youngTree(W, x, z, R, { h: 4.2 + R() * 1.4, stake: R() < 0.6, y: lawnHeight(x, z) });
       addCircle(x, z, 0.25);
       // near the cafeteria the beds are planted with low groundcover (IMG_2362, IMG_2366)
-      if (z < -12) for (let k = 0; k < 9; k++) { const a = R() * Math.PI * 2, d = 0.4 + R() * 0.95; W.blob('flat', x + Math.cos(a) * d, 0.06, z + Math.sin(a) * d, 0.28 + R() * 0.12, 0.13, 0.28 + R() * 0.12, G.leaf[k % 4], 0); }
+      if (z < -12) groundcover(W, x, z, 1.25, G.leaf[i % 4]);
     } else umbrellaTable(W, x, z, R);
   });
   for (const [x, z] of LAWN_TREES) { youngTree(W, x, z, R, { h: 4.6 + R(), stake: true, y: lawnHeight(x, z) }); addCircle(x, z, 0.25); }   // up on the lawn's mound
@@ -231,6 +231,38 @@ function chair(W, w, { arms = true, seat = 0.45, d = 0.46, back = 0.46 } = {}) {
   }
 }
 
+// The umbrella: one canvas canopy, dark on top and white underneath (as in the photos), stretched over eight ribs. It
+// is a single skin with a real edge: curved from the cap to the rim, sagging a little between the ribs, a valance
+// hanging from the rim, and the ribs lying right under the cloth.
+function umbrella(W, x, z) {
+  const dark = color('#34373b'), white = color('#ecebe7'), inside = color('#8d8e8f');
+  W.cyl('flat', x, 0.76, z, 0.032, 0.028, 1.93, 10, black);
+  const P = [[0.05, 2.7], [0.42, 2.63], [0.82, 2.5], [1.14, 2.35], [1.38, 2.2]], SEG = 4;      // the canopy along a rib: how far out, how high
+  const at = (j, q, drop = 0, inset = 0) => {                                                    // j along the rib, q round (8 ribs, SEG steps between)
+    const a = (q / (8 * SEG)) * Math.PI * 2, f = (q % SEG) / SEG, sag = 4 * f * (1 - f), [r, y] = P[j], rr = (r - inset) * (1 - 0.075 * sag * (r / 1.38));
+    return [x + Math.cos(a) * rr, y - drop - 0.035 * sag * (r / 1.38), z + Math.sin(a) * rr];
+  };
+  const T = 0.022, N = 8 * SEG;
+  for (let q = 0; q < N; q++) {
+    const q1 = q + 1;
+    for (let j = 0; j < P.length - 1; j++) {
+      W.quad('flat', at(j + 1, q1), at(j + 1, q), at(j, q), at(j, q1), dark);
+      W.quad('flat', at(j + 1, q, T), at(j + 1, q1, T), at(j, q1, T), at(j, q, T), white);
+    }
+    const e = P.length - 1;                                                                       // the valance: outside, inside, its hem
+    W.quad('flat', at(e, q1, 0.15), at(e, q, 0.15), at(e, q), at(e, q1), dark);
+    W.quad('flat', at(e, q, 0.15, T), at(e, q1, 0.15, T), at(e, q1, T, T), at(e, q, T, T), inside);
+    W.quad('flat', at(e, q, 0.15), at(e, q1, 0.15), at(e, q1, 0.15, T), at(e, q, 0.15, T), dark);
+  }
+  W.cyl('flat', x, 2.685, z, 0.075, 0.05, 0.035, 10, dark, { bottom: true }); W.cyl('flat', x, 2.72, z, 0.022, 0.012, 0.09, 6, black);
+  W.cyl('flat', x, 1.92, z, 0.055, 0.055, 0.07, 10, black, { bottom: true });                     // the runner the struts slide on
+  for (let i = 0; i < 8; i++) {
+    const p = P.map((_, j) => at(j, i * SEG, T + 0.012)), a = (i * Math.PI) / 4;
+    for (let j = 0; j < 4; j++) W.rod('flat', p[j], p[j + 1], 0.02, black);
+    W.rod('flat', [x + Math.cos(a) * 0.05, 1.96, z + Math.sin(a) * 0.05], p[2], 0.016, black);
+  }
+}
+
 export function umbrellaTable(W, x, z, R) {
   const rot = R() * Math.PI, y0 = lift(W);
   W.cyl('flat', x, 0, z, 0.3, 0.26, 0.06, 14, black);                                       // the foot
@@ -245,19 +277,7 @@ export function umbrellaTable(W, x, z, R) {
     W.with(sx, 0, sz, -a, () => chair(W, 0.46, { arms: false, d: 0.42 }));
     addOBB(sx, sz, 0.5, 0.52, -a, y0 + 0.475);                                            // each one its own thing to bump into, or climb on
   }
-  // the umbrella: a dark canopy with a hanging valance on eight ribs, white underneath, as in the photos
-  W.cyl('flat', x, 0.76, z, 0.035, 0.03, 1.95, 8, black);
-  const dark = color('#34373b'), white = color('#ecebe7');
-  W.cyl('flat', x, 2.28, z, 1.38, 0.62, 0.24, 8, dark, { top: false, flat: true });
-  W.cyl('flat', x, 2.52, z, 0.62, 0.06, 0.13, 8, dark, { flat: true });
-  W.cyl('flat', x, 2.63, z, 0.05, 0.02, 0.1, 6, black);
-  W.cyl('flat', x, 2.14, z, 1.37, 1.38, 0.14, 8, dark, { top: false, flat: true });
-  W.cyl('flat', x, 2.255, z, 1.34, 0.1, 0.02, 8, white, { top: false, bottom: true });
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4, c = Math.cos(a), s = Math.sin(a);
-    W.rod('flat', [x + c * 0.05, 2.22, z + s * 0.05], [x + c * 1.33, 2.24, z + s * 1.33], 0.025, black);
-    W.rod('flat', [x + c * 0.04, 1.86, z + s * 0.04], [x + c * 0.7, 2.21, z + s * 0.7], 0.018, black);
-  }
+  umbrella(W, x, z);
   const ring = Array.from({ length: 10 }, (_, i) => [x + Math.cos(i * 0.6283) * 0.64, z + Math.sin(i * 0.6283) * 0.64]);
   addPoly(ring, y0 + 0.77);
   addCircle(x, z, 0.05);

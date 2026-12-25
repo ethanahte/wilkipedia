@@ -9,7 +9,7 @@
 // Switching between the two is a smooth camera flight, never a cut.
 
 import * as THREE from 'three';
-import { resolve, heightAt, lowTop, climbTop, waterAt, brushAt, indexFloors, STEP } from './collide.js';
+import { resolve, heightAt, ceilingAt, lowTop, climbTop, waterAt, brushAt, indexFloors, STEP } from './collide.js';
 import { onLand, channel, inTunnel } from './water.js';
 import { ISLAND_C } from './layout.js';
 
@@ -419,6 +419,7 @@ export class Controls {
       this.vy = Math.max(-45, this.vy - (this.vy > 0 ? (this.held || this.touch ? 16 : 30) : 24) * dt);
       this.fast = Math.max(0, -this.vy);
       pos.y = Math.max(g, pos.y + this.vy * dt);
+      if (this.vy > 0) { const c = ceilingAt(pos.x, pos.z, pos.y - 0.2) - EYE - 0.12; if (pos.y > c) { pos.y = Math.max(g, c); this.vy = 0; } }   // mind your head
       this.grounded = pos.y === g && this.vy <= 0;
       if (this.grounded) { if (this.fast > 3) this.dip = Math.max(this.dip - this.fast * 0.32, -3.4); this.vy = 0; this.fast = 0; }
     }

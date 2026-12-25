@@ -1,11 +1,11 @@
-// The home page's island follows the real season (Ethan 2026-12-24). Read once at boot, from the date at
+// The campus follows the real season (Ethan 2026-12-24). Read once at boot, from the date at
 // Wilcox (so everyone sees the school's season), changing on the equinoxes and solstices:
 //   spring  blossom on the pears and some of the meadow's trees, fresh greens, wildflowers, petals in the air
-//   summer  the island as it was first drawn, with fireflies at night
+//   summer  the campus as it was first drawn, with fireflies at night
 //   autumn  the broad-leaved trees turn, dry grass, leaves blowing off the edge
 //   winter  bare trees, snow on everything that faces up, snow falling
 // Evergreens (the cedar, conifers, palms, hedges) keep their colour. ?season=winter previews one.
-// Snow is the drawing's idea of winter, not a claim about Santa Clara. The ordinary 3D map (js/classic) has no seasons.
+// Snow is the drawing's idea of winter, not a claim about Santa Clara.
 //
 // Colours live here; nature.js, props.js, ground.js, island.js, life.js and toon.js (the snow) read them.
 

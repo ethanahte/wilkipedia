@@ -11,6 +11,7 @@
 //   window.WilcoxCampus.goToRoom('R204')
 
 import * as THREE from 'three';
+import { shuffleSprays } from './nature.js';
 import { World, distToLine, inPoly } from './geo.js';
 import { makeTextures, makeMaterials, setAniso, setHardLight, SUN_VIEW, DAY as DAYLIGHT, PIXEL } from './toon.js';
 import { buildGround } from './ground.js';
@@ -29,7 +30,7 @@ import { buildLawn } from './lawn.js';
 import { loadRooms, rooms, byId, makeHighlight, placeHighlight, standFor } from './rooms.js';
 import { Post } from './post.js';
 import { Hud } from './hud.js';
-import { clipToIsland, buildIsland, buildSolidIsland, buildFlat, heroPoints, PT, WAKE } from './island.js';
+import { clipToIsland, buildIsland, buildSolidIsland, heroPoints, PT, WAKE } from './island.js';
 // on the home page the island is two: its particles for the hero's camera (layer 1) and a solid island for flying
 // and walking (layer 0), so once you're in there are no particles at all (Ethan)
 const both = (a, b) => ({ mats: a.mats, under: b.under, update(dt) { a.update(dt); b.update(dt); } });
@@ -39,13 +40,14 @@ import { FRONT, BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS, ISLAND, IS
 
 const ROOT = document.body.dataset.root || '../';
 const QKEY = 'wilcox-campus-quality';
+const ISLAND_MIST = [-70, -230, 0.6], SLAB_MIST = [-0.5, -13, 0.92];   // where the underside fades into the mist (post.js)
 const params = new URLSearchParams(location.search);
 const hud = new Hud(document.body);
 // ?hero: the home page's background (Ethan 2026-12-12). No buttons, no keys, no zoom; a drag turns
 // the island, a click asks the page to fly in (the page answers with postMessage 'enter' / 'exit').
 const HERO = params.has('hero');
 if (HERO) document.body.classList.add('hero');
-if (HERO) clipToIsland();   // (the ordinary map is a flat ground, no island: Ethan)
+clipToIsland();
 
 function autoQuality() {
   try { const q = localStorage.getItem(QKEY); if (q) return q; } catch { /* storage off */ }
@@ -87,6 +89,7 @@ async function boot() {
   const lamps = Array.from({ length: 8 }, () => { const l = new THREE.PointLight('#ffc98a', 0, 16, 2); scene.add(l); return l; });
 
   const post = new Post(renderer);
+  const LEAVES = { high: 1, medium: 0.75, low: 0.5 };          // how much of every plant's foliage is drawn
   const applyQuality = (q, { save = true } = {}) => {
     quality = q;
     if (save) { try { localStorage.setItem(QKEY, q); } catch { /* ok */ } }
@@ -97,6 +100,7 @@ async function boot() {
     if (SHADOW[q]) { sun.shadow.mapSize.set(SHADOW[q], SHADOW[q]); sun.shadow.map?.dispose(); sun.shadow.map = null; }
     post.quality = q;
     lawn?.count(q);
+    scene.traverse((o) => { const n = o.geometry?.userData.sprays; if (n) o.geometry.setDrawRange(0, Math.round((n / 12) * LEAVES[q]) * 12); });
     post.setSize(Math.max(1, innerWidth), Math.max(1, innerHeight), dpr);
     scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
     hud.setQuality(q);
@@ -122,7 +126,7 @@ async function boot() {
   steps.push(['Hanging the signs', () => buildLandmarks(W, decals, fontFamily)]);
   steps.push(['Setting down the portables', () => buildPortables(W, decals)]);
   steps.push(['Planting the cedar', () => buildQuad(W, decals)]);
-  steps.push(['Raising the island', () => { buildProps(W, scene, quality, M); water = buildWater(scene); lawn = buildLawn(scene); island = HERO ? both(buildIsland(scene), buildSolidIsland(scene, M)) : buildFlat(scene); }]);
+  steps.push([HERO ? 'Raising the island' : 'Filling in the neighbourhood', () => { buildProps(W, scene, quality, M); water = buildWater(scene); lawn = buildLawn(scene); island = HERO ? both(buildIsland(scene), buildSolidIsland(scene, M)) : null; }]);
   let island = null, water = null, lawn = null;
   let sky, clouds, birds, flags, leaves, rain, ripples, pools, cones;
   steps.push(['Letting the clouds in', () => {
@@ -138,7 +142,7 @@ async function boot() {
   }]);
   const roomsGroup = new THREE.Group(); scene.add(roomsGroup);
   steps.push(['Numbering the rooms', async () => { try { await loadRooms(`${ROOT}data/map.json`, roomsGroup); } catch (e) { console.warn('rooms', e); } }]);
-  steps.push(['Merging it all', () => { const g = new THREE.Group(); W.build(M, g); scene.add(g); queueFloors(g.children); }]);
+  steps.push(['Merging it all', () => { const g = new THREE.Group(); W.build(M, g); g.children.forEach((m) => { if (m.name.startsWith('foliage')) shuffleSprays(m.geometry); }); scene.add(g); queueFloors(g.children); }]);
 
   try {
     for (let i = 0; i < steps.length; i++) {
@@ -237,7 +241,7 @@ async function boot() {
   controls.onHint = () => hud.toast('Press Space to climb.', 2600);
   controls.onFall = () => {
     canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
-    hud.toast('You fell off the island.', 2600);
+    hud.toast(HERO ? 'You fell off the island.' : 'You fell off the edge.', 2600);
   };
   hud.setMode('fly');
 
@@ -511,7 +515,7 @@ async function boot() {
     const focusZ = camera.position.distanceTo(_focus.set(controls.orbit.tx, 0, controls.orbit.tz));   // where the lens is sharp
     post.render(scene, camera, fade, { night: env.night ? 1 : 0, wet: env.rain ? 1 : 0, sun: SUN, day: DAYLIGHT.value,
       fog: scene.fog.color, tilt, focus: focusZ, hazeFrom: focusZ * 0.9 * air,
-      lean: camera.layers.mask === 2 });   // (only layer 1: the particles)
+      mist: HERO ? ISLAND_MIST : SLAB_MIST, lean: camera.layers.mask === 2 });   // (only layer 1: the particles)
   }
   function loop() {
     const raw = clock.getDelta(), dt = Math.min(0.05, raw);
@@ -541,12 +545,16 @@ async function boot() {
     requestAnimationFrame(loop);
   }
 
+  // flat colour on the creek, only for the particles to sample: the real water is water.js
+  const dropSwatch = () => scene.getObjectByName('creek-swatch')?.removeFromParent();
+  if (!HERO) dropSwatch();
+
   // ── the home page's hero ──
   function hero() {
     // the whole island as particles: only the hero's camera (layer 1) sees them; the sky, clouds and birds are on
     // both layers, and so are the island's own particles
     hp = heroPoints(scene);
-    scene.getObjectByName('creek-swatch')?.removeFromParent();   // (only for the particles to sample: the real water is water.js)
+    dropSwatch();
     for (const o of [sky, clouds, birds]) o.traverse((c) => c.layers.enable(1));
     camera.layers.set(1);
     const tell = (wk) => { if (parent !== window) parent.postMessage({ wk }, location.origin); };

@@ -434,20 +434,28 @@ export function makeTextures() {
     let sd = 11; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
     g.clearRect(0, 0, 1536, 512);
     g.scale(2, 2);                                              // drawn at twice the size: crisper leaves
-    // broad leaves: a round, ragged clump of many small leaves, lit from the top left
-    for (let i = 0; i < 320; i++) {
-      const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 100, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d;
-      const lit = 0.55 - (Math.cos(a) * d + Math.sin(a) * d) / 240 + (r() - 0.5) * 0.3;
-      const v = Math.round(118 + Math.max(0, Math.min(1, lit)) * 137);
-      g.save(); g.translate(x, y); g.rotate(r() * Math.PI * 2);
-      const w = 7 + r() * 7 - d * 0.02, h = w * 0.55;
-      g.beginPath(); g.moveTo(-w, 0); g.quadraticCurveTo(0, -h * 1.6, w, 0); g.quadraticCurveTo(0, h * 1.6, -w, 0);
-      g.fillStyle = `rgb(${v},${v},${v})`; g.fill();
-      if (r() < 0.55) { g.lineWidth = 1.1; g.strokeStyle = 'rgb(96,96,96)'; g.stroke(); }
-      if (v > 225 && r() < 0.35) { g.fillStyle = 'rgb(255,255,255)'; g.beginPath(); g.ellipse(-w * 0.2, -h * 0.3, w * 0.3, h * 0.25, 0, 0, Math.PI * 2); g.fill(); }   // a sunlit glint
-      if (r() < 0.7) { g.lineWidth = 0.5; g.strokeStyle = `rgba(${v > 200 ? 120 : 230},${v > 200 ? 120 : 230},${v > 200 ? 120 : 230},0.55)`; g.beginPath(); g.moveTo(-w * 0.8, 0); g.lineTo(w * 0.8, 0); g.stroke(); }   // midrib
+    // broad leaves: one spray, as it grows. A stem from the foot of the picture, twigs off it, leaves along the twigs,
+    // each darker underneath where the next one shades it. (nature.js stands them on the branches by their foot.)
+    const leaf = (x, y, a, w, v) => {
+      g.save(); g.translate(x, y); g.rotate(a);
+      const h = w * 0.62;
+      g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(w * 0.5, -h, w * 1.4, -h * 0.8, w * 2, 0); g.bezierCurveTo(w * 1.4, h * 0.8, w * 0.5, h, 0, 0);
+      const gr = g.createLinearGradient(0, -h, 0, h); gr.addColorStop(0, `rgb(${v},${v},${v})`); gr.addColorStop(0.5, `rgb(${v},${v},${v})`); gr.addColorStop(0.52, `rgb(${v * 0.9 | 0},${v * 0.9 | 0},${v * 0.9 | 0})`); gr.addColorStop(1, `rgb(${v * 0.86 | 0},${v * 0.86 | 0},${v * 0.86 | 0})`);
+      g.fillStyle = gr; g.fill();
+      g.lineWidth = 0.8; g.strokeStyle = `rgba(70,70,70,${0.35 + r() * 0.3})`; g.stroke();
       g.restore();
+    };
+    for (const [pass, n] of [[0, 15], [1, 13]]) for (let i = 0; i < n; i++) {          // the back twigs first, in shadow
+      const t = (i + 0.5) / n, side = i % 2 ? 1 : -1, y0 = 248 - t * 170, x0 = 128 + Math.sin(t * 5 + pass) * 6;
+      const L = (62 + r() * 46) * Math.sin(0.5 + t * 2.1), a = -Math.PI / 2 + side * (1.15 - t * 0.75 + (r() - 0.5) * 0.3);
+      const x1 = x0 + Math.cos(a) * L, y1 = y0 + Math.sin(a) * L;
+      g.strokeStyle = 'rgb(84,84,84)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      for (let k = 0, m = 9; k <= m; k++) {
+        const u = 0.08 + (k / m) * 0.92, q = k === m ? 0 : (k % 2 ? 1 : -1) * (0.75 + r() * 0.45), w = 8 + r() * 5;
+        leaf(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, a + q, w, Math.round((pass ? 206 : 138) + r() * 36 + t * 13));
+      }
     }
+    for (let k = 0; k < 12; k++) leaf(128 + (r() - 0.5) * 26, 92 - r() * 44, -Math.PI / 2 + (r() - 0.5) * 1.9, 10 + r() * 4, Math.round(200 + r() * 50));   // its tip
     // needles: drooping sprays of short strokes
     for (let i = 0; i < 420; i++) {
       const x = 384 + (r() - 0.5) * 170, y = 70 + r() * 120, L = 18 + r() * 30, a = Math.PI / 2 + (r() - 0.5) * 1.3;

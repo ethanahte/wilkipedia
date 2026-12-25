@@ -1,18 +1,19 @@
 // Everything else outside the quad: the creek's fences and footbridges, trees
 // around campus, the pool deck, the stadium (bleachers, press box, lights,
-// scoreboard, goal posts), backstops and dugouts and tennis fences. (The
-// neighbourhood of houses was removed on 2026-12-12: the campus is an island now.)
+// scoreboard, goal posts), backstops and dugouts and tennis fences, and what's round the campus: on the ordinary map
+// the neighbourhood (every house as OpenStreetMap traced it, TOWN), on the home page's island a meadow of trees.
 
 import * as THREE from 'three';
 import { color, rng, inPoly, ensureCCW, distToLine, offsetLine, clipLineZ, bankLine } from './geo.js';
 import { gbuffer, TOON } from './toon.js';
-import { CREEK, creekAt, BRIDGES, FIELDS, TRACK, CAMPUS, ISLAND, WORLD, MONROE_PTS, CALABAZAS_PTS, BUILDINGS } from './layout.js';
+import { CREEK, creekAt, BRIDGES, FIELDS, TRACK, CAMPUS, ISLAND, WORLD, MONROE_PTS, CALABAZAS_PTS, BUILDINGS, TOWN } from './layout.js';
 import { STREETS } from './ground.js';
-import { shadeTree, conifer, youngTree, cards, branches, SOLID_UV, G } from './nature.js';
+import { OSM_HOUSES } from './osm.js';
+import { shadeTree, conifer, youngTree, cards, branches, shuffleSprays, SOLID_UV, G } from './nature.js';
 import { World } from './geo.js';
 import { S as SEASONAL, WINTER } from './season.js';
 import { LIGHTS } from './lights.js';
-import { addSegment, addCircle, addBox, addPoly } from './collide.js';
+import { addSegment, addCircle, addBox, addPoly, queueFloors } from './collide.js';
 
 const post = color('#8f959b'), rail = color('#a6abb0'), conc = color('#cfcbc3'), alu = color('#b9bec3'), black = color('#222326');
 
@@ -34,6 +35,9 @@ export function fence(W, pts, h = 1.8, { collide = true } = {}) {
 
 export function buildProps(W, scene, q, M) {
   const R = rng(77);
+  if (TOWN) monroeLights(W);
+  // road decks where streets cross the channel
+  if (TOWN) W.slab('flat', CREEK.x - CREEK.top - 0.2, -108.5 - 12, CREEK.x + CREEK.top + 0.2, -108.5 + 12, -0.5, 0.01, color('#6a6e73'));   // Monroe
   // ── creek: fences on both banks with gaps at the bridges and Monroe ──
   const gaps = [...BRIDGES.map((b) => [b.z - b.w / 2 - 0.2, b.z + b.w / 2 + 0.2]), [-120, -97], CREEK.culvert].sort((a, b) => a[0] - b[0]);
   for (const side of [-1, 1]) {
@@ -90,7 +94,7 @@ export function buildProps(W, scene, q, M) {
   stadium(W, R);
   diamonds(W);
   tennis(W);
-  meadow(scene, R, M);
+  if (TOWN) neighbourhood(scene, R, M); else meadow(scene, R, M);
 }
 
 function pool(W) {
@@ -220,6 +224,133 @@ function alongLine(pts, off, step, keep = () => true) {
 }
 
 
+// ── street lights along Monroe, on the campus side: pole, arm, cobra head ──
+function monroeLights(W) {
+  for (const { x, z, nx, nz } of alongLine(MONROE_PTS, -9.9, 42, (x, z) => x > -190 && x < 250)) {
+    const hx = x + nx * 2.7, hz = z + nz * 2.7, rot = Math.atan2(nx, nz);
+    W.cyl('flat', x, 0, z, 0.12, 0.09, 8.2, 8, color('#8d9399'));
+    W.rod('flat', [x, 8.0, z], [x + nx * 2.4, 8.3, z + nz * 2.4], 0.1, color('#8d9399'));
+    W.box('flat', hx, 8.25, hz, 0.45, 0.18, 0.9, color('#7d8389'), rot);
+    W.box('glow', hx, 8.15, hz, 0.34, 0.02, 0.7, color('#ffe2b0'), rot);
+    addCircle(x, z, 0.2);
+    LIGHTS.push([hx, hz, 8.2, 9]);
+  }
+}
+
+// ── the neighbourhood: every house OpenStreetMap has, and trees ──
+// A polygon (counter-clockwise from above) moved inward by d, corners mitred.
+function inset(P, d) {
+  const n = P.length, N = [];
+  for (let i = 0; i < n; i++) {
+    const [ax, az] = P[i], [bx, bz] = P[(i + 1) % n], l = Math.hypot(bx - ax, bz - az) || 1;
+    N.push([(bz - az) / l, -(bx - ax) / l]);      // inward normal
+  }
+  return P.map(([x, z], i) => {
+    const a = N[(i + n - 1) % n], b = N[i], k = Math.max(0.2, 1 + a[0] * b[0] + a[1] * b[1]);
+    return [x + ((a[0] + b[0]) / k) * d, z + ((a[1] + b[1]) / k) * d];
+  });
+}
+// How far a hipped roof can climb before its edges would cross: the largest
+// inset that keeps every edge pointing the same way and inside the walls.
+function hipDepth(P) {
+  const ok = (d) => {
+    const Q = inset(P, d);
+    for (let i = 0; i < P.length; i++) {
+      const j = (i + 1) % P.length;
+      if ((Q[j][0] - Q[i][0]) * (P[j][0] - P[i][0]) + (Q[j][1] - Q[i][1]) * (P[j][1] - P[i][1]) < -1e-6) return false;
+      if (!inPoly(Q[i][0], Q[i][1], P)) return false;
+    }
+    return true;
+  };
+  let lo = 0, hi = 9;
+  for (let k = 0; k < 16; k++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
+  return lo;
+}
+function hull(P) {
+  const pts = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of pts) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (const p of pts.reverse()) { while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+
+const HOUSE_WALLS = ['#efe6d6', '#e8dcc6', '#dfe3e6', '#f1ecde', '#e4d3bc', '#d9dfd7', '#e9e1cf', '#d7d0c4'].map(color);
+const HOUSE_ROOFS = ['#6f6c69', '#7a7f86', '#5f625f', '#8e5a45', '#9b6b4f', '#b46a4c', '#6d6a66', '#846f5c'].map(color);
+const H_LIT = color('#ffffff'), H_DARK = color('#b9bec8');
+
+function house(W, R, levels, flat) {
+  const pts = [];
+  for (let i = 0; i < flat.length; i += 2) pts.push([flat[i], flat[i + 1]]);
+  const P = ensureCCW(pts);
+  const wall = HOUSE_WALLS[Math.floor(R() * HOUSE_WALLS.length)], roofCol = HOUSE_ROOFS[Math.floor(R() * HOUSE_ROOFS.length)];
+  const H = 2.9 * levels + 0.3;
+  W.prism('stucco', P, 0, H, wall, { top: false });
+  // windows: a few panes on every wall long enough, some lit
+  for (let i = 0; i < P.length; i++) {
+    const [ax, az] = P[i], [bx, bz] = P[(i + 1) % P.length], len = Math.hypot(bx - ax, bz - az);
+    if (len < 4) continue;
+    const ux = (bx - ax) / len, uz = (bz - az) / len, ox = uz * 0.04, oz = -ux * 0.04;   // just proud of the wall
+    const count = Math.floor(len / 4.5);
+    for (let f = 0; f < levels; f++) {
+      for (let k = 0; k < count; k++) {
+        if (R() < 0.3) continue;
+        const t = (len * (k + 0.5)) / count, w = 0.7, y0 = 1.0 + f * 2.9, y1 = y0 + 1.25;
+        const x0 = ax + ux * (t - w) + ox, z0 = az + uz * (t - w) + oz, x1 = ax + ux * (t + w) + ox, z1 = az + uz * (t + w) + oz;
+        W.quad('glass', [x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0], R() < 0.45 ? H_LIT : H_DARK, 'auto');
+      }
+    }
+  }
+  // hipped roof: eaves 0.35 m out, sides climbing at ~27° to the ridge
+  const O = inset(P, -0.35), d = hipDepth(P), Q = inset(P, d * 0.999), top = H + Math.min(d * 0.5, 3.2) + 0.18;
+  for (let i = 0; i < P.length; i++) {
+    const j = (i + 1) % P.length;
+    W.quad('flat', [O[i][0], H, O[i][1]], [O[j][0], H, O[j][1]], [Q[j][0], top, Q[j][1]], [Q[i][0], top, Q[i][1]], roofCol, 'auto');
+  }
+  W.cap('flat', Q, top, roofCol, true);                // a flat crown where the hips can't meet
+  addPoly(ensureCCW(hull(P)), H, H + 0.1);             // solid; you can climb onto its roof
+}
+
+function neighbourhood(scene, R, M) {
+  // the houses go in one batch per material: they ring the whole world, so
+  // chunking them would only multiply draw calls
+  const HW = new World({ chunk: 1e5 });
+  const homes = OSM_HOUSES.map(([levels, flat]) => {
+    house(HW, R, levels, flat);
+    const xs = flat.filter((_, i) => i % 2 === 0), zs = flat.filter((_, i) => i % 2 === 1);
+    return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
+  });
+  const hg = new THREE.Group();
+  HW.build(M, hg);
+  hg.children.forEach((m) => { if (m.name.startsWith('foliage')) shuffleSprays(m.geometry); });
+  scene.add(hg);
+  queueFloors(hg.children, 0.8);                       // (their roofs slope)
+
+  // trees: along the streets, then scattered through the yards
+  const trees = [];
+  const clear = (x, z, pad) => {
+    if (x < WORLD.x0 + 3 || x > WORLD.x1 - 3 || z < WORLD.z0 + 3 || z > WORLD.z1 - 3) return false;
+    if (inPoly(x, z, CAMPUS)) return false;
+    if (distToLine(x, z, CREEK.pts) < creekAt(z).top + 3) return false;
+    for (const s of STREETS) if (distToLine(x, z, s.pts) < s.w / 2 + 1.2 + pad) return false;
+    for (const h of homes) if (x > h.x0 - pad - 1 && x < h.x1 + pad + 1 && z > h.z0 - pad - 1 && z < h.z1 + pad + 1) return false;
+    for (const t of trees) if (Math.hypot(t.x - x, t.z - z) < 5) return false;
+    return true;
+  };
+  for (const s of STREETS) {
+    for (const off of [-(s.w / 2 + 2.2), s.w / 2 + 2.2]) {
+      for (const p of alongLine(s.pts, off, 13)) if (R() < 0.55 && clear(p.x, p.z, 0)) trees.push({ x: p.x, z: p.z, s: 0.7 + R() * 0.6 });
+    }
+  }
+  for (let i = 0; i < 2500; i++) {
+    const x = WORLD.x0 + R() * (WORLD.x1 - WORLD.x0), z = WORLD.z0 + R() * (WORLD.z1 - WORLD.z0);
+    if (clear(x, z, 1.5)) trees.push({ x, z, s: 0.7 + R() * 0.8 });
+  }
+
+  const mat = () => gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON }));
+  plant(scene, trees, R, M);
+}
+
 // ── the island's meadow: where the neighbourhood was, groves of trees in the grass ──
 function meadow(scene, R, M) {
   const trees = [];
@@ -245,6 +376,11 @@ function meadow(scene, R, M) {
     const x = x0 + R() * (x1 - x0), z = z0 + R() * (z1 - z0);
     if (R() < 0.15 && ok(x, z)) trees.push({ x, z, s: 0.7 + R() * 0.6 });
   }
+  plant(scene, trees, R, M);
+}
+
+// Trees by the hundred, instanced.
+function plant(scene, trees, R, M) {
   const mat = () => gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON }));
   const m = new THREE.Matrix4(), qn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   // by the patch, so what's behind you isn't drawn
@@ -279,28 +415,21 @@ function bareCrown() {
   return g;
 }
 
-// One reusable crown for the meadow's trees: a solid core wrapped in leaf cards.
+// One reusable crown for the meadow's trees: clumps of leaf sprays.
 export function crownGeometry(R) {
   const W = new World();
   if (WINTER) return bareCrown();
-  cards(W, 0, 0, 0, 1, 0.85, 1, new THREE.Color(1, 1, 1), R, 70, 0.9);
-  cards(W, 0, 0, 0, 0.98, 0.84, 0.98, new THREE.Color(1, 1, 1), R, 70, 0.62);
-  const b = [...W.buckets.values()][0];
-  const P = [...b.p], N = [...b.n], U = [...b.u], C = [...b.c];
-  // the heart: lobes of shade, darker underneath, so what shows between the leaves is foliage and not a ball
-  const lobe = (x, y, z, r, k, det) => {
-    const core = new THREE.IcosahedronGeometry(r, det), cp = core.attributes.position.array, cn = core.attributes.normal.array;
-    for (let i = 0; i < cp.length; i += 3) {
-      const c = k * (0.8 + 0.3 * cn[i + 1]);
-      P.push(x + cp[i], y + cp[i + 1] * 0.85, z + cp[i + 2]); N.push(cn[i], cn[i + 1], cn[i + 2]); U.push(...SOLID_UV); C.push(c, c, c);
-    }
-  };
-  lobe(0, 0, 0, 0.6, 0.5, 1);
-  for (let i = 0; i < 7; i++) { const u = 1 - (2 * (i + 0.5)) / 7, q = Math.sqrt(1 - u * u), a = i * 2.4; lobe(Math.cos(a) * q * 0.46, u * 0.4, Math.sin(a) * q * 0.46, 0.32 + ((i * 0.37) % 1) * 0.1, 0.56, 1); }
+  // clumps of leaves, uneven all round, with gaps between them (the same idea as nature.js crown(), in one shape)
+  const about = [0, -0.1, 0, 1, 0.85], tint = new THREE.Color();
+  for (let i = 0; i < 9; i++) {
+    const u = i ? 0.8 - 1.5 * (i + 0.5) / 9 : 0.95, q = Math.sqrt(Math.max(0, 1 - u * u)), a = i * 2.4 + R() * 0.8, k = 0.5 + R() * 0.12, s = 0.44 + R() * 0.14;
+    cards(W, Math.cos(a) * q * k, u * 0.5, Math.sin(a) * q * k, s, s * 0.85, s, tint.setScalar(0.88 + R() * 0.24), R, 20, 0.46, { about });
+  }
+  const { p: P, n: N, u: U, c: C } = [...W.buckets.values()][0];
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-  return g;
+  return shuffleSprays(g);
 }

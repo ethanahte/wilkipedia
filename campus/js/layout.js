@@ -395,9 +395,15 @@ function roundAround(P, n = 72) {
   });
 }
 export const ISLAND_C = { x: 0, z: 0 };   // its middle (the points go round it, evenly by angle)
-export const ISLAND = roundAround(CAMPUS);
-// The painted ground's extent: the island's bounds, with a little to spare.
-export const WORLD = {
+// TOWN: the ordinary 3D map (no ?hero). The same campus, but standing in its neighbourhood (houses, streets) on a square
+// slab, like a diorama, where the home page has the island. Everything else is one code for both (Ethan 2026-12-24).
+export const TOWN = !new URLSearchParams(location.search).has('hero');
+const SLAB = { x0: -215, z0: -150, x1: 365, z1: 305 };
+// the outline of the land you can walk on, whichever it is
+export const ISLAND = TOWN ? rect(SLAB.x0, SLAB.z0, SLAB.x1, SLAB.z1) : roundAround(CAMPUS);
+if (TOWN) { ISLAND_C.x = (SLAB.x0 + SLAB.x1) / 2; ISLAND_C.z = (SLAB.z0 + SLAB.z1) / 2; }
+// The painted ground's extent: the slab, or the island's bounds with a little to spare.
+export const WORLD = TOWN ? SLAB : {
   x0: Math.floor(Math.min(...ISLAND.map((p) => p[0])) - 6), z0: Math.floor(Math.min(...ISLAND.map((p) => p[1])) - 6),
   x1: Math.ceil(Math.max(...ISLAND.map((p) => p[0])) + 6), z1: Math.ceil(Math.max(...ISLAND.map((p) => p[1])) + 6),
 };

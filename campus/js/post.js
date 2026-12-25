@@ -28,6 +28,7 @@ const COMPOSITE = `
 precision highp float;
 uniform sampler2D tColor, tND, tBloom, tRays, tSoft;
 uniform vec2 texel;
+uniform vec3 mist;
 uniform float ink, inkW, bloomK, useBloom, farFade, wet, night, raysK, hazeK, tiltK, focusZ, pixel, hazeFrom, vig;
 
 uniform vec3 fogCol;
@@ -114,8 +115,8 @@ void main(){
     float tb = smoothstep(0.06, 0.26, abs(dz - focusZ) / max(focusZ, 1.0)) * tiltK;
     col = mix(col, texture2D(tSoft, vUv).rgb, tb);
   }
-  // the island's rock fades into the mist only toward its tip (by day; it used to be a slab whose
-  // sides dissolved right under the ground)
+  // by day the ground's underside fades into the mist: the island's rock only toward its tip, the ordinary map's
+  // slab right under the ground (mist: from, to, how much)
   if (ink > 0.0 && night < 0.5) {
     float dz = abs(texture2D(tND, vUv).a);
     if (dz < 3000.0) {
@@ -123,7 +124,7 @@ void main(){
       // (the stored depth is half-float: ~1 part in 1000, so leave that much slack
       // below the ground or distant ground would flicker into the mist)
       float slack = dz * 0.0025;
-      col = mix(col, fogCol, smoothstep(-70.0 - slack, -230.0 - slack, wy) * 0.6);
+      col = mix(col, fogCol, smoothstep(mist.x - slack, mist.y - slack, wy) * mist.z);
     }
   }
   if (useBloom > 0.5) col += texture2D(tBloom, vUv).rgb * bloomK;
@@ -200,6 +201,7 @@ export class Post {
     this.scene = new THREE.Scene(); this.scene.add(this.tri);
     const mk = (frag, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false });
     this.comp = mk(COMPOSITE, {
+      mist: { value: new THREE.Vector3(-70, -230, 0.6) },
       tColor: { value: null }, tND: { value: null }, tBloom: { value: null }, texel: { value: new THREE.Vector2() },
       ink: { value: 1 }, inkW: { value: 1 }, bloomK: { value: 0.45 }, useBloom: { value: 1 }, farFade: { value: 420 },
       wet: { value: 0 }, night: { value: 0 }, proj: { value: new THREE.Matrix4() }, projInv: { value: new THREE.Matrix4() },
@@ -314,6 +316,7 @@ export class Post {
     // tilt-shift: a blurred quarter-size copy of the picture to fade into
     u.tiltK.value = this.inkOn && !this.pixel && !this.capture ? (env.tilt || 0) * (env.night ? 0.6 : 1) : 0;
     u.focusZ.value = env.focus || 1000;
+    if (env.mist) u.mist.value.fromArray(env.mist);
     u.hazeFrom.value = env.hazeFrom || 0;
     if (u.tiltK.value > 0.01) {
       this.bright.uniforms.tColor.value = this.gbuf.textures[0];

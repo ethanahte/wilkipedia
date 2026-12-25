@@ -41,6 +41,26 @@ function edges(poly) {
 }
 export { edges as wallEdges };
 
+// ── where one building meets another ──
+// A kit spaces its windows evenly along a wall, and knows nothing about what stands against it. While a kit is
+// drawing (KIT), anything that would land on a stretch another building covers, or be cut by its roofline, is left
+// out: no window ends up inside a wall, or half sunk behind the library's roof (Ethan 2026-12-24).
+let KIT = null;
+function inP(x, z, P) {
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < ((P[j][0] - P[i][0]) * (z - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) c = !c;
+  return c;
+}
+function meets(e, t, y0, w) {          // y0: its foot
+  if (!KIT) return false;
+  for (const o of BUILDINGS) {
+    if (o === KIT || o.h + 0.35 < y0) continue;
+    for (const s of [-w / 2 - 0.2, -w / 4, 0, w / 4, w / 2 + 0.2]) for (const off of [0.12, 0.6])
+      if (inP(e.ax + e.dx * (t + s) + e.nx * off, e.az + e.dz * (t + s) + e.nz * off, o.poly)) return true;
+  }
+  return false;
+}
+
 // Put something on a wall: t metres along it, y up, `off` metres out from the face.
 function onWall(W, e, t, y, off, fn) {
   W.with(e.ax + e.dx * t + e.nx * off, y, e.az + e.dz * t + e.nz * off, e.rot, fn);
@@ -55,6 +75,7 @@ const pane = () => (WR() < 0.6 ? LIT : DARK);
 
 // A window: dark frame box and a glass pane just in front of it. (x,y) = centre.
 function windowAt(W, e, t, y, w, h, { frame = C.frame, depth = 0.12 } = {}) {
+  if (meets(e, t, y - h / 2, w)) return;
   onWall(W, e, t, y, 0.03, () => {
     W.box('flat', 0, 0, 0, w + 0.16, h + 0.16, depth, frame);
     W.quad('glass', [-w / 2, -h / 2, depth / 2 + 0.01], [w / 2, -h / 2, depth / 2 + 0.01], [w / 2, h / 2, depth / 2 + 0.01], [-w / 2, h / 2, depth / 2 + 0.01], pane(),
@@ -66,6 +87,7 @@ function windowAt(W, e, t, y, w, h, { frame = C.frame, depth = 0.12 } = {}) {
 }
 
 function doorAt(W, e, t, w, h, col, { glass = false, frameCol = C.frame, single = false, plain = false } = {}) {
+  if (meets(e, t, 0, w)) return;
   onWall(W, e, t, h / 2, 0.02, () => {
     W.box('flat', 0, 0, 0, w + 0.2, h + 0.1, 0.1, frameCol);
     if (glass) {
@@ -82,6 +104,7 @@ function doorAt(W, e, t, w, h, col, { glass = false, frameCol = C.frame, single 
 }
 
 function louverAt(W, e, t, y, w, h) {
+  if (meets(e, t, y - h / 2, w)) return;
   onWall(W, e, t, y, 0.02, () => {
     W.box('flat', 0, 0, 0, w + 0.14, h + 0.14, 0.1, C.frame);
     W.box('louver', 0, 0, 0.06, w, h, 0.04, C.louver);
@@ -142,7 +165,7 @@ const KITS = {
     for (const { i, t } of bs) {
       if (i % 3 === 0) {
         // pilaster: tan, proud of the wall, rising past the parapet
-        if (!atDoors(t - 2.0, 2.9) && !own(t - 2.0, 0.85)) onWall(W, e, t - 2.0, 0, 0.22, () => W.box('stucco', 0, (h + 0.7) / 2, 0, 1.7, h + 0.7, 0.45, C.tan));
+        if (!atDoors(t - 2.0, 2.9) && !own(t - 2.0, 0.85) && !meets(e, t - 2.0, 0, 1.7)) onWall(W, e, t - 2.0, 0, 0.22, () => W.box('stucco', 0, (h + 0.7) / 2, 0, 1.7, h + 0.7, 0.45, C.tan));
         continue;
       }
       if (i % 3 === 2 && R() < 0.55) { if (!atDoors(t, 2.6) && !own(t, 0.7)) louverAt(W, e, t, h / 2 - 0.2, 1.25, h - 2.6); continue; }
@@ -418,6 +441,7 @@ const serviceDoor = (W, e, t) => doorAt(W, e, t, 0.9, 2.2, color('#e8dcc2'), { f
 function rBlock(W, h, z0, z1, kind, { louvers = [], door = false, sides = [] } = {}) {
   const front = rWall(RF, z0, RF, z1, -1, 0), [a, b] = span(front, [RF, z0], [RF, z1]);
   const sideFaces = sides.map((z) => rWall(RF, z, RQ, z, 0, z === z0 ? -1 : 1));
+  addBox(RF, Math.min(z0, z1), RQ, Math.max(z0, z1), h);
   if (kind === 'grey') {
     W.slab('stucco', RF, z0, RQ, z1, 0, h - 0.7, RC.tower);
     W.slab('stucco', RF, z0, RQ, z1, h - 0.7, h + 0.08, RC.wall);
@@ -958,7 +982,7 @@ export function buildBuildings(W) {
     const wall = WALL[b.style] || C.cream;
     const roofY = b.h - 0.5;
     if (b.style !== 'portable') addPoly(b.poly, b.style === 'theatre-lobby' ? b.h : roofY, b.h + 0.1);   // solid, and its roof can be climbed onto
-    if (b.style === 'theatre-lobby') { lobbyGlass(W, b); continue; }
+    if (b.style === 'theatre-lobby') { KIT = b; lobbyGlass(W, b); KIT = null; continue; }
     if (b.style === 'portable') continue;           // portables.js
     W.prism('stucco', b.poly, 0, roofY, wall, { top: true, topMat: 'roof', topCol: C.roof });
     // no parapet on a wall shared with a neighbour at least as tall: it would be
@@ -968,7 +992,7 @@ export function buildBuildings(W) {
     else if (b.barrel) barrels(W, b, roofY);
     else if (b.style !== 'r' && b.style !== 'yard' && b.style !== 'bentry') rooftop(W, b, R, roofY);
     const kit = KITS[b.style] || KITS.plain;
-    for (const e of edges(b.poly)) kit(W, b, e, R);
+    KIT = b; for (const e of edges(b.poly)) kit(W, b, e, R); KIT = null;
     if (b.style === 'r') buildR(W, b);
     if (b.id === 'CAF') cafFront(W);
     if (b.id === 'B-entry') bEntry(W);
@@ -1069,6 +1093,7 @@ function lobbyGlass(W, b) {
   W.slab('flat', x0 + 0.2, z0 + 0.2, x1 - 0.2, z1 - 0.2, 0, h - 0.6, color('#33424d'));
   for (const e of edges(b.poly)) {
     for (let t = 1.2; t < e.len - 0.6; t += 2.4) {
+      if (meets(e, t, 0.1, 2.0)) continue;                      // (no glass where the lobby stands against the theatre)
       onWall(W, e, t, (h - 0.6) / 2, -0.15, () => W.quad('glass', [-1.15, -(h - 0.6) / 2, 0], [1.15, -(h - 0.6) / 2, 0], [1.15, (h - 0.6) / 2, 0], [-1.15, (h - 0.6) / 2, 0], LIT,
         [[0, 0], [2.3, 0], [2.3, h], [0, h]]));
       onWall(W, e, t + 1.2, (h - 0.6) / 2, -0.1, () => W.box('flat', 0, 0, 0, 0.1, h - 0.6, 0.12, C.dark));

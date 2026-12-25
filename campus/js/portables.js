@@ -380,10 +380,10 @@ function hedge(W, ax, az, bx, bz, R, { h = 1.05, d = 0.95 } = {}) {
     const run = Math.min(L - t, 2.5 + R() * 3);
     const cx = ax + ux * (t + run / 2), cz = az + uz * (t + run / 2);
     const rx = along ? run / 2 : d / 2, rz = along ? d / 2 : run / 2;
-    W.slab('flat', cx - rx + 0.08, cz - rz + 0.08, cx + rx - 0.08, cz + rz - 0.08, 0, h - 0.1, C.hedgeCore);
+    W.slab('flat', cx - rx + 0.14, cz - rz + 0.14, cx + rx - 0.14, cz + rz - 0.14, 0, h - 0.16, C.hedgeCore);
     for (let k = 0.45; k < run; k += 0.9) {
       const px = ax + ux * (t + k), pz = az + uz * (t + k);
-      cards(W, px, h * 0.55, pz, along ? 0.55 : d / 2, h * 0.5, along ? d / 2 : 0.55, G.dark[Math.floor(R() * 3)], R, 22, 0.8);
+      cards(W, px, h * 0.55, pz, along ? 0.55 : d / 2, h * 0.5, along ? d / 2 : 0.55, G.dark[Math.floor(R() * 3)], R, 34, 0.42);
     }
     t += run + (R() < 0.3 ? 0.35 : 0.08);
   }

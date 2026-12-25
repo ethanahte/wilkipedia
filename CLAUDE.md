@@ -1154,9 +1154,8 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     fall through tree crowns, past roofs and between clouds, plus warm haze on
     the sun's side. At night `makeLightCones` (life.js) hangs a soft additive
     cone under every entry in lights.js, stronger in rain.
-  - Foliage = a darker solid core + many alpha-tested "leaf cards" (atlas in
-    `T.leaves`: leaves | needles | solid) with normals pointing out from the
-    crown centre (`cards()` in nature.js). Foliage buckets get a
+  - Foliage = leaf sprays (atlas in `T.leaves`: a leafy twig | needles | solid) with normals pointing out from their clump
+    and the whole crown (`cards()` in nature.js). Foliage buckets get a
     customDepthMaterial so shadows are dappled. No people on campus (owner's call).
   - Static geometry is written into per-material, per-80 m-chunk buckets
     (`geo.js` World) and merged. The houses go in one unchunked World
@@ -1174,10 +1173,10 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     groves of instanced trees (props.js `meadow`). `clipToIsland()` patches three.js's clipping shader chunks before
     anything compiles, so every built-in material (shadow passes too) discards what lies outside ISLAND above y −6;
     `NO_ISLAND_CLIP` exempts a material (on `?hero` only). **The island and particles are for the home page only** (Ethan 2026-12-12: "for the normal
-    map view, don't make it particle"): the ordinary 3D map (no `?hero`) is the campus exactly as it was before the
-    island (Ethan: "like the very, very beginning"): a frozen copy of the code at b71387813 in `campus/js/classic/`
-    (houses, streets, the slab), which campus/index.html loads unless `?hero` is set (build.py adds it to the import map).
-    Fix the ordinary map in js/classic; js/ is the home page's island. (`buildFlat`/`buildSolidIsland` there are unused.)
+    map view, don't make it particle"): the ordinary 3D map (no `?hero`) keeps its houses, streets and square slab
+    (`TOWN` in layout.js; `neighbourhood()`, `plinth()`). **Both run the same code** in `campus/js/` (Ethan 2026-12-24:
+    "正常的 map 也要跟进啊"; the frozen copy in `js/classic/` is gone), so seasons, collision, water, plants and movement
+    are always the same in both. Don't fork it again; branch on `TOWN` only for what surrounds the campus.
     On `?hero`, `buildIsland()` (island.js) makes the island's body out of
     PARTICLES (Ethan 2026-12-12: "粒子效果… 几万个粒子组成的"; he rejected copying his reference pictures and any drawn
     lines; then "more 实… the inside also"): ~150k points, a third filling the inside, a grass-green edge; the underside is an upside-down mountain
@@ -1224,7 +1223,7 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     `LIGHTS` adds a knot of bright grains at the fitting and a soft pool on the ground under it, which exist only at
     night (glow 2 + k). By day nothing changes. The rest of the island is a touch darker at night so the lights read.
   - **Four seasons** (`campus/js/season.js`, Ethan 2026-12-24: "make four seasons and change according to actually
-    season"). `?hero` only (the island and the campus you land in from it); the ordinary map (`js/classic`) has none.
+    season"). Both maps.
     `SEASON` is read once at boot from the date in Santa Clara, changing on the equinoxes and solstices (Mar 20, Jun 21,
     Sep 22, Dec 21); `campus/?hero=day&still&season=winter` previews one. Spring: blossom, wildflowers, petals.
     Summer: the original look, plus fireflies at night. Autumn: turned trees, dry grass, leaves blowing off the edge.
@@ -1235,21 +1234,20 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     New broad-leaved trees must go through `treeCols`; new random draws must not depend on the season (positions would
     shift). The Settings tile's still (`pv-island-*`) shows summer. Phones' line drawing has no seasons.
   - **Free roam and real water** (Ethan 2026-12-24: "like the early gta, not style… you cant go into the creek… the river
-    and the waterfall is just a 贴图"). `?hero` only; `js/classic` is untouched. You can go anywhere on foot: `collide.js` gives every
+    and the waterfall is just a 贴图"). Both maps. You can go anywhere on foot: `collide.js` gives every
     collider a `top` (and `edge`, the height to climb; `foot` when you can pass under it, like a bridge railing), and
     floors are indexed from the merged meshes a few per frame (`queueFloors` / `indexFloors`), so roofs and canopies can be stood on.
     Buildings are solid (no interiors yet). Space climbs whatever is in front of you, else jumps (on touch, keep pushing).
     The creek is waded, its culvert is a tunnel you can walk through, the pool is swum. Walking off the rim falls, then
     puts you back at the last safe spot. New solid things need a collider with a real `top`, never a "wall" to keep
     people out.
-  - **Feel and solidity** (Ethan 2026-12-24: the fly-up fog was "生硬", the jump "怪怪的", things looked thin, "太像贴图"). `?hero` only.
+  - **Feel and solidity** (Ethan 2026-12-24: the fly-up fog was "生硬", the jump "怪怪的", things looked thin, "太像贴图"). Both maps.
     - `controls.air` (0 on foot, 1 flying, eased between both ways) drives the fog, tilt blur, haze, shadow box and clouds
       (which thin out by dither, `uFade`). Never switch any of these on `mode === 'fly'`: that was the jump he saw.
     - Movement has weight: speed builds up and dies down, momentum in the air, a jump of ~1 m (a tap is a hop), a press just
       before landing or just after an edge still counts, low things are vaulted in one swing. The camera bobs, dips on
       landing and widens at a run (`_eye`); off with reduced motion. Physics runs in steps of 1/60 s (`_tick`).
-    - Plants have bodies: V-folded blades, lobed hearts behind the leaves (`heart`, `shrub`, `crownGeometry`), never a single
-      smooth ball. Shrubs are solid (hop over, not climb); flax and grasses only slow you (`addBrush`). Extra leaves use `own(x, z)`,
+    - Plants have bodies: V-folded blades, and leaf sprays on limbs (below). Shrubs are solid (hop over, not climb); flax and grasses only slow you (`addBrush`). Extra leaves use `own(x, z)`,
       a random stream of their own, so later plants don't move. Tables, chairs and benches are built of parts with their own
       colliders at their real heights.
     - `lawn.js`: short, even 3D grass round your feet, coloured by the painted ground under it. Not clumps (his earlier rule
@@ -1261,6 +1259,16 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
       the rim; `SPOUT_CUT` in island.js cuts the rim's grass and rock out of the channel. The home page's particles still
       sample a flat strip (`creek-swatch` in ground.js), removed after sampling. The creek and falls sound with the Sound toggle.
     - Check after moving things: from random spots, walking 8 ways should always get you out (2,500 spots, 0 stuck on 2026-12-24).
+  - **Everything drawn solid is solid** (Ethan 2026-12-24: "像 GTA 一样… 真实的碰撞体积"). `collide.js` reads every upright face
+    of the merged meshes (`addWall`) and makes a wall of any that no hand-made collider covers, plus undersides
+    (`ceilingAt`: a jump stops at a canopy). So new geometry needs no collider unless it should behave specially. Foliage and
+    decals don't block.
+  - **Joins**: `meets()` in buildings.js leaves out any kit window, door or louver that would land where another building
+    stands or be cut by its roofline (B over the library). Hand-placed ones must check for themselves.
+  - **Plants have no ball inside** (Ethan, same day: a sphere with leaf stickers looked terrible). `crown()` = clumps of leaf sprays
+    (`cards()`, each a folded twig standing by its foot) on real `limb()`s, uneven, with gaps. Never put a `blob` in a crown.
+    `shuffleSprays` lets Medium and Low draw 75% / 50% of the leaves (`LEAVES` in main.js); High is about twice Medium's cost.
+    The quad's umbrellas are one curved cloth with an underside, a hem and ribs (`umbrella()` in quad.js), not stacked cones.
   - **Hero performance** (Ethan 2026-12-13: slow on Chromebooks; "优化… not get rid of any features"). Nothing is
     removed. While the camera sees only the particles (`lean` in post.render: layer mask 2), the composite skips the
     outlines, haze, mist and sunbeam passes: measured by day and night from all round, they change no pixel there.

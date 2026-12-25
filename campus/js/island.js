@@ -12,7 +12,7 @@
 // shows. Materials that must not be cut set the define NO_ISLAND_CLIP.
 
 import * as THREE from 'three';
-import { ISLAND, ISLAND_C, CREEK, FIELDS } from './layout.js';
+import { ISLAND, ISLAND_C, CREEK, FIELDS, TOWN } from './layout.js';
 import { rng, World } from './geo.js';
 import { cards } from './nature.js';
 import { crownGeometry } from './props.js';
@@ -25,6 +25,7 @@ export { ISLAND };
 
 // Patch the shader chunks before any material compiles: the world position of each
 // vertex goes to the fragment shader, which drops anything outside the island.
+// (The ordinary map has no rim to clip to: there it only cuts the pool out of the ground, and the creek out of the slab.)
 export function clipToIsland() {
   const C = THREE.ShaderChunk;
   const pts = ISLAND.map(([x, z]) => `vec2(${x.toFixed(1)}, ${z.toFixed(1)})`).join(', ');
@@ -53,7 +54,7 @@ bool onIsland(vec2 p) {
   return c;
 }
 `;
-  C.clipping_planes_fragment += '\n#ifdef SPOUT_CUT\nif (inSpout(vIslandW)) discard;\n#endif\n#ifndef NO_ISLAND_CLIP\nif (vIslandW.y > -6.0 && !onIsland(vIslandW.xz)) discard;\nif (abs(vIslandW.y) < 0.012 && inPool(vIslandW.xz)) discard;\n#endif\n';
+  C.clipping_planes_fragment += '\n#ifdef SPOUT_CUT\nif (inSpout(vIslandW)) discard;\n#endif\n#ifndef NO_ISLAND_CLIP\n' + (TOWN ? '' : 'if (vIslandW.y > -6.0 && !onIsland(vIslandW.xz)) discard;\n') + 'if (abs(vIslandW.y) < 0.012 && inPool(vIslandW.xz)) discard;\n#endif\n';
 }
 
 const unclipped = (m, opts = { paint: false }) => { m.defines = { ...(m.defines || {}), NO_ISLAND_CLIP: '', SPOUT_CUT: '' }; return gbuffer(m, opts); };
@@ -546,19 +547,6 @@ export function heroPoints(scene, budget = 460000) {
   const pts = cloud(scene, P, C, S, mat, [1], G);
   pts.userData.noHero = true;
   return { pts, mat, count: P.length / 3 };
-}
-
-
-// ── The ordinary 3D map (Ethan 2026-12-12: "no island, just a flat surface"): the painted ground carries on as a flat
-// meadow out to the haze. Particles and the island are for the home page only.
-export function buildFlat(scene) {
-  const g = new THREE.PlaneGeometry(12000, 12000);
-  g.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(g, groundDetail(gbuffer(new THREE.MeshToonMaterial({ color: '#b3c38f', gradientMap: TOON }), { detail: false })));
-  m.position.set(ISLAND_C.x, -0.06, ISLAND_C.z);   // just under the painted ground
-  m.receiveShadow = true;
-  scene.add(m);
-  return { update() {} };
 }
 
 

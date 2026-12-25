@@ -12,7 +12,7 @@ import { color, offsetLine, clipLineZ, bankLine } from './geo.js';
 import { gbuffer, groundDetail, TOON, maxAniso } from './toon.js';
 import {
   WORLD, CAMPUS, LOTS, ROADS, BUILDINGS, FIELDS, TRACK, QUAD, STAGE,
-  LAWN_W, LAWN_E, lawnHeight, CEDAR, CREEK, LAWN_TREES,
+  LAWN_W, LAWN_E, lawnHeight, CEDAR, CREEK, LAWN_TREES, TOWN,
 } from './layout.js';
 import { treeSpots } from './quad.js';
 import { addHeight } from './collide.js';
@@ -156,6 +156,11 @@ export function buildGround(scene, q = 1) {
   g.fillStyle = '#b3c38f'; g.fillRect(0, 0, WW, WH);
   blotches(g, WW, WH, 1400, ['#a4b67f', '#c0cd9b', '#9fb27a', '#c9d2a6'], 3, 18);
   seasonMeadow(g, WW, WH, p.sx);
+  // streets (sidewalk first, asphalt over it)
+  const road = (pts, w, side = 2.5, center = false) => {
+    p.line(pts, w + side * 2, '#d8d4ca'); p.line(pts, w, '#676b70');
+    if (center) p.line(pts, 0.35, '#e8c341');
+  };
 
 
   // campus paving and planting
@@ -166,6 +171,8 @@ export function buildGround(scene, q = 1) {
   p.line(clipLineZ(CREEK.pts, WORLD.z0 - 20, c0), 30, '#b7ae80', { cap: 'butt' });
   p.line(clipLineZ(CREEK.pts, WORLD.z0 - 20, c0), 24, '#a9a574', { cap: 'butt' });
   p.line(clipLineZ(CREEK.pts, c1, WORLD.z1 + 20), CREEK.south.top * 2 + 3, '#a9a574', { cap: 'butt' });
+  // residential streets (after the creek's banks: south of the culvert they run right beside it)
+  if (TOWN) for (const s of STREETS) if (!s.center) road(s.pts, s.w, 1.6);
   // lawns and beds between buildings (from the satellite)
   p.rect(-176, -50, -160, 110, '#98b865');           // west edge by Calabazas
   p.rect(-93, -78, -88, 68, '#8fb35c');              // strip along B's west side
@@ -188,7 +195,13 @@ export function buildGround(scene, q = 1) {
   p.line([[108, -49.2], [205, -49.2]], 0.35, '#e3c43a', { cap: 'butt' });
   for (const x of [125, 150, 175]) arrow(p, x, -55, Math.PI, '#f4f4f0');
 
-  // (no streets: the campus is an island now, and the meadow round it is all grass)
+  if (TOWN) {
+    // Monroe, Calabazas, San Juan
+    for (const s of STREETS) if (s.center) road(s.pts, s.w, s.w > 16 ? 3 : 2.5, true);
+    // school crosswalk in front of the office (yellow ladder)
+    for (let i = 0; i < 9; i++) p.rect(-26 + (i % 2) * 0.1, -117.5 + i * 2, -18, -116.5 + i * 2, '#e8c341');
+    p.rect(-26, -117.5, -25.5, -99.5, '#e8c341'); p.rect(-18.5, -117.5, -18, -99.5, '#e8c341');
+  }   // (none on the home page's island: the meadow round it is all grass)
 
   fields(p);
 
@@ -232,6 +245,7 @@ export function buildGround(scene, q = 1) {
   seasonGround(sg, SW, SH, SW / (S.x1 - S.x0));
   MAPS.stadium = { tex: texFrom(sc), b: [S.x0, S.z0, S.x1, S.z1] };
   scene.add(plane(S.x0, S.z0, S.x1, S.z1, 0.02, MAPS.stadium.tex, [S.x0, S.z0, S.x1, S.z1]));
+  if (TOWN) plinth(scene);
 
   creek(scene);
   return { worldCanvas: wc };
@@ -456,3 +470,29 @@ function creek(scene) {
 
 // The whole world sits on a thick slab, like a model on a table: layered
 // earth sides and a dark underside, so from the air it reads as a diorama.
+
+// The slab the ordinary map stands on: its cut sides, open where the creek runs out (SPOUT_CUT, island.js).
+function plinth(scene) {
+  const { x0, z0, x1, z1 } = WORLD, D = 16;
+  const bands = [[0, 0.5, '#8a9a6a'], [0.5, 2.2, '#6d5a47'], [2.2, 7, '#5a4a3c'], [7, 11, '#4c3f35'], [11, D, '#3c332c']];
+  const pos = [], nor = [], col = [];
+  const c = new THREE.Color();
+  const quad = (a, b, cc, d, n) => { for (const v of [a, b, cc, a, cc, d]) { pos.push(...v); nor.push(...n); col.push(c.r, c.g, c.b); } };
+  for (const [ya, yb, hex] of bands) {
+    c.set(hex);
+    const y0 = -yb, y1 = -ya;
+    quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]);
+    quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]);
+    quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]);
+    quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]);
+  }
+  c.set('#2a2420');
+  quad([x0, -D, z0], [x1, -D, z0], [x1, -D, z1], [x0, -D, z1], [0, -1, 0]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const m = new THREE.Mesh(g, gbuffer(Object.assign(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }), { defines: { NO_ISLAND_CLIP: '', SPOUT_CUT: '' } }), { paint: false }));
+  m.frustumCulled = false;
+  scene.add(m);
+}
