@@ -163,7 +163,7 @@ export class World {
       for (let i = 0; i < S; i++) {
         const a = (i / S) * 6.28319, c = ((i + 1) / S) * 6.28319, n = [0, Math.cos(a), Math.sin(a)], q = [0, Math.cos(c), Math.sin(c)];
         const A = [-L / 2, n[1] * r, n[2] * r], C = [-L / 2, q[1] * r, q[2] * r], D = [L / 2, C[1], C[2]], E = [L / 2, A[1], A[2]];
-        pos.push(A, D, C, A, E, D); nor.push(n, q, q, n, n, q);
+        pos.push(A, C, D, A, D, E); nor.push(n, q, q, n, q, n);   // (wound to face outward)
       }
       this.tris(mat, pos, nor, null, col);
     });

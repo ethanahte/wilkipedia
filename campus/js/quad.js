@@ -238,6 +238,18 @@ const bent = (W, pts, t, col = black, closed = false) => {
   for (let i = 0; i < n; i++) for (let k = 0; k < S; k++) { const l = (k + 1) % S; for (const [p, d] of [P[i][k], P[i + 1][l], P[i][l], P[i][k], P[i + 1][k], P[i + 1][l]]) { pos.push(p); nor.push(d); } }
   W.tris('steel', pos, nor, null, col);
 };
+// A tube that runs straight and turns a tight right-angle bend at each inner point, as the tables' legs do (IMG_2334, 2339).
+const elbows = (W, pts, t, r = 0.075) => {
+  const v = pts.map((p) => new THREE.Vector3(...p)); let from = v[0];
+  for (let i = 1; i < v.length; i++) {
+    if (i === v.length - 1) { W.rod('steel', from.toArray(), v[i].toArray(), t, black); break; }
+    const u = v[i].clone().sub(v[i - 1]).normalize(), w = v[i + 1].clone().sub(v[i]).normalize();
+    const a = v[i].clone().addScaledVector(u, -r), c = a.clone().addScaledVector(w, r);
+    W.rod('steel', from.toArray(), a.toArray(), t, black);
+    const arc = [0, 1, 2, 3, 4].map((k) => { const q = (k / 4) * Math.PI / 2; return c.clone().addScaledVector(u, Math.sin(q) * r).addScaledVector(w, -Math.cos(q) * r).toArray(); });
+    bent(W, arc, t); from = new THREE.Vector3(...arc[4]);
+  }
+};
 // A mesh chair: one sheet of steel mesh bent from the seat's rolled front edge up into its back, held in a round tube
 // frame, on two bent legs. It faces -x; `w` along z.
 function chair(W, w, { arms = true, legs = true, seat = 0.45, d = 0.46, back = 0.46 } = {}) {
@@ -309,24 +321,27 @@ function umbrella(W, x, z) {
   W.cyl('steel', x, H + 0.165, z, 0.07, 0.04, 0.025, 12, dark); W.cyl('steel', x, H + 0.02, z, 0.05, 0.05, 0.12, 12, black, { bottom: true });
 }
 
-// The quad's tables (IMG_2334, 2339): a square of black steel mesh on a pedestal of bent tube, and round it four mesh
-// seats with backs, each carried on its own tube that swings out low from the pedestal and up under the seat.
+// The quad's tables (IMG_2334, 2339; Ethan): a square of black steel mesh, and on each side a BENCH for two with a back,
+// nearly as wide as the table. Two tubes carry each one: straight down from the seat, a right angle, along the ground,
+// a right angle, and straight up as the table's own legs.
+const BENCH = 1.02;
 export function umbrellaTable(W, x, z, R) {
   const rot = R() * Math.PI, y0 = lift(W), top = black.clone().multiplyScalar(1.7);
   W.with(x, 0, z, rot, () => {
     sheet(W, 0.755, 0, 1.08, 1.08, top, { r: 0.12 });
     for (const s of [-1, 1]) { W.rod('steel', [-0.5, 0.725, s * 0.2], [0.5, 0.725, s * 0.2], 0.035, black); W.rod('steel', [s * 0.2, 0.7, -0.5], [s * 0.2, 0.7, 0.5], 0.035, black); }
-    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) bent(W, [[sx * 0.2, 0.7, sz * 0.2], [sx * 0.19, 0.4, sz * 0.19], [sx * 0.22, 0.1, sz * 0.22], [sx * 0.34, 0.02, sz * 0.34]], 0.045);
-    bent(W, [[-0.19, 0.34, -0.19], [0.19, 0.34, -0.19], [0.19, 0.34, 0.19], [-0.19, 0.34, 0.19]], 0.034, black, true);
   });
   for (let i = 0; i < 4; i++) {
     const a = rot + (i * Math.PI) / 2, sx = x + Math.cos(a) * 1.02, sz = z + Math.sin(a) * 1.02;
     W.with(sx, 0, sz, -a, () => {
-      chair(W, 0.46, { arms: false, legs: false, d: 0.42 });
-      for (const s of [-1, 1]) bent(W, [[-0.84, 0.34, s * 0.12], [-0.6, 0.27, s * 0.13], [-0.34, 0.06, s * 0.14], [-0.02, 0.03, s * 0.15], [0.14, 0.12, s * 0.15], [0.13, 0.34, s * 0.15], [0.03, 0.43, s * 0.15]], 0.04);
-      W.box('steel', 0, 0.428, 0, 0.26, 0.012, 0.36, black);
+      chair(W, BENCH, { arms: false, legs: false, d: 0.42 });
+      for (const s of [-1, 1]) {
+        elbows(W, [[0.03, 0.43, s * 0.2], [0.03, 0.03, s * 0.2], [-0.7, 0.03, s * 0.2], [-0.7, 0.735, s * 0.2]], 0.05);
+        W.rod('steel', [-0.16, 0.428, s * 0.2], [0.17, 0.428, s * 0.2], 0.035, black);           // the bracket under the seat
+      }
+      W.rod('steel', [-0.7, 0.42, -0.2], [-0.7, 0.42, 0.2], 0.026, black); W.rod('steel', [-0.7, 0.42, 0], [-1.02, 0.42, 0], 0.018, black);   // braced to the umbrella's pole
     });
-    addOBB(sx, sz, 0.5, 0.52, -a, y0 + 0.475);                                            // each one its own thing to bump into, or climb on
+    addOBB(sx, sz, 0.5, BENCH + 0.04, -a, y0 + 0.475);                                            // each one its own thing to bump into, or climb on
   }
   umbrella(W, x, z);
   addOBB(x, z, 1.1, 1.1, rot, y0 + 0.77);

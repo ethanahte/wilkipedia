@@ -35,7 +35,7 @@ import { clipToIsland, buildIsland, buildSolidIsland, heroPoints, PT, WAKE } fro
 // and walking (layer 0), so once you're in there are no particles at all (Ethan)
 const both = (a, b) => ({ mats: a.mats, under: b.under, update(dt) { a.update(dt); b.update(dt); } });
 import { makeFlow } from './flow.js';
-import { SEASON, WINTER } from './season.js';
+import { SEASON, WINTER, seasonOf } from './season.js';
 import { BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS, ISLAND, ISLAND_C } from './layout.js';
 
 const ROOT = document.body.dataset.root || '../';
@@ -46,7 +46,11 @@ const hud = new Hud(document.body);
 // ?hero: the home page's background (Ethan 2026-12-12). No buttons, no keys, no zoom; a drag turns
 // the island, a click asks the page to fly in (the page answers with postMessage 'enter' / 'exit').
 const HERO = params.has('hero');
-if (HERO) document.body.classList.add('hero');
+// ?at=: where you stood when you picked another season (the campus is built for one season, so it loads again)
+const AT = params.get('at')?.split(',').map(Number);
+const BACK = AT?.length === 8 && AT.every(Number.isFinite) ? AT : null;
+if (params.has('at')) { const u = new URL(location.href); u.searchParams.delete('at'); history.replaceState(history.state, '', u); }
+if (HERO && !BACK) document.body.classList.add('hero');
 clipToIsland();
 
 function autoQuality() {
@@ -282,6 +286,16 @@ async function boot() {
   api.setTime = (t) => { env.night = t === 'night'; applyEnv(); saveEnv(); };
   api.setRain = (on) => { env.rain = !!on; applyEnv(); saveEnv(); };
   api.setStyle = (s) => { if ((s === 'pixel') !== (style === 'pixel')) toggleStyle(); };
+  api.setSeason = (s) => {
+    if (s === SEASON) return;
+    const u = new URL(location.href), o = controls.orbit, walk = controls.mode === 'walk';
+    if (s === seasonOf()) u.searchParams.delete('season'); else u.searchParams.set('season', s);   // (the real one needs no asking)
+    for (const k of ['room', 'view']) u.searchParams.delete(k);
+    const at = walk ? [1, controls.pos.x, controls.pos.z, controls.yaw, controls.pitch] : [0, o.tx, o.tz, o.dist, o.el];
+    u.searchParams.set('at', [...at, walk ? 0 : o.az, +env.night, +env.rain].map((v) => +v.toFixed(3)).join(','));
+    location.replace(u);
+  };
+  hud.setSeason(SEASON);
   api.setQuality = applyQuality;
   api.rooms = () => rooms.map((r) => r.id);
 
@@ -365,7 +379,7 @@ async function boot() {
   document.getElementById('h-jump').textContent = 'Jump, or climb what’s in front of you: a fence, a wall, a roof. You can wade in the creek and swim in the pool.';
   hud.bind({
     onFly: toggleFly, onMap: toggleMap, onQuality: (q) => applyQuality(q),
-    onStyle: (s) => api.setStyle(s), onTime: (t) => api.setTime(t), onRain: (on) => api.setRain(on),
+    onStyle: (s) => api.setStyle(s), onTime: (t) => api.setTime(t), onRain: (on) => api.setRain(on), onSeason: (s) => api.setSeason(s),
     onSfx: (on) => { sound.setSfx(on); hud.setSound(sound.prefs); }, onMusic: (on) => { sound.setMusic(on); hud.setSound(sound.prefs); },
     spots: SPOTS.map((s) => s[0]), onGo: (i) => goToSpot(i),
     onHelp: () => { document.getElementById('help').hidden = false; document.exitPointerLock?.(); },
@@ -575,7 +589,8 @@ async function boot() {
     hp = heroPoints(scene);
     dropSwatch();
     for (const o of [sky, clouds, birds]) o.traverse((c) => c.layers.enable(1));
-    camera.layers.set(1);
+    camera.layers.set(BACK ? 0 : 1);
+    if (BACK) hp.mat.uniforms.uSpread.value = 1;           // (already flown in)
     const tell = (wk) => { if (parent !== window) parent.postMessage({ wk }, location.origin); };
     let down = null;
     canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; if (controls.hero) tell('down'); });
@@ -647,7 +662,7 @@ async function boot() {
     // Smooth from the first frame (Ethan 2026-12-13: it hitched at the start): the points wait far off, out of sight,
     // while the first frames compile and upload everything; only once frames come steadily (8 in a row under 25 ms, or
     // after 4 s at most) is the frame shown and the gathering started, and a slow frame then slows it, never skips it.
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !/[?&]still\b/.test(location.search)) {
+    if (!BACK && !matchMedia('(prefers-reduced-motion: reduce)').matches && !/[?&]still\b/.test(location.search)) {
       PT.uBoom.value = 2.2;
       let calm = 0, go = false;
       const start = () => {
@@ -665,14 +680,22 @@ async function boot() {
   if (params.get('room')) goToRoom(params.get('room'));
   if (params.get('view') === 'walk' && !params.get('room')) { controls.mode = 'walk'; controls.autoRotate = false; hud.setMode('walk'); }
   if (params.get('room')) { controls.autoRotate = false; hud.setMode('walk'); }
+  if (BACK) {
+    const [walk, a, b, c, d, az, night, rain] = BACK;
+    env.night = !!night; env.rain = !!rain; controls.hero = false; controls.autoRotate = false;
+    if (walk) controls.setWalk(a, b, c, d); else Object.assign(controls.orbit, { tx: a, tz: b, dist: c, el: d, az });
+    controls.mode = walk ? 'walk' : 'fly'; hud.setMode(controls.mode);
+    if (HERO) { entered = true; applyQuality(autoQuality(), { save: false }); }
+  }
   applyStyle();
   applyEnv();
   frame(0.016);
   booted = true;
   hud.progress(1, 'Ready');
-  if (!HERO) wantPhotos();
+  if (!HERO || BACK) wantPhotos();
   hud.loaded();
   if (HERO) hero();
+  if (BACK) canvas.focus();
   document.addEventListener('pointerlockchange', () => { document.body.dataset.locked = document.pointerLockElement === canvas ? '1' : '0'; });
   if (controls.touch && !params.get('room')) hud.toast('Left thumb to walk, right thumb to look. Tap “Fly up” for the aerial view.', 6000);
   requestAnimationFrame(loop);

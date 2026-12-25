@@ -42,7 +42,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1322; col
 .tools button.primary:hover { border-color: #b08c00; }
 #btn-view[aria-expanded="true"] { border-color: var(--ink); }
 #btn-view svg { margin-right: 1px; }
-#vmenu { position: absolute; top: 48px; right: 0; width: 318px; background: var(--paper); border: 1px solid var(--rule); border-radius: 12px;
+#vmenu { position: absolute; top: 48px; right: 0; width: 350px; background: var(--paper); border: 1px solid var(--rule); border-radius: 12px;
   box-shadow: var(--shadow); padding: 12px 14px 14px; display: grid; gap: 11px; z-index: 30; }
 .vrow { display: grid; grid-template-columns: 78px 1fr; align-items: center; gap: 10px; }
 .vk { font: 600 12px var(--sans); color: var(--muted); display: flex; align-items: center; gap: 6px; }

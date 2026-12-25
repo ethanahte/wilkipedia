@@ -1665,6 +1665,7 @@ def build_campus():
     <button type="button" id="btn-help" aria-label="Controls">?</button>
     <div id="vmenu" role="dialog" aria-label="View settings" hidden>
       <div class="vrow"><span class="vk">Style <kbd>P</kbd></span><div class="seg" data-set="style"><button type="button" data-v="diorama">Diorama</button><button type="button" data-v="pixel">Pixel</button></div></div>
+      <div class="vrow"><span class="vk">Season</span><div class="seg" data-set="season"><button type="button" data-v="spring">Spring</button><button type="button" data-v="summer">Summer</button><button type="button" data-v="autumn">Autumn</button><button type="button" data-v="winter">Winter</button></div></div>
       <div class="vrow"><span class="vk">Time <kbd>N</kbd></span><div class="seg" data-set="time"><button type="button" data-v="day">Day</button><button type="button" data-v="night">Night</button></div></div>
       <div class="vrow"><span class="vk">Weather <kbd>R</kbd></span><div class="seg" data-set="rain"><button type="button" data-v="clear">Clear</button><button type="button" data-v="rain">Rain</button></div></div>
       <div class="vrow"><span class="vk">Sound</span><div class="seg" data-set="sfx"><button type="button" data-v="off">Off</button><button type="button" data-v="on" title="Rain and the sounds around you">On</button></div></div>

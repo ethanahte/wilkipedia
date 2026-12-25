@@ -1033,7 +1033,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
       plants.
     - A light-blue and a green picnic table sit at the bed's west edge, with
       grey cans (`CEDAR_PICNIC`, `CEDAR_CANS`).
-    - Black mesh round tables have four chairs with backs under dark-topped,
+    - Black mesh square tables have a bench for two with a back on each side (Ethan 2026-12-24: long benches, not single
+      chairs), each on two tubes that go straight down, turn a right angle, run along the ground and up as the table's legs
+      (`elbows()`, never a curved arm), under dark-topped,
       white-bottomed umbrellas (`umbrellaTable`, `CEDAR_TABLES`).
     - Quad lamps are black poles on concrete bases with a round head in a
       yoke. Each carries a banner on two arms, alternating CHARGER STRONG and
@@ -1225,7 +1227,10 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
   - **Four seasons** (`campus/js/season.js`, Ethan 2026-12-24: "make four seasons and change according to actually
     season"). Both maps.
     `SEASON` is read once at boot from the date in Santa Clara, changing on the equinoxes and solstices (Mar 20, Jun 21,
-    Sep 22, Dec 21); `campus/?hero=day&still&season=winter` previews one. Spring: blossom, wildflowers, petals.
+    Sep 22, Dec 21); `campus/?hero=day&still&season=winter` previews one. View → Season switches it
+    (`setSeason` in main.js, Ethan 2026-12-24): the campus is built for one season, so the page loads again with `?season=` and
+    `?at=` (where you stood, day/night, rain; removed from the address once read), inside the home page's frame too. It isn't
+    saved: opening the site afresh follows the real date. Spring: blossom, wildflowers, petals.
     Summer: the original look, plus fireflies at night. Autumn: turned trees, dry grass, leaves blowing off the edge.
     Winter: bare trees (`branches()` in nature.js), snow, cooler light inside. All colours are `S` in season.js;
     `treeCols()` picks a tree's (evergreens and red-leaf trees keep theirs), `seasonGround()` recolours the painted
