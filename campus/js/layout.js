@@ -229,7 +229,7 @@ export const R_FRONT = {
   trees: [[28.6, -2.7], [28.6, 7.9]],                                                    // the two big trees (IMG_2350)
   tables: [[26.0, -19.9], [23.6, -16.6], [24.3, -8.0], [24.3, 2.6]],
   longTable: [22.2, -2.7, Math.PI / 2, 2.8],                                              // x, z, rot, length: the one long green table
-  cans: [[22.6, -9.4], [22.8, 4.0], [28.6, -19.9]],
+  cans: [[22.6, -9.4], [22.3, 4.6], [28.6, -19.9]],
   benches: [1.6, 3.9],                                                                   // metres along the last triangle's south edge from its tip
   pots: [[32.55, 15.6, 'white'], [32.55, 17.8, 'white'], [32.6, 19.7, 'clay']],          // IMG_2342
 };
@@ -257,7 +257,7 @@ export const PICNIC = [[20, 30, -0.2], [-8, -6, 0], [-26, 4, 1.57]];
 // two long green tables with benches right against the library's quad wall, one by its entrance
 // and one at the far (east) end (Ethan)
 export const PICNIC_LIB = [[-40.2, 36.8, 0], [-20.4, 36.8, 0]];
-export const PICNIC_COLOR = [[-20.5, -3.5, 0.2]];     // red top, yellow and blue benches
+export const PICNIC_COLOR = [[-20.5, -3.5, 0]];     // red top, yellow and blue benches
 
 // Front of the school: the sign wall, planter, palms and flag.
 // The courtyard between the front office and B's canopy (Apple Maps view, September 2026): a

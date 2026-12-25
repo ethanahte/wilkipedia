@@ -326,7 +326,8 @@ function umbrella(W, x, z) {
 // a right angle, and straight up as the table's own legs.
 const BENCH = 1.02;
 export function umbrellaTable(W, x, z, R) {
-  const rot = R() * Math.PI, y0 = lift(W), top = black.clone().multiplyScalar(1.7);
+  R();                                                                                    // (a draw it used to turn each table by: kept, so what's planted after stays put)
+  const rot = 0, y0 = lift(W), top = black.clone().multiplyScalar(1.7);                   // square to the quad and its buildings (Ethan)
   W.with(x, 0, z, rot, () => {
     sheet(W, 0.755, 0, 1.08, 1.08, top, { r: 0.12 });
     for (const s of [-1, 1]) { W.rod('steel', [-0.5, 0.725, s * 0.2], [0.5, 0.725, s * 0.2], 0.035, black); W.rod('steel', [s * 0.2, 0.7, -0.5], [s * 0.2, 0.7, 0.5], 0.035, black); }

@@ -1033,7 +1033,7 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
       plants.
     - A light-blue and a green picnic table sit at the bed's west edge, with
       grey cans (`CEDAR_PICNIC`, `CEDAR_CANS`).
-    - Black mesh square tables have a bench for two with a back on each side (Ethan 2026-12-24: long benches, not single
+    - Black mesh square tables, all square to the quad's paving and buildings, never turned (Ethan 2026-12-24), have a bench for two with a back on each side (Ethan 2026-12-24: long benches, not single
       chairs), each on two tubes that go straight down, turn a right angle, run along the ground and up as the table's legs
       (`elbows()`, never a curved arm), under dark-topped,
       white-bottomed umbrellas (`umbrellaTable`, `CEDAR_TABLES`).
