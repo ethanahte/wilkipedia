@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { color, rng } from './geo.js';
 import { addCircle, addBrush } from './collide.js';
-import { S as SEASONAL, WINTER, treeCols } from './season.js';
+import { S as SEASONAL, SL, LOOK, SEASON, WINTER, seasonal, treeCols, noteCrown, ratio } from './season.js';
 
 export const G = {
   leaf: ['#5f9c43', '#6fae4c', '#4f8a3a', '#7bb853'].map(color),
@@ -124,8 +124,11 @@ function trunk(W, x, y, z, h, r0, r1, col, seg = 10) {
   return t;
 }
 // A crown: clumps of leaves of different sizes out on their own limbs, uneven all round, with gaps between them.
+// It turns with the season (col and top may be functions, asked each time).
 // (rx, ry: its reach, leaves included.) stems: where the limbs start; several for a tree that forks at the ground.
-export function crown(W, x, y, z, rx, ry, col, { n = 8, per = 30, size = 0.8, from, th = 0.05, bark = G.bark, top = null } = {}) {
+export function crown(W, ...args) { seasonal(W, (V) => drawCrown(V, ...args)); }
+function drawCrown(W, x, y, z, rx, ry, col, { n = 8, per = 30, size = 0.8, from, th = 0.05, bark = G.bark, top = null } = {}) {
+  if (typeof col === 'function') col = col(); if (typeof top === 'function') top = top();
   const r = own(x, z), a0 = r() * 6.283, about = [x, y - ry * 0.15, z, rx, ry], tint = new THREE.Color();
   for (let i = 0; i < n; i++) {
     const v = (i + 0.5) / n, u = i === 0 ? 0.95 : 0.85 - 1.55 * v, q = Math.sqrt(Math.max(0, 1 - u * u)), a = a0 + i * 2.4 + (r() - 0.5) * 0.9;
@@ -142,7 +145,6 @@ export function crown(W, x, y, z, rx, ry, col, { n = 8, per = 30, size = 0.8, fr
 }
 
 // a leafy crown in winter: bare branches, no leaves
-const BARE = WINTER ? 0 : 1;
 // Branches forking twice, filling a crown of (rx, ry) round (x, cy, z). Its own random numbers, from where it stands,
 // so the trees and plants after it stay where they are in the other seasons.
 export function branches(W, x, y0, z, cy, rx, ry, th, col, n = 9) {
@@ -175,8 +177,9 @@ export function youngTree(W, x, z, R, { h = 4.4, stake = true, y = 0, cols = G.l
     W.cyl('flat', x + 0.3, y, z + 0.03, 0.032, 0.03, 1.75, 6, G.stake);
     W.rod('flat', [x + 0.3, y + 1.5, z + 0.03], [x, y + 1.5, z], 0.03, color('#3a3a38'));                          // its tie
   }
-  const col = pick(treeCols(cols, 'young'), R);
-  if (WINTER) branches(W, x, y + trunkH * 0.9, z, cy, rx * 1.1, ry, 0.035, G.bark);
+  const u = R(), of = (list) => list[Math.floor(u * list.length) % list.length], col = () => of(treeCols(cols, 'young', SEASON));
+  noteCrown(x, cy, z, rx * 1.12, ry * 1.12, ratio(of(treeCols(cols, 'young', LOOK)), col()));
+  seasonal(W, (V) => { if (WINTER) branches(V, x, y + trunkH * 0.9, z, cy, rx * 1.1, ry, 0.035, G.bark); });
   crown(W, x, cy, z, rx * 1.12, ry * 1.12, col, { n: 9, per: 30, size: 0.72, from: top, th: 0.04 });
 }
 
@@ -184,8 +187,9 @@ export function youngTree(W, x, z, R, { h = 4.4, stake = true, y = 0, cols = G.l
 export function shadeTree(W, x, z, R, { h = 9, y = 0, cols = G.dark } = {}) {
   const trunkH = h * 0.36, cr = h * 0.3, cy = y + trunkH + cr * 1.1;
   const top = trunk(W, x, y, z, trunkH, 0.3, 0.23, G.barkDark, 9);
-  const col = pick(treeCols(cols, 'shade'), R);
-  if (WINTER) branches(W, x, y + trunkH, z, cy + cr * 0.3, cr * 1.4, cr * 1.25, 0.09, G.barkDark, 13);
+  const u = R(), of = (list) => list[Math.floor(u * list.length) % list.length], col = () => of(treeCols(cols, 'shade', SEASON));
+  noteCrown(x, cy, z, cr * 1.5, cr * 1.2, ratio(of(treeCols(cols, 'shade', LOOK)), col()));
+  seasonal(W, (V) => { if (WINTER) branches(V, x, y + trunkH, z, cy + cr * 0.3, cr * 1.4, cr * 1.25, 0.09, G.barkDark, 13); });
   crown(W, x, cy, z, cr * 1.5, cr * 1.2, col, { n: 13, per: Math.round(20 + cr * 7), size: 1.05 + cr * 0.12, from: top, th: 0.13, bark: G.barkDark });
 }
 
@@ -245,8 +249,9 @@ export function crapeMyrtle(W, x, z, R, { h = 4, y = 0 } = {}) {
     const a = i * 1.571 + r() * 0.8, b = [x + Math.cos(a) * 0.09, y - 0.03, z + Math.sin(a) * 0.09], t = [x + Math.cos(a) * (0.28 + r() * 0.16), y + h * (0.42 + r() * 0.08), z + Math.sin(a) * (0.28 + r() * 0.16)];
     limb(W, b, t, 0.05, 0.034, G.bark, 6); return t;
   });
-  if (WINTER) branches(W, x, y + h * 0.5, z, cy, 1.2, 0.95, 0.03, G.bark);
-  crown(W, x, cy, z, 1.45, 1.1, my ? my[0] : G.leaf[0], { n: 9, per: 24, size: 0.6, from, th: 0.03, top: my ? my[1] : pink });
+  seasonal(W, (V) => { if (WINTER) branches(V, x, y + h * 0.5, z, cy, 1.2, 0.95, 0.03, G.bark); });
+  { const l = SL.myrtle, a = my ? my[0] : G.leaf[0]; noteCrown(x, cy, z, 1.45, 1.1, ratio(l ? l[0] : G.leaf[0], a), ratio(l ? l[1] : pink, my ? my[1] : pink)); }
+  crown(W, x, cy, z, 1.45, 1.1, () => (SEASONAL.myrtle || G.leaf)[0], { n: 9, per: 24, size: 0.6, from, th: 0.03, top: () => (SEASONAL.myrtle ? SEASONAL.myrtle[1] : pink) });
 }
 
 // A shrub: stems from the ground, and clumps of leaves at uneven heights down to the soil. It's solid (you go round

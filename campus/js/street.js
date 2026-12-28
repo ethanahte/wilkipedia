@@ -7,7 +7,7 @@ import { color, rng, ensureCCW } from './geo.js';
 import { shrub, limb, G } from './nature.js';
 import { addPoly, addCircle } from './collide.js';
 import { car } from './frontlot.js';
-import { WINTER } from './season.js';
+import { WINTER, seasonal } from './season.js';
 
 const WHITE = color('#e9e7df'), GLASS = color('#b9bec8'), LIT = color('#ffffff'), CONC = color('#c3beb3'), SEAM = color('#8f8a80'), IRON = color('#8b8f92');
 const WALLS = ['#d9cfbd', '#c9cdca', '#e2d9c6', '#b9bcb6', '#d6c4a6', '#cfd3d3', '#dcd2c4'].map(color), ROOFS = ['#6a6763', '#7b6a5a', '#5d5e5e', '#84705c', '#716c66'].map(color), DOORS = ['#6d3b2e', '#33485c', '#4a4038', '#e6e3da'].map(color);
@@ -43,7 +43,7 @@ export function ranch(W, flat, k, near, { inset, hipDepth }, look = {}) {
         if (look.panes) for (let q = 0; q < 4; q++) { const px = x + (q - 1.5) * w / 4; W.quad('glass', [px - 0.42, 1.75, 0.036], [px + 0.42, 1.75, 0.036], [px + 0.42, 2.08, 0.036], [px - 0.42, 2.08, 0.036], GLASS, 'auto'); }
         for (const q of [-1, 1]) W.box('coat', x + q * (w / 2 + 0.07), 1.16, 0.04, 0.14, 2.32, 0.08, WHITE); W.box('coat', x, 2.3, 0.04, w + 0.28, 0.16, 0.08, WHITE);
         const [gx, gz] = [e.mx + Math.cos(Math.atan2(e.nx, e.nz)) * x, e.mz - Math.sin(Math.atan2(e.nx, e.nz)) * x], L = Math.max(2, near(gx, gz)[0] - 0.1);
-        if (!WINTER) { W.box('conc', x, 0.02, L / 2, w + 0.5, 0.075, L, CONC); W.box('line', x, 0.059, L / 2, 0.02, 0.003, L, SEAM); for (let q = 3; q < L; q += 3) W.box('line', x, 0.059, q, w + 0.5, 0.003, 0.02, SEAM); }
+        seasonal(W, (W) => { if (WINTER) return; W.box('conc', x, 0.02, L / 2, w + 0.5, 0.075, L, CONC); W.box('line', x, 0.059, L / 2, 0.02, 0.003, L, SEAM); for (let q = 3; q < L; q += 3) W.box('line', x, 0.059, q, w + 0.5, 0.003, 0.02, SEAM); });
         drive = [gx, gz, L];
         if (r() < 0.55 || look.bins) { const c = [['suv', '#24272b'], ['sedan', '#8f959a'], ['hatch', '#e4e4e0'], ['suv', '#7a2226']][look.bins ? 0 : Math.floor(r() * 4)]; if (Math.abs(e.nx) < 0.35) { const M = W.matrix; W.matrix = null; car(W, gx + e.nx * 4.2 + (look.bins ? 1 : 0), gz + e.nz * 4.2, Math.atan2(e.nx, e.nz) + (r() < 0.6 ? Math.PI : 0), c[0], color(c[1])); W.matrix = M; } }
         if (look.bins) [['#2b5f9a', 0], ['#2f3134', 0.75], ['#3f7a4a', 1.5]].forEach(([c, q]) => { const bx = x - s * (w / 2 + 0.75 + q); W.box('coat', bx, 0.52, 0.5, 0.56, 0.95, 0.6, color(c)); W.box('coat', bx, 1.03, 0.53, 0.62, 0.07, 0.7, color(c).multiplyScalar(0.85)); for (const u of [-1, 1]) W.cyl('coat', bx + u * 0.22, 0, 0.24, 0.09, 0.09, 0.16, 8, color('#1d1e20')); });

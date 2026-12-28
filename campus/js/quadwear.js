@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { CEDAR_TABLES, QUAD_SPOTS, HOLES, BED_POLYS, LAWN_TREES, BUILDINGS, B_QUAD, R_FRONT, isTreeSpot, bedDist, lawnDist, lawnHeight, holeY, polyBedY } from './layout.js';
 import { inPoly } from './geo.js';
-import { SEASON, WINTER } from './season.js';
+import { SEASON, WINTER, seasonal } from './season.js';
 
 const C = (h) => new THREE.Color(h);
 const seeded = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -28,7 +28,6 @@ function patch(W, x, y, z, r, col, rnd, { n = 7, sx = 1, turn = 0, rough = 0.35,
 }
 
 export function wear(W) {
-  const r = seeded(9091), Y = 0.0225;
   // the cut edge of the slab round each sunken bed
   const rim = (A, B, grass) => {                      // from A to B, each [x, z, inward x, inward z]
     const nA = [A[2], 0, A[3]], nB = [B[2], 0, B[3]], at = (p, y, k) => [p[0] + p[2] * k, y + lawnHeight(p[0], p[1]), p[1] + p[3] * k];
@@ -42,7 +41,11 @@ export function wear(W) {
     const [a, b] = P[(i + 1) % P.length], l = Math.hypot(a - x, b - z), n = Math.ceil(l / 0.3), e = (k) => [x + ((a - x) * k) / n, z + ((b - z) * k) / n, -(b - z) / l, (a - x) / l];
     for (let k = 0; k < n; k++) rim(e(k), e(k + 1));
   });
-  if (WINTER) return;                                 // (the rest is under the snow)
+  seasonal(W, litter);
+}
+function litter(W) {
+  if (WINTER) return;                                 // (under the snow)
+  const r = seeded(9091), Y = 0.0225;
   // hairline cracks: they start at a bed or a joint and wander off
   for (let k = 0; k < 70; k++) {
     let a = r() * 6.283, x, z;
@@ -130,15 +133,15 @@ function slab(W, y0, y1, l, w, cz, col) {
 }
 
 export function paintedTable(W, x, z, rot, len) {
-  const r = seeded(515), blue = C('#3d7dcb'), post = C('#5b9ede'), white = C('#e9ebea'), dark = C('#23262d'), cream = C('#e6d3a8'), bare = C('#b9b6ae');
+  const blue = C('#3d7dcb'), post = C('#5b9ede'), white = C('#e9ebea'), dark = C('#23262d'), cream = C('#e6d3a8'), bare = C('#b9b6ae');
   W.with(x, 0, z, rot, () => {
     slab(W, 0.68, 0.78, len, 0.78, 0, blue);
     for (const s of [-1, 1]) slab(W, 0.385, 0.47, len, 0.32, s * 0.7, blue);
     for (const sx of [-0.6, 0.6]) {
       W.cyl('coat', sx, 0, 0, 0.125, 0.125, 0.69, 24, post); for (const s of [-1, 1]) W.cyl('coat', sx, 0, s * 0.7, 0.085, 0.085, 0.39, 20, post);
-      if (!WINTER) for (const [q, R] of [[0, 0.165], [-0.7, 0.12], [0.7, 0.12]]) patch(W, sx, 0.0225, q, R, C('#c3cdd6'), r, { n: 15, rough: 0.25 });      // paint slopped round the foot
+      seasonal(W, (W) => { if (WINTER) return; const r = seeded(515 + (sx > 0)); for (const [q, R] of [[0, 0.165], [-0.7, 0.12], [0.7, 0.12]]) patch(W, sx, 0.0225, q, R, C('#c3cdd6'), r, { n: 15, rough: 0.25 }); });      // paint slopped round the foot
     }
-    if (WINTER) return;
+    seasonal(W, (W) => { if (WINTER) return; const r = seeded(517);
     // what's painted on it: white and blue at one end, near black with a pale oval at the other, the benches mostly white
     const on = (px, y, pz, R, c, o) => patch(W, px, y, pz, R, c, r, { mat: 'chip', ...o });
     on(0.44, 0.7812, 0, 0.36, dark, { n: 56, sx: 1.25, rough: 0.05 }); on(0.42, 0.7824, 0.02, 0.15, cream, { n: 48, sx: 1.7, rough: 0.05 }); on(0.42, 0.7834, 0.02, 0.1, white, { n: 48, sx: 1.6, rough: 0.12 });
@@ -146,6 +149,7 @@ export function paintedTable(W, x, z, rot, len) {
     for (const s of [-1, 1]) { on(-0.36, 0.4712, s * 0.7, 0.112, white, { n: 90, sx: 4.0, rough: 0.22 }); on(0.47, 0.4714, s * 0.7, 0.105, white, { n: 80, sx: 2.9, rough: 0.28 }); on(0.12, 0.472, s * 0.7, 0.05, C('#7db4e6'), { n: 40, sx: 2.4, rough: 0.5 }); }
     // chipped down to the concrete, mostly along the edges
     for (let i = 0; i < 90; i++) { const bench = i % 3, s = i % 2 ? 1 : -1, w = bench ? 0.15 : 0.375, e = r() < 0.7 ? (r() < 0.5 ? -1 : 1) * (w - 0.012) : (r() * 2 - 1) * w; on((r() - 0.5) * (len - 0.14), bench ? 0.4722 : 0.7842, (bench ? s * 0.7 : 0) + e, 0.004 + r() * r() * 0.02, r() < 0.7 ? bare : white, { n: 6, sx: 1.5, rough: 0.7 }); }
+    });
   });
 }
 

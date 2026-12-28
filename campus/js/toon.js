@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { LAMP_FNS, ROOM_FNS, nightUniforms } from './night.js';
 import { QBOX, bedDist, lawnDist } from './layout.js';
-import { SNOW_GLSL, WINTER, SEASON } from './season.js';
+import { SNOW_GLSL, SNOW_K, DRY_K, WINTER } from './season.js';
 
 export let maxAniso = 4;
 export const setAniso = (n) => { maxAniso = n; };
@@ -95,7 +95,7 @@ export async function loadPhotos() {
 // it mostly comes from, per colour. Read as one 3D texture, the three colours stacked. 0 = the plain sky light.
 export const GI = { k: { value: new THREE.Vector3(1, 1, 1) }, on: { value: 0 }, tex: { value: null }, x0: -57.5, z0: -36, step: 1.5, nx: 65, nz: 52, rows: 8, top: 16 };
 GI.set = (f32) => { const full = f32.length > 4, t = new THREE.Data3DTexture(Uint16Array.from(f32, (v) => THREE.DataUtils.toHalfFloat(v)), full ? GI.nx : 1, full ? GI.nz : 1, full ? GI.rows * 3 : 1);
-  t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; GI.tex.value = t; };
+  t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; GI.tex.value?.dispose(); GI.tex.value = t; };
 GI.set(new Float32Array(4));
 export async function loadLight() {
   const res = await fetch(new URL(`../light/${WINTER ? 'winter' : 'summer'}.bin`, import.meta.url)); if (!res.ok) throw new Error('no light');
@@ -139,10 +139,11 @@ vec3 reliefSlope(vec3 p, vec3 n, float soil, float amt){
 const RAMP = (leaf) => `#include <gradientmap_pars_fragment>
 vec3 realIrradiance(vec3 n, vec3 l){
   float d = dot(n, l);
-  ${leaf ? 'vec3 lit = vec3(0.85 * max(d * 0.8 + 0.2, 0.0)) + ' + (leaf === 'petal' ? 'vec3(1.3, 1.2, 0.62)' : WINTER ? 'vec3(0.3, 0.32, 0.34)' : 'vec3(0.75, 0.8, 0.22)') + ' * max(-d * 0.7 + 0.3, 0.0);' : 'vec3 lit = vec3(max(d, 0.0));'}
+  ${leaf ? 'vec3 lit = vec3(0.85 * max(d * 0.8 + 0.2, 0.0)) + ' + (leaf === 'petal' ? 'vec3(1.3, 1.2, 0.62)' : 'mix(vec3(0.75, 0.8, 0.22), vec3(0.3, 0.32, 0.34), uSnow)') + ' * max(-d * 0.7 + 0.3, 0.0);' : 'vec3 lit = vec3(max(d, 0.0));'}
   return mix(getGradientIrradiance(n, l), lit, uReal);
 }`;
 const PX_FNS = `uniform float uPixel;
+uniform float uSnow;
 #define PX_D 8.0
 float pxHash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float pxBayer2(vec2 a){ a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
@@ -219,7 +220,7 @@ export function gbuffer(mat, { noInk = false, ink = noInk ? 'none' : 'normal', p
   #endif
   vPaintPos = (modelMatrix * pw).xyz;
   vPaintNrm = mat3(modelMatrix) * pn;`);
-      s.uniforms.uPixel = PIXEL;
+      s.uniforms.uPixel = PIXEL; s.uniforms.uSnow = SNOW_K;
       if (detail) s.uniforms.tDetail = { value: detailTex() };
       if (soil) s.uniforms.tMulch = { value: mulchTex() };
       const ph = real && (wallPhoto || barkPhoto);
@@ -490,7 +491,7 @@ export function groundDetail(mat, { grid = null, bark = false } = {}) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (s, r) => {
     prev?.(s, r);
-    s.uniforms.tDetail = { value: detailTex() }; s.uniforms.uRealG = REAL; s.uniforms.uPixel = PIXEL;
+    s.uniforms.tDetail = { value: detailTex() }; s.uniforms.uRealG = REAL; s.uniforms.uPixel = PIXEL; s.uniforms.uDry = DRY_K;
     s.uniforms.uPhoto = PHOTO; s.uniforms.tMulch = { value: mulchTex() };
     [s.uniforms.tCoC, s.uniforms.tCoN] = photo('concrete'); [s.uniforms.tAsC, s.uniforms.tAsN] = photo('asphalt'); [s.uniforms.tGrC, s.uniforms.tGrN] = photo('grass');
     s.uniforms.tBeds = { value: bedMap() }; s.uniforms.uQBox = { value: new THREE.Vector4(...QBOX) };
@@ -499,7 +500,7 @@ export function groundDetail(mat, { grid = null, bark = false } = {}) {
   vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;
   // (each photograph's own average: the same everywhere, so it is read here and not at every point)
   vCoA = 1.0 / max(textureLod(tCoC, vec2(0.5), 10.0).rgb, vec3(0.02)); vAsA = 1.0 / max(textureLod(tAsC, vec2(0.5), 10.0).rgb, vec3(0.02)); vGrA = 1.0 / max(textureLod(tGrC, vec2(0.5), 10.0).rgb, vec3(0.02));`);
-    s.fragmentShader = PHOTO_FNS + 'uniform sampler2D tCoC;\nuniform sampler2D tCoN;\nuniform sampler2D tAsC;\nuniform sampler2D tAsN;\nuniform sampler2D tMulch;\nuniform sampler2D tGrC;\nuniform sampler2D tGrN;\nfloat gGr = 0.0;\nvec3 gMix = vec3(0.0);\nuniform sampler2D tDetail;\nuniform vec4 uGrid;\nuniform sampler2D tBeds;\nuniform vec4 uQBox;\nvec2 gSl = vec2(0.0);\nuniform float uRealG;\nvarying vec3 vGW;\nflat varying vec3 vCoA, vAsA, vGrA;\nvec2 gDx, gDy;\nvec3 phC(sampler2D t, vec2 uv, float k){ return textureGrad(t, uv, gDx * k, gDy * k).rgb; }\nvec2 phS(sampler2D t, vec2 uv, float k){ vec3 n = phC(t, uv, k) * 2.0 - 1.0; return -n.xy / max(n.z, 0.35); }\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    s.fragmentShader = PHOTO_FNS + 'uniform float uDry;\nuniform sampler2D tCoC;\nuniform sampler2D tCoN;\nuniform sampler2D tAsC;\nuniform sampler2D tAsN;\nuniform sampler2D tMulch;\nuniform sampler2D tGrC;\nuniform sampler2D tGrN;\nfloat gGr = 0.0;\nvec3 gMix = vec3(0.0);\nuniform sampler2D tDetail;\nuniform vec4 uGrid;\nuniform sampler2D tBeds;\nuniform vec4 uQBox;\nvec2 gSl = vec2(0.0);\nuniform float uRealG;\nvarying vec3 vGW;\nflat varying vec3 vCoA, vAsA, vGrA;\nvec2 gDx, gDy;\nvec3 phC(sampler2D t, vec2 uv, float k){ return textureGrad(t, uv, gDx * k, gDy * k).rgb; }\nvec2 phS(sampler2D t, vec2 uv, float k){ vec3 n = phC(t, uv, k) * 2.0 - 1.0; return -n.xy / max(n.z, 0.35); }\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   {
     // gMix: how much of this point is concrete, asphalt, bark
     // (only what is really here is read: this shader covers half the screen)
@@ -521,7 +522,7 @@ export function groundDetail(mat, { grid = null, bark = false } = {}) {
     vec3 c = diffuseColor.rgb;
     float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / max(mx, 1e-4);
     float grass = smoothstep(0.03, 0.12, c.g - max(c.r, c.b));
-    ${SEASON === 'autumn' && !bark ? 'grass = max(grass, step(c.r * 0.62, c.g) * step(c.b, c.g * 0.55) * step(0.03, c.g) * step(mx, 0.6));' : ''}      // (gone dry: as lawn.js reads it)
+    ${!bark ? 'if (uDry > 0.5) grass = max(grass, step(c.r * 0.62, c.g) * step(c.b, c.g * 0.55) * step(0.03, c.g) * step(mx, 0.6));' : ''}      // (gone dry: as lawn.js reads it)
     float soil = smoothstep(0.015, 0.06, c.r - c.g) * (1.0 - smoothstep(0.25, 0.45, mx));
     float hard = (1.0 - smoothstep(0.14, 0.28, sat)) * (1.0 - grass);
     ${bark ? 'float sn = smoothstep(0.12, 0.34, mn); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.92), sn); hard = 0.0; grass = 0.0; soil = 1.0 - sn;' : ''}      // (a bed: bark, or snow lying on it)

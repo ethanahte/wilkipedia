@@ -12,7 +12,7 @@ import { canvasTex, decalMat } from './toon.js';
 import { FRONT, BUILDINGS, COURT, B_BED, B_QUAD } from './layout.js';
 import { wallEdges, ROOM_SIGNS, OFFICE_SIGNS, frostFront, rWall } from './buildings.js';
 import { LIGHTS } from './lights.js';
-import { WINTER } from './season.js';
+import { WINTER, seasonal } from './season.js';
 import { tube, palm, flax, grassTuft, shrub, shadeTree, youngTree, crapeMyrtle, cards, crown, limb, blade, G, queenPalm, clipped } from './nature.js';
 import { umbrellaTable, poppies, bench } from './quad.js';
 import { brute } from './quadwear.js';
@@ -648,7 +648,7 @@ function steelFence(W, ax, az, bx, bz, gates = [], h = 2.0) {
 // A rose bush: a leafy mound dotted with blooms.
 function roseBush(W, x, z, R, bloom, y = 0) {
   shrub(W, x, z, R, { y, s: 1.0, cols: G.leaf });
-  for (let k = 0; k < 9; k++) { const a = R() * Math.PI * 2, d = R() * 0.4, Y = y + 0.55 + R() * 0.35; if (!WINTER) rose(W, x + Math.cos(a) * d * 1.15, Y + 0.03, z + Math.sin(a) * d * 1.15, [Math.cos(a) * d, 0.5, Math.sin(a) * d], 0.055, bloom, k, 2); }
+  for (let k = 0; k < 9; k++) { const a = R() * Math.PI * 2, d = R() * 0.4, Y = y + 0.55 + R() * 0.35; seasonal(W, (W) => { if (!WINTER) rose(W, x + Math.cos(a) * d * 1.15, Y + 0.03, z + Math.sin(a) * d * 1.15, [Math.cos(a) * d, 0.5, Math.sin(a) * d], 0.055, bloom, k, 2); }); }
 }
 // One rose (IMG_2402, 2403): petals in rings, each a cupped sheet with a turned-back lip, open outside and furled in the
 // heart; paler and a little pink toward the edges. to: the way it faces.
@@ -692,16 +692,19 @@ function treeRose(W, x, z, R, bloom) {
     const a = R() * Math.PI * 2, e = 0.15 + R() * 1.2, s = 0.045 + R() * 0.015, ce = Math.cos(e), se = Math.sin(e), len = (0.92 + r() * 0.25) * (1 - se * 0.18);
     const tip = [x + Math.cos(a) * ce * 0.68 * len, 1.28 + se * 0.62 * len, z + Math.sin(a) * ce * 0.68 * len], mid = [x + Math.cos(a) * ce * 0.27, 1.18 + se * 0.24, z + Math.sin(a) * ce * 0.27];
     tube(W, [top, mid, tip], (t) => 0.016 - 0.011 * t, k % 3 ? young : cane, { mat: 'petal', seg: 6, rings: 7 });
-    if (WINTER) continue;                                               // bare in winter
+    seasonal(W, (W) => {
+    if (WINTER) return;                                                 // bare in winter
+    const r = rng(k * 131 + Math.round(Math.abs(x * 97 + z * 31)));
     for (let q = 0; q < 70; q++) {                                      // leaves up the cane, the outer ones largest, none right at the flower
       const t = 0.12 + (q / 70) * 0.86, b = q * 2.4 + a, o = 0.02 + r() * 0.11, p = mid.map((c, i) => c + (tip[i] - c) * t), dir = [Math.cos(b) + Math.cos(a) * 0.5, 0.25 - r() * 0.7, Math.sin(b) + Math.sin(a) * 0.5];
       p[0] += dir[0] * o; p[1] += dir[1] * o; p[2] += dir[2] * o;
       const c = greens[Math.floor(r() * greens.length)].clone().multiplyScalar(1.0 + r() * 0.5 + t * 0.35); if (r() < 0.06) c.lerp(color('#a9742f'), 0.6);
       roseLeaf(W, p, dir, [Math.cos(a) * 0.4, 1, Math.sin(a) * 0.4], 0.055 + r() * 0.045, c);
     }
-    if (k % 4 === 3) { W.blob('petal', tip[0], tip[1] + 0.012, tip[2], 0.013, 0.022, 0.013, bloom, 1); continue; }     // a bud
+    if (k % 4 === 3) { W.blob('petal', tip[0], tip[1] + 0.012, tip[2], 0.013, 0.022, 0.013, bloom, 1); return; }     // a bud
     rose(W, ...tip, [Math.cos(a) * ce, 0.45 + se * 0.6, Math.sin(a) * ce], s * 1.15, bloom, k + Math.round(Math.abs(x * 10)), 4);
     for (let q = 0; q < 5; q++) { const b = q * 1.257; W.tris('petal', [tip, [tip[0] + Math.cos(b) * s * 0.7, tip[1] - s * 0.2, tip[2] + Math.sin(b) * s * 0.7], [tip[0] + Math.cos(b + 0.7) * s * 0.3, tip[1] - s * 0.1, tip[2] + Math.sin(b + 0.7) * s * 0.3]], [[0, 1, 0], [0, 1, 0], [0, 1, 0]], null, young); }
+    });
   }
   addCircle(x, z, 0.1);
 }

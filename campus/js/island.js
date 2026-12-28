@@ -19,7 +19,7 @@ import { crownGeometry } from './props.js';
 import { gbuffer, groundDetail, DAY, TOON, PHOTO, PHOTO_FNS, photo } from './toon.js';
 import { LIGHTS } from './lights.js';
 import { SPOUTS } from './spouts.js';
-import { S as SEASONAL, SEASON, WINTER, SNOW, snowAt } from './season.js';
+import { S as SEASONAL, SL, LOOK, TURN, CROWNS, WINTER, SNOW, snowAt, onSeason } from './season.js';
 
 export { ISLAND };
 
@@ -285,7 +285,7 @@ export function buildIsland(scene) {
   // ── the body: not a pyramid (Ethan) but a shallow, uneven, rounded underside, filled with points ──
   const P = [], C = [], S = [];
   const add = (x, y, z, c, k = 1) => { P.push(x, y, z); C.push(c.r * k, c.g * k, c.b * k); S.push(R()); };
-  const top = lin('#e9c690'), mid = lin('#cf9460'), deep = lin('#8c5a48'), soil = lin('#7a5238'), [grass, grass2] = SEASONAL.rim;
+  const top = lin('#e9c690'), mid = lin('#cf9460'), deep = lin('#8c5a48'), soil = lin('#7a5238'), [grass, grass2] = SL.rim;
   const tmp = new THREE.Color();
   const depthAt = underDepth;
   const rockCol = (d) => tmp.copy(d < 3 ? soil : d < 24 ? top : mid).lerp(d < 24 ? mid : deep, d < 3 ? 0 : d < 24 ? (d - 3) / 21 : Math.min(1, (d - 24) / 36));
@@ -391,12 +391,12 @@ export function buildIsland(scene) {
       mats.push(pointsMat({ solid: false, ...o, uniforms: { uFall: { value: fall }, uFallK: { value: speed }, uBase: { value: base }, uWind: { value: wind } } }));
       cloud(scene, P, C, S, mats[mats.length - 1], [1], G);
     };
-    const AIR = { AIR: '' }, cols = SEASONAL.air;
-    if (WINTER) {
+    const AIR = { AIR: '' }, cols = SL.air;
+    if (LOOK === 'winter') {
       air(15000, 0, 1, cols, { defines: AIR, size: 1.25, alpha: 0.95, fall: 70, speed: 5, wind: 10 });
       air(7000, 0.97, 1.12, cols, { defines: AIR, size: 1.25, alpha: 0.9, fall: 150, speed: 5, base: -85, wind: 10 });
     } else if (cols) {
-      const leaf = SEASON === 'autumn';
+      const leaf = LOOK === 'autumn';
       air(leaf ? 6000 : 5000, 0, 1, cols, { defines: AIR, size: leaf ? 1.6 : 1.4, fall: 16, speed: 2, wind: 22 });
       air(leaf ? 3600 : 2600, 0.94, 1.03, cols, { defines: AIR, size: leaf ? 1.7 : 1.5, fall: 90, speed: 4, base: -78, wind: 55 });
     } else air(1100, 0, 0.97, [lin('#ffe08a')], { defines: { FIREFLY: '' }, size: 2.2, drift: 5 }, 3);
@@ -431,7 +431,7 @@ export function heroPoints(scene, budget = 460000) {
     if (pix.has(tex)) return pix.get(tex);
     let out = null;
     try {
-      const im = tex.image;
+      const im = tex.userData.look || tex.image;
       if (im && (im.width || im.videoWidth)) {
         const w = Math.min(1024, im.width), h = Math.min(1024, im.height);
         const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -479,6 +479,16 @@ export function heroPoints(scene, budget = 460000) {
   for (const o of meshes) each(o, () => { total += area(); });
   const dens = budget / Math.max(total, 1);
 
+  // the campus is built in spring; its broad-leaved crowns turn to the real season here, grain by grain. In winter most
+  // of a crown's grains go and the rest are its twigs.
+  const cells = new Map(), at = (x, z) => `${Math.floor(x / 8)},${Math.floor(z / 8)}`;
+  for (const c of CROWNS) for (let i = Math.floor((c.x - c.rx * 1.3) / 8); i <= Math.floor((c.x + c.rx * 1.3) / 8); i++) for (let j = Math.floor((c.z - c.rx * 1.3) / 8); j <= Math.floor((c.z + c.rx * 1.3) / 8); j++) { const k = `${i},${j}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(c); }
+  const crownAt = (x, y, z) => {
+    let best = null, bd = 1.7;                           // (its leaves reach a little past its radius)
+    for (const c of cells.get(at(x, z)) || []) { const d = ((x - c.x) ** 2 + (z - c.z) ** 2) / c.rx ** 2 + (y - c.y) ** 2 / c.ry ** 2; if (d < bd) { bd = d; best = c; } }
+    return best && (y > best.y + best.ry * 0.15 ? best.top : best.k);
+  };
+
   const P = [], C = [], S = [], G = [];
   const col = new THREE.Color(), vc = new THREE.Color(), ic = new THREE.Color();
   const nv = new THREE.Vector3(), uv = new THREE.Vector2(), u0 = new THREE.Vector2(), u1 = new THREE.Vector2(), u2 = new THREE.Vector2();
@@ -520,7 +530,11 @@ export function heroPoints(scene, budget = 460000) {
           const f = px.srgb ? toLin : (v) => v;
           col.r *= f(px.d[o4] / 255); col.g *= f(px.d[o4 + 1] / 255); col.b *= f(px.d[o4 + 2] / 255);
         }
-        if (WINTER && m.userData.snow && nrA) {   // the same snow as the solid campus, grain by grain
+        if (TURN && m.userData.depthMat) {
+          const k3 = o.userData.turn ? o.userData.turn[k] : !o.isInstancedMesh && uvA.getX(a) < 0.334 && uvA.getX(b) < 0.334 && uvA.getX(c) < 0.334 ? crownAt(x, y, z) : null;   // (leaves, not needles)
+          if (k3) { if (LOOK === 'winter' && R() > 0.3) continue; col.r *= k3[0]; col.g *= k3[1]; col.b *= k3[2]; }
+        }
+        if (LOOK === 'winter' && m.userData.snow && nrA) {   // the same snow as the solid campus, grain by grain
           nv.set(nrA.getX(a) * r0 + nrA.getX(b) * r1 + nrA.getX(c) * r2, nrA.getY(a) * r0 + nrA.getY(b) * r1 + nrA.getY(c) * r2,
             nrA.getZ(a) * r0 + nrA.getZ(b) * r1 + nrA.getZ(c) * r2).transformDirection(W4);
           if (R() < snowAt(nv.y, y)) col.copy(SNOW).multiplyScalar(0.92 + R() * 0.1);
@@ -569,7 +583,7 @@ const sm = (a, b, t) => THREE.MathUtils.smoothstep(t, a, b);
 function rockMat() {
   const m = unclipped(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, side: THREE.DoubleSide }), { detail: false });
   const [rkC, rkN] = photo('rock');                  // (photographed rock face, Poly Haven, over the drawn beds)
-  const prev = m.onBeforeCompile, moss = new THREE.Color(SEASONAL.lip);
+  const prev = m.onBeforeCompile, moss = new THREE.Color(SEASONAL.lip); onSeason(() => moss.set(SEASONAL.lip));
   m.onBeforeCompile = (s, r) => {
     prev(s, r);
     s.uniforms.uMoss = { value: moss }; s.uniforms.uRockDay = DAY; s.uniforms.uPhoto = PHOTO; s.uniforms.tRkC = rkC; s.uniforms.tRkN = rkN;
@@ -664,12 +678,13 @@ export function buildSolidIsland(root, M) {
   };
 
   // ── the turf: a thick mat of grass that rolls over the edge and hangs in uneven tongues ──
-  const TA = 720, lip = new THREE.Color(SEASONAL.lip);
+  const TA = 720;
   const hang = Array.from({ length: TA }, (_, i) => { const [x, z] = rim(i / TA); return 1.6 + 2.6 * n3(x * 0.07, 3, z * 0.07) + 2.2 * Math.pow(n3(x * 0.3, 9, z * 0.3), 2); });
   const turf = [[0, 0], [0.02, 0.9], [0.14, 1.75], [0.4, 2.25], [0.72, 2.2], [1, 1.5], [1.02, 0.2], [0.9, -1.2]].map(([d, o], r) =>
     Array.from({ length: TA }, (_, i) => { const p = rim(i / TA), k = 0.75 + 0.6 * n3(p[0] * 0.16, r * 0.5, p[1] * 0.16); return at(p, -hang[i] * d - (r ? 0.02 : 0), o * (r ? k : 1)); }));
   const turfMat = unclipped(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON, side: THREE.DoubleSide }), {});
-  skin(turf, TA, (r, i, [x, , z]) => { const k = [1, 1.02, 1, 0.92, 0.8, 0.62, 0.45, 0.35][r] * (0.86 + 0.28 * n3(x * 0.4, r, z * 0.4)); return [lip.r * k, lip.g * k, lip.b * k]; }, turfMat, 12, scene);
+  turfMat.color.set(SEASONAL.lip); onSeason(() => turfMat.color.set(SEASONAL.lip));
+  skin(turf, TA, (r, i, [x, , z]) => { const k = [1, 1.02, 1, 0.92, 0.8, 0.62, 0.45, 0.35][r] * (0.86 + 0.28 * n3(x * 0.4, r, z * 0.4)); return [k, k, k]; }, turfMat, 12, scene);
 
   // ── the rock ──
   // From just under the turf down to the tip. The mountain's height is cut into beds: in each the rock falls away as
@@ -719,6 +734,7 @@ export function buildSolidIsland(root, M) {
     g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     return g;
   };
+  const green = [];                                      // [mesh, each one's place in the season's colours, 1: gone in winter]
   const mm = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), V = (a) => new THREE.Vector3(...a);
   for (let k = 0; k < 4; k++) {
     const n = 60, im = new THREE.InstancedMesh(rock(k + 1, 2), stone, n);
@@ -735,31 +751,42 @@ export function buildSolidIsland(root, M) {
     b.scale.setScalar(s); b.position.set(px, py, pz); b.rotation.y = R() * 6; b.castShadow = true;
     scene.add(b);
     const c = new THREE.InstancedMesh(crown(), leaves, 4); c.customDepthMaterial = leavesDepth;
-    for (let j = 0; j < 4; j++) { const a = R() * 6.283, d = s * 0.5 * Math.sqrt(R()), k = s * (0.12 + R() * 0.13); mm.compose(new THREE.Vector3(px + Math.cos(a) * d, py + s * 0.27 + k * 0.4, pz + Math.sin(a) * d), q.setFromEuler(e3.set(0, a, 0)), new THREE.Vector3(k, k * 0.8, k)); c.setMatrixAt(j, mm); c.setColorAt(j, SEASONAL.bushes[j % SEASONAL.bushes.length]); }
+    for (let j = 0; j < 4; j++) { const a = R() * 6.283, d = s * 0.5 * Math.sqrt(R()), k = s * (0.12 + R() * 0.13); mm.compose(new THREE.Vector3(px + Math.cos(a) * d, py + s * 0.27 + k * 0.4, pz + Math.sin(a) * d), q.setFromEuler(e3.set(0, a, 0)), new THREE.Vector3(k, k * 0.8, k)); c.setMatrixAt(j, mm); c.setColorAt(j, SEASONAL.bushes[j % 4]); }
+    green.push([c, [0, 1, 2, 3].map((j) => j / 4 + 0.1), 0]);
     c.computeBoundingSphere(); c.castShadow = true; scene.add(c);
   }
 
   // ── greenery over the edge: leafy bushes tucked under the turf, and vines hanging down the first cliff ──
-  function crown() { return crown.g ??= WINTER ? rock(77, 2) : crownGeometry(rng(9)); }
-  const put = (geo, mat, n, place, cols) => {
+  function crown() { return crown.g ??= crownGeometry(rng(9)); }
+  const put = (geo, mat, n, place, vines = 0) => {
     const parts = 10, lists = Array.from({ length: parts }, () => []);
-    for (let j = 0; j < n; j++) { const f = R(), [x, z] = rim(f), g = place([x, z]); if (nearCreek(x, z) > 20) lists[Math.floor(f * parts)].push([g, cols[Math.floor(R() * cols.length)]]); }
+    for (let j = 0; j < n; j++) { const f = R(), [x, z] = rim(f), g = place([x, z]); if (nearCreek(x, z) > 20) lists[Math.floor(f * parts)].push([g, R()]); }
     for (const L of lists) {
       if (!L.length) continue;
       const im = new THREE.InstancedMesh(geo, mat, L.length); if (mat === leaves) im.customDepthMaterial = leavesDepth;
-      L.forEach(([g, c], j) => { im.setMatrixAt(j, g); im.setColorAt(j, c); });
+      L.forEach(([g, u], j) => { im.setMatrixAt(j, g); im.setColorAt(j, SEASONAL.bushes[Math.floor(u * 4)]); });
+      green.push([im, L.map((l) => l[1]), vines]);
       im.computeBoundingSphere(); im.castShadow = im.receiveShadow = true; scene.add(im);
     }
   };
-  const bushMat = WINTER ? unclipped(new THREE.MeshToonMaterial({ gradientMap: TOON }), {}) : leaves;
-  put(crown(), bushMat, 330, (p) => { const s = 0.9 + R() * R() * 2.4; return new THREE.Matrix4().compose(V(at(p, -1.2 - R() * 5, 0.9 + R() * 1.2)), q.setFromEuler(e3.set(R() - 0.5, R() * 6, R() - 0.5)), new THREE.Vector3(s, s * 0.85, s)); }, SEASONAL.bushes);
-  if (!WINTER) {
+  put(crown(), leaves, 330, (p) => { const s = 0.9 + R() * R() * 2.4; return new THREE.Matrix4().compose(V(at(p, -1.2 - R() * 5, 0.9 + R() * 1.2)), q.setFromEuler(e3.set(R() - 0.5, R() * 6, R() - 0.5)), new THREE.Vector3(s, s * 0.85, s)); });
+  {
     const W = new World({ chunk: 1e5 }), r = rng(5);
     for (let k = 0; k < 11; k++) cards(W, Math.sin(k * 0.9) * 0.12, -k / 10, Math.cos(k * 1.3) * 0.1, 0.2 * (1 - k * 0.05), 0.07, 0.2 * (1 - k * 0.05), new THREE.Color(1, 1, 1), r, 4, 0.26, { variant: k % 2 });
     const b = [...W.buckets.values()][0], g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
-    put(g, leaves, 170, (p) => { const L = 5 + R() * R() * 16, w = 2.4 + R() * 2; return new THREE.Matrix4().compose(V(at(p, -2.2 - R() * 1.5, 1.1 + R() * 0.9)), q.setFromEuler(e3.set(0, R() * 6, 0)), new THREE.Vector3(w, L, w)); }, SEASONAL.bushes);
+    put(g, leaves, 170, (p) => { const L = 5 + R() * R() * 16, w = 2.4 + R() * 2; return new THREE.Matrix4().compose(V(at(p, -2.2 - R() * 1.5, 1.1 + R() * 0.9)), q.setFromEuler(e3.set(0, R() * 6, 0)), new THREE.Vector3(w, L, w)); }, 1);
   }
+  let snowy = null, lump = null;                         // in winter the bushes are lumps of snow
+  const turn = () => {
+    if (WINTER && !lump) { lump = rock(77, 2); snowy = unclipped(new THREE.MeshToonMaterial({ gradientMap: TOON }), {}); }
+    for (const [im, us, vine] of green) {
+      us.forEach((u, j) => im.setColorAt(j, SEASONAL.bushes[Math.floor(u * 4)])); im.instanceColor.needsUpdate = true;
+      if (vine) { im.visible = !WINTER; continue; }
+      im.geometry = WINTER ? lump : crown(); im.material = WINTER ? snowy : leaves; im.customDepthMaterial = WINTER ? undefined : leavesDepth;
+    }
+  };
+  onSeason(turn); if (WINTER) turn();
   return { update() {}, under(on) { below.visible = on; } };
 }

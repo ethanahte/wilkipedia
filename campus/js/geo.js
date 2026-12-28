@@ -246,7 +246,9 @@ export class World {
   }
 
   // Turn every bucket into meshes. mats: name -> material.
-  build(mats, parent, { shadows = true } = {}) {
+  build(mats, parent, o) { for (const _ of this.meshes(mats, parent, o)); }
+  // (the same, stopping after each mesh)
+  *meshes(mats, parent, { shadows = true } = {}) {
     for (const [key, b] of this.buckets) {
       const [name] = key.split('|');
       const mat = mats[name];
@@ -264,6 +266,7 @@ export class World {
       mesh.receiveShadow = shadows;
       mesh.name = key;
       parent.add(mesh);
+      yield mesh;
     }
     this.buckets.clear();
   }

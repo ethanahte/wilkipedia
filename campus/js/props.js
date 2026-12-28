@@ -12,7 +12,7 @@ import { STREETS } from './ground.js';
 import { OSM_HOUSES } from './osm.js';
 import { palm, shadeTree, conifer, youngTree, cards, branches, shuffleSprays, SOLID_UV, G } from './nature.js';
 import { World } from './geo.js';
-import { S as SEASONAL, WINTER } from './season.js';
+import { S as SEASONAL, SL, TURN, WINTER, ratio, onSeason } from './season.js';
 import { LIGHTS } from './lights.js';
 import { addSegment, addCircle, addBox, addPoly, queueFloors } from './collide.js';
 
@@ -399,7 +399,9 @@ function plant(scene, trees, R, M) {
   // by the patch, so what's behind you isn't drawn
   const patches = new Map(), tint = new THREE.Color();
   trees.forEach((t, i) => { const k = `${t.big ? 'b' : ''}${Math.floor(t.x / 130)},${Math.floor(t.z / 130)}`; if (!patches.has(k)) patches.set(k, []); patches.get(k).push([t, i]); });
+  const leafOf = ({ meadow: L }, i, c) => c.copy(L ? L[(i * 5 + (i >> 3)) % L.length] : G.dark[i % 3]).multiplyScalar((L ? 1.15 : 1.85) + ((i * 0.618) % 1) * 0.3);
   const trunkG = treeTrunk(), crownG = crownGeometry(R), trunkM = gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, side: THREE.DoubleSide })), broadG = trees.some((t) => t.big) ? crownGeometry(rng(31), 20, 24, 0.36) : null;
+  const crowns = []; let bare = null;
   for (const list of patches.values()) {
     const trunk = new THREE.InstancedMesh(trunkG, trunkM, list.length), crown = new THREE.InstancedMesh(list[0][0].big ? broadG : crownG, M.foliage, list.length);
     crown.customDepthMaterial = M.foliage.userData.depthMat;
@@ -408,11 +410,21 @@ function plant(scene, trees, R, M) {
       m.compose(new THREE.Vector3(t.x, 0, t.z), qn.identity(), t.big ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(t.s, h, t.s));
       trunk.setMatrixAt(j, m); trunk.setColorAt(j, G.barkDark);
       m.compose(new THREE.Vector3(t.x, h * 0.62, t.z), qn.setFromAxisAngle(up, (i * 2.4) % 6.283), t.big ? new THREE.Vector3(h * 0.56, h * 0.46, h * 0.56) : new THREE.Vector3(h * 0.4, h * 0.36, h * 0.4));
-      crown.setMatrixAt(j, m); crown.setColorAt(j, tint.copy(SEASONAL.meadow ? SEASONAL.meadow[(i * 5 + (i >> 3)) % SEASONAL.meadow.length] : G.dark[i % 3]).multiplyScalar((SEASONAL.meadow ? 1.15 : 1.85) + ((i * 0.618) % 1) * 0.3));
+      crown.setMatrixAt(j, m); crown.setColorAt(j, leafOf(SEASONAL, i, tint));
+      if (TURN) (crown.userData.turn ??= []).push(ratio(leafOf(SL, i, new THREE.Color()), tint));
       if (!t.big) addCircle(t.x, t.z, 0.3);
     });
     for (const im of [trunk, crown]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); }
+    crowns.push([crown, crown.geometry, list.map(([, i]) => i)]);
   }
+  const turn = () => {
+    for (const [im, leafy, is] of crowns) {
+      im.geometry = WINTER ? (bare ??= bareCrown()) : leafy;
+      is.forEach((i, j) => im.setColorAt(j, leafOf(SEASONAL, i, tint)));
+      im.instanceColor.needsUpdate = true; im.computeBoundingSphere();
+    }
+  };
+  onSeason(turn); if (WINTER) turn();
 }
 
 // A World keeps its geometry by the patch of ground, and one drawn round the origin falls in four: all of it, as one.
@@ -444,7 +456,6 @@ function bareCrown() {
 // One reusable crown for the meadow's trees: clumps of leaf sprays.
 export function crownGeometry(R, clumps = 9, per = 20, size = 0.46) {
   const W = new World();
-  if (WINTER) return bareCrown();
   // clumps of leaves, uneven all round, with gaps between them (the same idea as nature.js crown(), in one shape)
   const about = [0, -0.1, 0, 1, 0.85], tint = new THREE.Color();
   for (let i = 0; i < clumps; i++) {

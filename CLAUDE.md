@@ -1225,13 +1225,16 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     vertex colour is white, 80% of them) glow warm at night and grow a little, with a faint flicker; each entry in
     `LIGHTS` adds a knot of bright grains at the fitting and a soft pool on the ground under it, which exist only at
     night (glow 2 + k). By day nothing changes. The rest of the island is a touch darker at night so the lights read.
-  - **Four seasons** (`campus/js/season.js`, Ethan 2026-12-24: "make four seasons and change according to actually
-    season"). Both maps.
-    `SEASON` is read once at boot from the date in Santa Clara, changing on the equinoxes and solstices (Mar 20, Jun 21,
-    Sep 22, Dec 21); `campus/?hero=day&still&season=winter` previews one. View → Season switches it
-    (`setSeason` in main.js, Ethan 2026-12-24): the campus is built for one season, so the page loads again with `?season=` and
-    `?at=` (where you stood, day/night, rain; removed from the address once read), inside the home page's frame too. It isn't
-    saved: opening the site afresh follows the real date. Spring: blossom, wildflowers, petals.
+  - **Four seasons** (`campus/js/season.js`). Both maps. The campus you walk in always **opens in spring**; the home page's
+    particle island wears the **real** season (Ethan 2026-12-27), from the date in Santa Clara, changing on the equinoxes and
+    solstices (Mar 20, Jun 21, Sep 22, Dec 21). `SEASON` is the campus's, `LOOK` the particles'. They are one loaded campus, so
+    `heroPoints` samples the spring one and recolours it (`CROWNS`, `turn` ratios, `lookGround`). `?season=winter` previews one
+    (with `?hero`, the particles').
+    **View → Season switches in place** (same day: the page used to load again): `api.setSeason` in main.js repaints the ground
+    maps and redraws the seasonal pieces a few ms at a time, then shows them at once (~2 s); the snow fades in (`SNOW_K`). So
+    `SEASON`, `WINTER` and `S` are live and change: never copy them into a constant or a shader string at load. Geometry that
+    differs by season goes in `seasonal(W, fn)` with random numbers of its own; anything else in `onSeason(fn)`; shaders read
+    `SNOW_K` / `DRY_K`. It isn't saved. Spring: blossom, wildflowers, petals.
     Summer: the original look, plus fireflies at night. Autumn: turned trees, dry grass, leaves blowing off the edge.
     Winter: bare trees (`branches()` in nature.js), snow, cooler light inside. All colours are `S` in season.js;
     `treeCols()` picks a tree's (evergreens and red-leaf trees keep theirs), `seasonGround()` recolours the painted
@@ -1409,6 +1412,9 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     - Sitting is `controls.sitDown` / `standUp` (any step gets up). Door, water and footstep sounds are made in sound.js, with Sound on.
   - **Keeping it smooth** (same day). Measured: a frame's cost is nearly all pixels (materials, then post-processing, then
     antialiasing), hardly at all how much stands on the campus. So optimize shaders, not geometry.
+    - **Heat** (Ethan 2026-12-27: "it starting to make computer hot"): `rate()` in main.js draws at most ~60 times a second
+      whatever the screen does, 30 after 3 s left alone, 15 after 2 min; any input, movement or transition brings back 60. High
+      draws at 1.75 pixels per point, not 2 (about 17% less work a frame). `pace.js` only judges frames drawn at full rate.
     - `pace.js`: when frames come late, High / Medium / Low draw at fewer pixels first (down to 63%), undo a step that didn't help (a
       laptop on battery holds every page at 30 frames), try again later, and only then step the quality down. Never saved.
     - `groundDetail` reads only the photographs present at that pixel; relief stops where it's too far to see; the outline pass is

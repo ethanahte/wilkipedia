@@ -38,7 +38,7 @@ import { clipToIsland, buildIsland, buildSolidIsland, heroPoints, PT, WAKE } fro
 // and walking (layer 0), so once you're in there are no particles at all (Ethan)
 const both = (a, b) => ({ mats: a.mats, under: b.under, update(dt) { a.update(dt); b.update(dt); } });
 import { makeFlow } from './flow.js';
-import { SEASON, WINTER, seasonOf } from './season.js';
+import { SEASON, LOOK, WINTER, SNOW_K, setSeason, showSeason, drawSeason } from './season.js';
 import { BUILDINGS, QUAD, TRACK, FIELDS, CREEK, ROADS, CAMPUS, ISLAND, ISLAND_C, WORLD } from './layout.js';
 
 const ROOT = document.body.dataset.root || '../';
@@ -49,11 +49,7 @@ const hud = new Hud(document.body);
 // ?hero: the home page's background (Ethan 2026-12-12). No buttons, no keys, no zoom; a drag turns
 // the island, a click asks the page to fly in (the page answers with postMessage 'enter' / 'exit').
 const HERO = params.has('hero');
-// ?at=: where you stood when you picked another season (the campus is built for one season, so it loads again)
-const AT = params.get('at')?.split(',').map(Number);
-const BACK = AT?.length === 8 && AT.every(Number.isFinite) ? AT : null;
-if (params.has('at')) { const u = new URL(location.href); u.searchParams.delete('at'); history.replaceState(history.state, '', u); }
-if (HERO && !BACK) document.body.classList.add('hero');
+if (HERO) document.body.classList.add('hero');
 clipToIsland();
 
 function autoQuality() {
@@ -62,7 +58,7 @@ function autoQuality() {
   if (phone) return (navigator.hardwareConcurrency || 4) >= 8 ? 'medium' : 'low';
   return 'high';
 }
-const DPR = { high: 2, medium: 1.5, low: 1 };
+const DPR = { high: 1.75, medium: 1.5, low: 1 };
 const SHADOW = { high: 4096, medium: 1024, low: 0 };
 
 // Let the loading bar paint between steps (with a timer fallback: background tabs don't run rAF).
@@ -123,7 +119,7 @@ async function boot() {
     if (SHADOW[q]) { sun.shadow.mapSize.set(SHADOW[q], SHADOW[q]); sun.shadow.map?.dispose(); sun.shadow.map = null; }
     post.quality = q;
     lawn?.count(q);
-    scene.traverse((o) => { const n = o.geometry?.userData.sprays; if (n) o.geometry.setDrawRange(0, Math.round((n / 12) * LEAVES[q]) * 12); });
+    thin(q);
     post.setSize(Math.max(1, innerWidth), Math.max(1, innerHeight), dpr);
     scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
     hud.setQuality(q);
@@ -132,6 +128,11 @@ async function boot() {
 
   // ── build the world, step by step ──
   const steps = [];
+  const airLeaves = () => { if (leaves) { scene.remove(leaves); leaves.geometry.dispose(); leaves.material.dispose(); leaves.dispose(); } leaves = makeLeaves((quality === 'low' ? 50 : 110) * (WINTER ? 6 : SEASON === 'summer' ? 1 : 2)); scene.add(leaves); };
+  // what isn't the same all year (season.js): crowns, litter, paint under snow, roses; drawn again for another season
+  let plants = null;
+  const growPlants = async (rest) => { const V = new World(), g = new THREE.Group(); await drawSeason(V, rest); for (const m of V.meshes(M, g)) { if (m.name.startsWith('foliage')) shuffleSprays(m.geometry); if (rest) await rest(); } return g; };
+  const thin = (q) => scene.traverse((o) => { const n = o.geometry?.userData.sprays; if (n) o.geometry.setDrawRange(0, Math.round((n / 12) * LEAVES[q]) * 12); });
   const W = new World();
   let T, M;
   const fontFamily = 'Newsreader';
@@ -139,10 +140,10 @@ async function boot() {
     try { await document.fonts.load('600 64px Newsreader'); } catch { /* fall back to Georgia */ }
     T = makeTextures(); M = makeMaterials(T);
   }]);
-  let groundMeshes = [];
+  let groundMeshes = [], ground = null;
   steps.push(['Pouring the concrete', () => {
     const before = scene.children.length;
-    buildGround(scene, quality === 'low' ? 0.6 : quality === 'high' ? 1.5 : 1);
+    ground = buildGround(scene, quality === 'low' ? 0.6 : quality === 'high' ? 1.5 : 1);
     groundMeshes = scene.children.slice(before);
   }]);
   steps.push(['Raising the buildings', () => buildBuildings(W)]);
@@ -158,7 +159,7 @@ async function boot() {
     clouds = makeClouds(quality === 'low' ? 9 : 16); scene.add(clouds);
     birds = makeBirds(); scene.add(birds);
     flags = makeFlags(); scene.add(flags);
-    leaves = makeLeaves((quality === 'low' ? 50 : 110) * (WINTER ? 6 : SEASON === 'summer' ? 1 : 2)); scene.add(leaves);
+    airLeaves();
     rain = makeRain(quality === 'low' ? 4000 : 9000); scene.add(rain);
     ripples = makeRipples(); scene.add(ripples);
     LAMPS.build(LIGHTS, WORLD);
@@ -167,7 +168,7 @@ async function boot() {
   const roomsGroup = new THREE.Group(); scene.add(roomsGroup);
   steps.push(['Numbering the rooms', async () => { try { await loadRooms(`${ROOT}data/map.json`, roomsGroup); } catch (e) { console.warn('rooms', e); } }]);
   let merged = null;
-  steps.push(['Merging it all', () => { const g = merged = new THREE.Group(); W.build(M, g); g.children.forEach((m) => { if (m.name.startsWith('foliage')) shuffleSprays(m.geometry); }); scene.add(g); queueFloors(g.children); }]);
+  steps.push(['Merging it all', async () => { scene.add(plants = await growPlants()); const g = merged = new THREE.Group(); W.build(M, g); g.children.forEach((m) => { if (m.name.startsWith('foliage')) shuffleSprays(m.geometry); }); scene.add(g); queueFloors(g.children); }]);
 
   try {
     for (let i = 0; i < steps.length; i++) {
@@ -192,12 +193,14 @@ async function boot() {
   else try { Object.assign(env, JSON.parse(localStorage.getItem(TKEY)) || {}); } catch { /* defaults */ }
   // soft pastel daylight: a peachy-pink sky fill (every shadow goes warm mauve) and a gentle sun
   const DAY = { hemi: ['#f0cfc4', '#e3cdb0', 2.35], sun: ['#fff0dc', 2.05], fog: '#f6dccb', density: 0.0022 };
-  if (WINTER) Object.assign(DAY, { hemi: ['#dfe0f2', '#dfe1ea', 2.45], sun: ['#fff6ea', 2.0] });   // cooler, so the snow reads white
+  const DAYS = [{ ...DAY }, { hemi: ['#dfe0f2', '#dfe1ea', 2.45], sun: ['#fff6ea', 2.0] }];   // cooler, so the snow reads white
   // just after sunset: a blue sky that still lights everything, and the moon's shadows (night.js)
   const NIGHT = { hemi: ['#7f97cf', '#6d6170', 0.85], sun: ['#b9c8ff', 1.0], fog: '#59607f', density: 0.0024 };
   // the natural look (REAL in toon.js): one low, strong, warm sun and a much dimmer blue sky, so shadows are really dark
   const REAL_DAY = { hemi: ['#b3c0d2', '#97897a', 1.35], sun: ['#ffcb8c', 6.2], fog: '#dccfba', density: 0.0019 };
-  if (WINTER) Object.assign(REAL_DAY, { hemi: ['#b4c6e0', '#a7a9b0', 1.25], sun: ['#ffdcb0', 4.6], fog: '#d9d5cd' });
+  const REAL_DAYS = [{ ...REAL_DAY }, { hemi: ['#b4c6e0', '#a7a9b0', 1.25], sun: ['#ffdcb0', 4.6], fog: '#d9d5cd' }];
+  const seasonLight = () => { Object.assign(DAY, DAYS[+WINTER]); Object.assign(REAL_DAY, REAL_DAYS[+WINTER]); };
+  seasonLight();
   // the pixel style's daylight: a clear blue summer day, bright sun, hard shadows
   const PIXEL_DAY = { hemi: ['#d4ddef', '#dccfae', 1.75], sun: ['#fff4dc', 2.7], fog: '#86b1ea', density: 0.0015 };
   // Two looks: 'diorama' (the soft peach miniature) and 'pixel' (pixel art, like
@@ -309,14 +312,27 @@ async function boot() {
   api.setTime = (t) => { env.night = t === 'night'; applyEnv(); saveEnv(); };
   api.setRain = (on) => { env.rain = !!on; applyEnv(); saveEnv(); };
   api.setStyle = (s) => { if ((s === 'pixel') !== (style === 'pixel')) toggleStyle(); };
-  api.setSeason = (s) => {
-    if (s === SEASON) return;
-    const u = new URL(location.href), o = controls.orbit, walk = controls.mode === 'walk';
-    if (s === seasonOf()) u.searchParams.delete('season'); else u.searchParams.set('season', s);   // (the real one needs no asking)
-    for (const k of ['room', 'view']) u.searchParams.delete(k);
-    const at = walk ? [1, controls.pos.x, controls.pos.z, controls.yaw, controls.pitch] : [0, o.tx, o.tz, o.dist, o.el];
-    u.searchParams.set('at', [...at, walk ? 0 : o.az, +env.night, +env.rain].map((v) => +v.toFixed(3)).join(','));
-    location.replace(u);
+  // Another season, where you stand (Ethan 2026-12-27: it used to load the whole page again). The new season is drawn a few
+  // milliseconds at a time behind the one you're looking at, then shown all at once, and the snow settles or melts.
+  let wanted = SEASON, turning = false;
+  api.setSeason = async (s) => {
+    wanted = s; hud.setSeason(s);
+    if (turning) return;                                 // (picked again meanwhile: that one comes next)
+    turning = true;
+    try {
+      while (wanted !== SEASON) {
+        const was = WINTER; setSeason(wanted);
+        const rest = () => new Promise((r) => setTimeout(r, 0));
+        await ground.repaint(rest);
+        const g = await growPlants(rest);
+        scene.remove(plants); for (const m of plants.children) m.geometry.dispose();
+        scene.add(plants = g); showSeason(); ground.show(); airLeaves(); thin(quality);
+        seasonLight(); applyEnv();
+        LAMPS.build(LIGHTS, WORLD);                      // the lamps' shadows: bare trees throw others
+        if (was !== WINTER && light) loadLight().catch(() => {});
+        shadowDirty = true; pace.reset(); stir();
+      }
+    } finally { turning = false; }
   };
   hud.setSeason(SEASON);
   api.setQuality = applyQuality;
@@ -449,6 +465,7 @@ async function boot() {
   const smooth = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp;
   function frame(dt) {
     t += dt;
+    if (SNOW_K.value !== +WINTER) SNOW_K.value += Math.sign(+WINTER - SNOW_K.value) * Math.min(Math.abs(+WINTER - SNOW_K.value), dt / 1.6);
     controls.update(dt);
     island?.update(dt);
     if (camera.layers.isEnabled(0)) {
@@ -576,16 +593,31 @@ async function boot() {
       fog: scene.fog.color, tilt, focus: focusZ, hazeFrom: focusZ * 0.9 * air,
       mist: HERO ? ISLAND_MIST : SLAB_MIST, lean: camera.layers.mask === 2 });   // (only layer 1: the particles)
   }
-  function loop() {
-    const raw = clock.getDelta(), dt = Math.min(0.05, raw);
-    if (paused) { requestAnimationFrame(loop); return; }   // the home page scrolled past it, or the tab is hidden
+  // How often to draw (Ethan 2026-12-27: it made his computer hot). Never more than about 60 times a second, whatever the
+  // screen can do; half that once you've left it alone for a few seconds (water, leaves and the slow turn go on), and a
+  // quarter after two minutes. Any key, touch or move of the mouse brings it straight back.
+  let stirred = performance.now(), last = 0, full = 0;
+  const stir = () => { stirred = performance.now(); };
+  for (const e of ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'keydown', 'keyup', 'touchstart', 'touchmove', 'resize', 'message']) addEventListener(e, stir, { passive: true, capture: true });
+  const rate = (now) => {
+    if (burst || warm || controls.mode === 'transition' || controls.moving || controls.pointers.size || !controls.grounded && controls.mode === 'walk' || nk !== (env.night ? 1 : 0) || SNOW_K.value !== +WINTER) stirred = now;
+    const alone = now - stirred;
+    return alone < 3000 ? 60 : alone < 120000 ? 30 : 15;
+  };
+  api.rate = () => rate(performance.now());
+  function loop(now) {
+    if (paused) { clock.getDelta(); requestAnimationFrame(loop); return; }   // the home page scrolled past it, or the tab is hidden
+    const fps = rate(performance.now());
+    if (now - last < 1000 / fps - 6) { requestAnimationFrame(loop); return; }
+    last = now; full = fps === 60 ? full + 1 : 0;        // (only frames drawn at full speed say whether the computer keeps up)
+    const raw = clock.getDelta(), dt = Math.min(fps < 60 ? 0.1 : 0.05, raw);
     if (post.w !== Math.max(1, innerWidth) || post.h !== Math.max(1, innerHeight)) onResize();
     frame(dt);
     warm?.(raw);
     // if frames come late, draw at fewer pixels, a step at a time (pace.js); only if that isn't enough, step the quality
     // down (only after the first few seconds, while shaders finish compiling, and never saved as your choice)
     running += dt;
-    if (running > 5 && !controls.hero && controls.mode !== 'transition' && document.visibilityState === 'visible') {
+    if (full > 3 && !turning && running > 5 && !controls.hero && controls.mode !== 'transition' && document.visibilityState === 'visible') {
       const say = pace.tick(raw);
       if (typeof say === 'number') setScale(say);
       else if (say === 'lower' && quality !== 'low') { const next = quality === 'high' ? 'medium' : 'low'; applyQuality(next, { save: false }); hud.toast(`Switched to ${next} quality to keep things smooth. You can change it in the menu.`); }
@@ -593,7 +625,7 @@ async function boot() {
     // the home page's island on a slow computer (a Chromebook): nothing is taken away, it's drawn at fewer pixels
     // instead, a step at a time, until it keeps up (the points keep their size on screen: uScale follows the
     // pixel ratio). Only while it's showing, and never saved; flying in sets the quality afresh.
-    if (controls.hero && running > 6 && !burst && document.visibilityState === 'visible') {
+    if (full > 3 && controls.hero && running > 6 && !burst && document.visibilityState === 'visible') {
       heroDt += (Math.min(raw, 0.1) - heroDt) * 0.05;   // (a long pause is not a slow frame)
       heroT += raw;
       if (heroT > 2.5 && heroDt > 0.027) {
@@ -616,8 +648,7 @@ async function boot() {
     hp = heroPoints(scene);
     dropSwatch();
     for (const o of [sky, clouds, birds]) o.traverse((c) => c.layers.enable(1));
-    camera.layers.set(BACK ? 0 : 1);
-    if (BACK) hp.mat.uniforms.uSpread.value = 1;           // (already flown in)
+    camera.layers.set(1);
     const tell = (wk) => { if (parent !== window) parent.postMessage({ wk }, location.origin); };
     let down = null;
     canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; if (controls.hero) tell('down'); });
@@ -689,7 +720,7 @@ async function boot() {
     // Smooth from the first frame (Ethan 2026-12-13: it hitched at the start): the points wait far off, out of sight,
     // while the first frames compile and upload everything; only once frames come steadily (8 in a row under 25 ms, or
     // after 4 s at most) is the frame shown and the gathering started, and a slow frame then slows it, never skips it.
-    if (!BACK && !matchMedia('(prefers-reduced-motion: reduce)').matches && !/[?&]still\b/.test(location.search)) {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !/[?&]still\b/.test(location.search)) {
       PT.uBoom.value = 2.2;
       let calm = 0, go = false;
       const start = () => {
@@ -702,27 +733,19 @@ async function boot() {
   }
 
   // for testing in a hidden browser tab, where requestAnimationFrame may not run
-  window.__campus = { LAMPS, NIGHT, applyLight, GI, sun, season: SEASON, THREE, renderer, scene, camera, controls, post, frame, rooms, applyQuality, things, pace };
+  window.__campus = { LAMPS, NIGHT, applyLight, GI, sun, season: SEASON, look: LOOK, THREE, renderer, scene, camera, controls, post, frame, rooms, applyQuality, things, pace };
 
   if (params.get('room')) goToRoom(params.get('room'));
   if (params.get('view') === 'walk' && !params.get('room')) { controls.mode = 'walk'; controls.autoRotate = false; hud.setMode('walk'); }
   if (params.get('room')) { controls.autoRotate = false; hud.setMode('walk'); }
-  if (BACK) {
-    const [walk, a, b, c, d, az, night, rain] = BACK;
-    env.night = !!night; env.rain = !!rain; controls.hero = false; controls.autoRotate = false;
-    if (walk) controls.setWalk(a, b, c, d); else Object.assign(controls.orbit, { tx: a, tz: b, dist: c, el: d, az });
-    controls.mode = walk ? 'walk' : 'fly'; hud.setMode(controls.mode);
-    if (HERO) { entered = true; applyQuality(autoQuality(), { save: false }); }
-  }
   applyStyle();
   applyEnv();
   frame(0.016);
   booted = true;
   hud.progress(1, 'Ready');
-  if (!HERO || BACK) wantPhotos();
+  if (!HERO) wantPhotos();
   hud.loaded();
   if (HERO) hero();
-  if (BACK) canvas.focus();
   document.addEventListener('pointerlockchange', () => { document.body.dataset.locked = document.pointerLockElement === canvas ? '1' : '0'; });
   if (controls.touch && !params.get('room')) hud.toast('Left thumb walks, right thumb looks. Tap to bring the buttons back.', 6000);
   requestAnimationFrame(loop);

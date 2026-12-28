@@ -15,7 +15,7 @@ import {
   LAWN_W, LAWN_E, lawnHeight, CEDAR, CREEK, TOWN, HOLES, cedarMound, holeY, polyBedY, BED_POLYS, bedDist, QBOX,
 } from './layout.js';
 import { addHeight } from './collide.js';
-import { seasonMeadow, seasonGround } from './season.js';
+import { seasonMeadow, seasonGround, seasonGroundSlow } from './season.js';
 
 export const MAPS = {};        // the painted maps, { tex, b: [x0, z0, x1, z1] }, for the grass that grows out of them (lawn.js)
 export const STREETS = [];     // every street in the world ({ name, pts, w, center }), filled by planStreets()
@@ -180,6 +180,8 @@ export function buildGround(scene, q = 1) {
   const WW = Math.round(2048 * q), WH = Math.round(WW * (WORLD.z1 - WORLD.z0) / (WORLD.x1 - WORLD.x0));
   const wc = makeCanvas(WW, WH), g = wc.getContext('2d');
   const p = painter(g, WORLD.x0, WORLD.z0, WORLD.x1, WORLD.z1, WW, WH);
+  const [c0, c1] = CREEK.culvert;
+  const paintWorld = () => {
   g.fillStyle = '#b3c38f'; g.fillRect(0, 0, WW, WH);
   blotches(g, WW, WH, 1400, ['#a4b67f', '#c0cd9b', '#9fb27a', '#c9d2a6'], 3, 18);
   seasonMeadow(g, WW, WH, p.sx);
@@ -194,7 +196,6 @@ export function buildGround(scene, q = 1) {
   p.poly(CAMPUS, '#d6d2c9');
   // grass and dry grass along the creek banks
   // (only where it's open: nothing shows over the culvert)
-  const [c0, c1] = CREEK.culvert;
   p.line(clipLineZ(CREEK.pts, WORLD.z0 - 20, c0), 30, '#b7ae80', { cap: 'butt' });
   p.line(clipLineZ(CREEK.pts, WORLD.z0 - 20, c0), 24, '#a9a574', { cap: 'butt' });
   p.line(clipLineZ(CREEK.pts, c1, WORLD.z1 + 20), CREEK.south.top * 2 + 3, '#a9a574', { cap: 'butt' });
@@ -240,8 +241,10 @@ export function buildGround(scene, q = 1) {
   // building footprints (under the walls)
   for (const b of BUILDINGS) p.poly(b.poly, '#bdb9b1');
 
-  seasonGround(g, WW, WH, p.sx);
-  const worldTex = texFrom(wc);
+  };
+  paintWorld();
+  const worldLook = seasonGround(g, WW, WH, p.sx);
+  const worldTex = texFrom(wc); worldTex.userData.look = worldLook;   // (what the home page's particles read)
   const WB = [WORLD.x0, WORLD.z0, WORLD.x1, WORLD.z1];
   MAPS.world = { tex: worldTex, b: WB };
   // two pieces of ground, west and east of the creek's channel (narrower south of the culvert)
@@ -258,8 +261,8 @@ export function buildGround(scene, q = 1) {
   const qc = makeCanvas(QW, QH), qg = qc.getContext('2d');
   const qp = painter(qg, Q.x0, Q.z0, Q.x1, Q.z1, QW, QH);
   quadPaint(qp, qg, QW, QH, Q);
-  seasonGround(qg, QW, QH, qp.sx);
-  MAPS.quad = { tex: texFrom(qc), b: [Q.x0, Q.z0, Q.x1, Q.z1] };
+  const quadLook = seasonGround(qg, QW, QH, qp.sx);
+  MAPS.quad = { tex: texFrom(qc), b: [Q.x0, Q.z0, Q.x1, Q.z1] }; MAPS.quad.tex.userData.look = quadLook;
   scene.add(hillPlane(Q.x0, Q.z0, Q.x1, Q.z1, 0.02, MAPS.quad.tex, [Q.x0, Q.z0, Q.x1, Q.z1], lawnHeight, 0.5, GRID));
   addHeight((x, z) => { const h = lawnHeight(x, z); return h > 0.005 ? h + 0.02 : null; });
 
@@ -276,13 +279,18 @@ export function buildGround(scene, q = 1) {
   const SW = Math.round(1000 * q), SH = Math.round(SW * 1.84);
   const sc = makeCanvas(SW, SH), sg = sc.getContext('2d');
   stadiumPaint(painter(sg, S.x0, S.z0, S.x1, S.z1, SW, SH), sg, SW, SH);
-  seasonGround(sg, SW, SH, SW / (S.x1 - S.x0));
-  MAPS.stadium = { tex: texFrom(sc), b: [S.x0, S.z0, S.x1, S.z1] };
+  const stadiumLook = seasonGround(sg, SW, SH, SW / (S.x1 - S.x0));
+  MAPS.stadium = { tex: texFrom(sc), b: [S.x0, S.z0, S.x1, S.z1] }; MAPS.stadium.tex.userData.look = stadiumLook;
   scene.add(plane(S.x0, S.z0, S.x1, S.z1, 0.02, MAPS.stadium.tex, [S.x0, S.z0, S.x1, S.z1]));
   if (TOWN) plinth(scene);
 
   creek(scene);
-  return { worldCanvas: wc };
+  // another season: the three maps painted again from scratch, a little at a time; show() puts them on the ground
+  return { async repaint(rest) {
+    paintWorld(); await rest(); await seasonGroundSlow(g, WW, WH, p.sx, rest);
+    quadPaint(qp, qg, QW, QH, Q); await rest(); await seasonGroundSlow(qg, QW, QH, qp.sx, rest);
+    stadiumPaint(painter(sg, S.x0, S.z0, S.x1, S.z1, SW, SH), sg, SW, SH); await rest(); await seasonGroundSlow(sg, SW, SH, SW / (S.x1 - S.x0), rest);
+  }, show() { for (const k in MAPS) MAPS[k].tex.needsUpdate = true; } };
 }
 
 function arrow(p, x, z, rot, col) {

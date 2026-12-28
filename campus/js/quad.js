@@ -18,7 +18,7 @@ import { seat } from './things.js';
 import { cedar, groundcover, youngTree, crapeMyrtle, grassTuft, shrub, shadeTree, flax, G } from './nature.js';
 import { addCircle, addOBB, addBox, addHeight } from './collide.js';
 import { LIGHTS } from './lights.js';
-import { WINTER } from './season.js';
+import { WINTER, seasonal } from './season.js';
 
 const concrete = color('#d9d5cd'), concreteDark = color('#c4bfb6'), black = color('#26282b'),
   stageTop = color('#dcd8cf'), nosing = color('#55585c'),
@@ -30,7 +30,8 @@ const concrete = color('#d9d5cd'), concreteDark = color('#c4bfb6'), black = colo
 export const STAIR_A = Math.PI / 2;   // the south stair, in the very middle of the curve (Ethan)
 
 // Loose strips of bark lying on a bed, and the few that get kicked out over the paving (IMG_2334).
-function chips(W, x, z, R0, n, yAt = cedarMound, bare = 0.9, poly = null) {
+function chips(W, ...args) { seasonal(W, (V) => drawChips(V, ...args)); }
+function drawChips(W, x, z, R0, n, yAt = cedarMound, bare = 0.9, poly = null) {
   let sd = 4242 + Math.abs(Math.round(x * 97 + z * 61)); const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
   const cols = ['#a8774c', '#8f5f3d', '#c29a6c', '#6f452e', '#b58a60', '#9c8570'].map(color), pos = [], nor = [], col = [];
   if (WINTER) return;                                                                     // (under the snow)

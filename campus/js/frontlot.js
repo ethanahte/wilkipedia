@@ -11,7 +11,7 @@ import { color, rng } from './geo.js';
 import { CARPORTS, LOTS } from './layout.js';
 import { grassTuft, flax } from './nature.js';
 import { addBox, addCircle } from './collide.js';
-import { WINTER } from './season.js';
+import { WINTER, seasonal } from './season.js';
 
 const WHITE = color('#dcdcd6'), YELLOW = color('#dca928'), RED = color('#a63d3a'), TAR = color('#33363a');
 const STEEL = color('#7c868f'), STEEL_D = color('#626c75'), UNDER = color('#3d4348'), CONC = color('#cfcac0');
@@ -19,11 +19,10 @@ const UP = [0, 1, 0], Y = 0.012;
 const under = (col) => (WINTER ? col.clone().lerp(color('#dfe3e8'), 0.8) : col);       // paint shows faintly through the snow
 
 // ── paint ──
-function strip(W, x0, z0, x1, z1, w, col, y = Y) {
-  col = under(col);
+function strip(W, x0, z0, x1, z1, w, col, y = Y, hide = false) {      // hide: gone under the snow
   const l = Math.hypot(x1 - x0, z1 - z0), nx = (-(z1 - z0) / l) * w / 2, nz = ((x1 - x0) / l) * w / 2;
   const a = [x0 + nx, y, z0 + nz], b = [x1 + nx, y, z1 + nz], c = [x1 - nx, y, z1 - nz], d = [x0 - nx, y, z0 - nz];
-  W.tris('chip', [a, b, c, a, c, d], [UP, UP, UP, UP, UP, UP], null, col);
+  seasonal(W, (W) => { if (!hide || !WINTER) W.tris('chip', [a, b, c, a, c, d], [UP, UP, UP, UP, UP, UP], null, under(col)); });
 }
 // a line laid in lengths, each a little more or less worn than the next
 function line(W, x0, z0, x1, z1, col, R, w = 0.1) {
@@ -32,10 +31,9 @@ function line(W, x0, z0, x1, z1, col, R, w = 0.1) {
     const a = i / n, b = (i + 1) / n; strip(W, x0 + (x1 - x0) * a, z0 + (z1 - z0) * a, x0 + (x1 - x0) * b, z0 + (z1 - z0) * b, w, col.clone().multiplyScalar(0.8 + R() * 0.2));
   }
 }
-function shape(W, x, z, rot, pts, col) {              // a flat shape (fan from its first point), drawn pointing to -z
-  col = under(col);
+function shape(W, x, z, rot, pts, col, hide = false) {              // a flat shape (fan from its first point), drawn pointing to -z
   const c = Math.cos(rot), s = Math.sin(rot), at = ([a, b]) => [x + a * c - b * s, Y, z + a * s + b * c];
-  for (let i = 1; i + 1 < pts.length; i++) W.tris('chip', [at(pts[0]), at(pts[i + 1]), at(pts[i])], [UP, UP, UP], null, col);
+  seasonal(W, (W) => { if (!hide || !WINTER) for (let i = 1; i + 1 < pts.length; i++) W.tris('chip', [at(pts[0]), at(pts[i + 1]), at(pts[i])], [UP, UP, UP], null, under(col)); });
 }
 function arrow(W, x, z, rot, col) { shape(W, x, z, rot, [[-0.09, 1.3], [0.09, 1.3], [0.09, -0.2], [-0.09, -0.2]], col); shape(W, x, z, rot, [[0, -1.2], [-0.42, -0.15], [0.42, -0.15]], col); }
 
@@ -229,10 +227,10 @@ export function frontLot(W, group, decal, textCanvas) {
   const cross = textCanvas(200, 256, (g, w, h) => { g.fillStyle = '#e6d51f'; g.fillRect(0, 0, w, h); g.strokeStyle = '#15160f'; g.lineWidth = 6; g.strokeRect(9, 9, w - 18, h - 18); g.fillStyle = '#15160f'; g.textAlign = 'center'; g.font = '700 30px "Helvetica Neue", Arial, sans-serif'; g.fillText('PEDESTRIAN', w / 2, 72, 168); g.fillText('CROSSING', w / 2, 122, 168); g.fillRect(34, 180, 96, 13); g.beginPath(); g.moveTo(124, 160); g.lineTo(168, 186); g.lineTo(124, 213); g.fill(); });
   post(-3.6, -70.6, 2.35); W.box('steel', -3.6, 1.98, -70.56, 0.47, 0.6, 0.008, color('#c3c8cc')); group.add(decal(cross, -3.6, 1.98, -70.54, 0.46, 0.59, 0));
   // tar run into the old cracks, and a few dark drips where cars stand
-  if (!WINTER) for (const [x, z, l, a] of [[-46, -88, 7, 0.2], [-30, -86, 5, 1.2], [5, -66.5, 9, 0.1], [24, -86, 8, 0.5], [33, -60, 6, 1.4], [48, -67, 7, -0.3], [-8, -72, 8, 1.1], [70, -87, 9, 0.15], [-7, -86, 6, 0.4]]) {
-    let px = x, pz = z, t = a; for (let q = 0; q < l; q += 0.55) { t += (R() - 0.5) * 0.7; t += (a - t) * 0.3; const nx = px + Math.cos(t) * 0.55, nz = pz + Math.sin(t) * 0.55; strip(W, px, pz, nx, nz, 0.035 + R() * 0.035, TAR, 0.009); px = nx; pz = nz; }
+  for (const [x, z, l, a] of [[-46, -88, 7, 0.2], [-30, -86, 5, 1.2], [5, -66.5, 9, 0.1], [24, -86, 8, 0.5], [33, -60, 6, 1.4], [48, -67, 7, -0.3], [-8, -72, 8, 1.1], [70, -87, 9, 0.15], [-7, -86, 6, 0.4]]) {
+    let px = x, pz = z, t = a; for (let q = 0; q < l; q += 0.55) { t += (R() - 0.5) * 0.7; t += (a - t) * 0.3; const nx = px + Math.cos(t) * 0.55, nz = pz + Math.sin(t) * 0.55; strip(W, px, pz, nx, nz, 0.035 + R() * 0.035, TAR, 0.009, true); px = nx; pz = nz; }
   }
-  if (!WINTER) for (let k = 0; k < 38; k++) for (const s of [-1, 1]) { const x = first + (k + 0.5) * S + (R() - 0.5) * 0.5, z = mid + s * (3.6 + R()), r = 0.07 + R() * 0.16; shape(W, x, z, R() * 6, Array.from({ length: 9 }, (_, i) => { const a = -(i / 9) * 6.2832, q = r * (0.7 + R() * 0.5); return [Math.cos(a) * q, Math.sin(a) * q * 1.3]; }), color('#4a4c4f')); }
+  for (let k = 0; k < 38; k++) for (const s of [-1, 1]) { const x = first + (k + 0.5) * S + (R() - 0.5) * 0.5, z = mid + s * (3.6 + R()), r = 0.07 + R() * 0.16; shape(W, x, z, R() * 6, Array.from({ length: 9 }, (_, i) => { const a = -(i / 9) * 6.2832, q = r * (0.7 + R() * 0.5); return [Math.cos(a) * q, Math.sin(a) * q * 1.3]; }), color('#4a4c4f'), true); }
 
   for (const [a, , b] of CARPORTS) carport(W, a[0], a[1], b[0], b[1]);
 

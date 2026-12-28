@@ -27,11 +27,13 @@ vec3 duskSky(vec3 d){
 // A map of the campus in 2 m squares says which lamps (up to four) reach each square, so all of them shine at once and
 // each surface works out only its own few.
 const CELL = 2, REACH = 2.7;
+let job = null;
 export const LAMPS = { map: { value: null }, org: { value: new THREE.Vector2() }, dim: { value: new THREE.Vector3() } };   // dim: the squares' width and height, and 1 once the shadows are in
 // (one texture for both, since the ground's material has no room for two: the squares, and the lamps themselves in its last row)
 LAMPS.build = (lights, { x0, z0, x1, z1 }) => {
   const L = lights.slice().sort((a, b) => (b[2] > 4) - (a[2] > 4) || Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])).slice(0, 255);   // the poles first, then the nearest to the quad: the first 64 cast shadows
-  LAMPS.list = L; LAMPS.done = 0;
+  if (LAMPS.done) LAMPS.map.value?.dispose();
+  LAMPS.list = L; LAMPS.done = 0; job = null;           // (called again when the trees change with the season)
   const w = Math.max(L.length, Math.ceil((x1 - x0) / CELL)), h = Math.ceil((z1 - z0) / CELL), at = new Float32Array(w * (h + 1) * 4).fill(255), best = new Float32Array(w * h * 4);
   L.forEach(([x, z, y, r], n) => {
     const R = r * REACH + CELL;
@@ -71,7 +73,6 @@ void main(){
   if (length(vR.xz) < 0.28) discard;      // (its own pole)
   gl_FragColor = vec4(-vR.y); }` });
 LAMPS.at = { value: new THREE.Vector4() };
-let job = null;
 LAMPS.cast = (renderer, scene) => {        // true while there's more to do
   if (LAMPS.done || !LAMPS.table) return false;
   const { x: w, y: h } = LAMPS.dim.value;
