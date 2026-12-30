@@ -196,7 +196,7 @@ const OUT = 'layout(location = 1) out highp vec4 gNormalDepth;\n';
 // rim: a warm edge of sunlight where a sunlit surface turns away from you, the
 // cel-animation highlight. streaks: the diagonal white glints anime draws on glass.
 export function gbuffer(mat, { noInk = false, ink = noInk ? 'none' : 'normal', paint = true, emissiveByColor = false,
-  rim = ink === 'normal' || ink === 'soft', streaks = false, detail = paint, relief = detail ? 0.3 : 0, gloss = 0.1, shine = 24, leaf = false, snow = 1, smooth = false, wallPhoto = '', barkPhoto = '', soil = false } = {}) {
+  rim = ink === 'normal' || ink === 'soft', streaks = false, detail = paint, relief = detail ? 0.3 : 0, gloss = 0.1, shine = 24, leaf = false, snow = 1, smooth = false, wallPhoto = '', barkPhoto = '', soil = false, tint = '' } = {}) {
   if (ink === 'normal') mat.shadowSide = THREE.DoubleSide;   // (back faces alone let light leak in a saw-tooth where a roof meets its wall)
   mat.userData.snow = paint && detail;   // (island.js: the particles sampled off it get the same snow)
   const prev = mat.onBeforeCompile;
@@ -316,7 +316,7 @@ export function gbuffer(mat, { noInk = false, ink = noInk ? 'none' : 'normal', p
     ${streaks ? `float sunR = pow(max(dot(reflect(-Vr, normal), uSunView), 0.0), 900.0);
     float hedge = texture2D(tPaint, vec2(atan(Rw.z, Rw.x) * 0.45, 0.3)).r * 0.5 - 0.12;                            // what stands across from it
     skyR = mix(vec3(0.10, 0.11, 0.09) * mix(1.0, 0.3, uNight), skyR, smoothstep(hedge, hedge + 0.14, Rw.y));
-    outgoingLight += skyR * (0.16 + 0.84 * fr) * uReal + vec3(1.0, 0.85, 0.6) * sunR * 7.0 * uDay * uReal;`
+    outgoingLight += skyR * ${tint ? `vec3(${tint}) * (0.34 + 0.66 * fr)` : '(0.16 + 0.84 * fr)'} * uReal + vec3(1.0, 0.85, 0.6) * sunR * 7.0 * uDay * uReal;`
     : `float sp = pow(max(dot(normal, Hr), 0.0), ${shine.toFixed(1)});
     outgoingLight += ((lightIn * sp * (1.0 - uNight) + gLampSheen) * ${(gloss * 1.6).toFixed(3)} + skyR * fr * ${(gloss * 1.2).toFixed(3)}) * uReal;`}
   }` : ''}${rim ? `{
@@ -349,7 +349,7 @@ export function gbuffer(mat, { noInk = false, ink = noInk ? 'none' : 'normal', p
     }
     s.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => `gbufA|${smooth ? 1 : 0}|${wallPhoto}|${barkPhoto}|${soil ? 1 : 0}|${snow}|${relief}|${gloss}|${shine}|${leaf === 'petal' ? 2 : leaf ? 1 : 0}|${detail ? 1 : 0}|${ink}|${paint ? 1 : 0}|${emissiveByColor ? 1 : 0}|${rim ? 1 : 0}|${streaks ? 1 : 0}|${mat.type}|${mat.map ? 1 : 0}|${mat.alphaTest}`;
+  mat.customProgramCacheKey = () => `gbufA|${smooth ? 1 : 0}|${wallPhoto}|${barkPhoto}|${soil ? 1 : 0}|${snow}|${relief}|${gloss}|${shine}|${leaf === 'petal' ? 2 : leaf ? 1 : 0}|${detail ? 1 : 0}|${ink}|${paint ? 1 : 0}|${emissiveByColor ? 1 : 0}|${rim ? 1 : 0}|${streaks ? 1 : 0}|${mat.type}|${mat.map ? 1 : 0}|${mat.alphaTest}|${tint}`;
   return mat;
 }
 
@@ -558,7 +558,7 @@ export function groundDetail(mat, { grid = null, bark = false } = {}) {
       if (gMix.y > 0.004) diffuseColor.rgb *= mix(vec3(1.0), phC(tAsC, wp / 2.1, 1.0 / 2.1) * vAsA * mix(vec3(1.0), phC(tAsC, wq / 9.0, 1.0 / 9.0) * vAsA, 0.6), gMix.y * uPhoto * uRealG);
     }
     diffuseColor.rgb *= mix(vec3(1.0), mix(mix(vec3(0.74, 0.69, 0.62), vec3(0.75, 0.75, 0.74), zone), vec3(0.72, 0.73, 0.76), tar), hard * uRealG * (1.0 - smoothstep(0.7, 0.82, mn)));   // (not snow)
-    if (gMix.z > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, phC(tMulch, wp / 1.4, 1.0 / 1.4) * clamp(dot(c, vec3(0.33)) / 0.085, 0.5, 1.2) * (0.85 + (f2.b - 0.5) * 0.9), gMix.z);   // (torn bark)
+    if (gMix.z > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, phC(tMulch, wp / 1.4, 1.0 / 1.4) * mix(vec3(1.0), vec3(0.98, 0.42, 0.43), smoothstep(3.6, 4.6, c.r / max(c.g, 0.002))) * clamp(dot(c, vec3(0.33)) / 0.085, 0.5, 1.2) * (0.85 + (f2.b - 0.5) * 0.9), gMix.z);   // (torn bark)
     diffuseColor.rgb += grass * (f2.g - 0.5) * vec3(0.07, 0.04, -0.04);      // patches a touch yellower or bluer
     if (uGrid.z > 0.0) {
       vec2 fq = fract((wp - uGrid.xy) / uGrid.zw) * uGrid.zw, d2 = min(fq, uGrid.zw - fq);
@@ -797,6 +797,8 @@ export function makeMaterials(T) {
     line: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true }), { detail: false }),
     chip: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true }), { detail: false, gloss: 0.03 }),   // loose bark (quad.js)
     glass: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, map: T.glass }), { emissiveByColor: true, streaks: true, relief: 0 }),
+    // the science building's office: its clear panes are teal glass (IMG_2423, 2424)
+    teal: gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, vertexColors: true, map: T.glass, color: '#5fc6d6' }), { emissiveByColor: true, streaks: true, relief: 0, tint: '0.55, 0.92, 1.05' }),
     // lamp heads and light fittings: unlit, and turned up at night so they bloom
     glow: gbuffer(new THREE.MeshBasicMaterial({ vertexColors: true }), { ink: 'none', paint: false }),
     louver: toon({ map: T.louver }),

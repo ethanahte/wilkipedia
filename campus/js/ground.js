@@ -399,15 +399,15 @@ function stadiumPaint(p, g, W, H) {
 // The ground round the science building (IMG_2411–2452): the drive, the walks, turf and bark in turn along the canopies, the
 // path by the creek, the court's bark bed and the south lawn. Painted twice: roughly on the world map, then on its own.
 function sciPaint(p, fine = false) {
-  const [x0, z0, x1, z1] = SCI.box, R = SCI.ramp, TAR = '#6c7075', WALK = '#dedad1', TURF = '#64a03c', BARK = '#74492f', RED = '#6d3f2c', LAWN = '#79b54a';
+  const [x0, z0, x1, z1] = SCI.box, R = SCI.ramp, TAR = '#808386', WALK = '#dedad1', TURF = '#4f8440', BARK = '#5f3a28', RED = '#57241c', LAWN = '#548843';
   if (fine) {
     p.rect(x0, z0, x1, z1, '#d6d2c9');
   }
-  p.rect(-93.5, 69.6, -7.5, 81.6, TAR); p.rect(-7.5, 72, 30, 84, TAR); p.rect(-14, 81.4, -4.5, 122, TAR);        // the drive
+  p.rect(-93.5, 69.6, -7.5, 81.6, TAR); p.rect(-7.5, 72, 30, 84, TAR); p.rect(-27, 81.4, -4.5, 122, TAR);        // the drive
   p.rect(-92.6, 81.4, -89.6, 157, TAR);                                // the path by the creek
   if (fine) {
-    p.rect(-93.2, 73.9, -30, 75.1, '#575a5f');                         // the long patch in the drive (IMG_2450)
-    p.rect(-45, 76.8, -33, 79.6, '#7b7d80');
+    p.rect(-93.2, 73.9, -30, 75.1, '#63666a');                         // the long patch in the drive (IMG_2450)
+    p.rect(-45, 76.8, -33, 79.6, '#868889');
   }
   const out = [[-88.2, SCI.curbZ], [R.x, SCI.curbZ]];
   for (let i = 1; i <= 24; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI / 2; out.push([R.x + Math.cos(a) * SCI.curbR, R.z + Math.sin(a) * SCI.curbR]); }

@@ -184,13 +184,29 @@ export function youngTree(W, x, z, R, { h = 4.4, stake = true, y = 0, cols = G.l
 }
 
 // A full-grown shade tree: fat trunk, limbs, and a broad uneven crown.
-export function shadeTree(W, x, z, R, { h = 9, y = 0, cols = G.dark } = {}) {
+export function shadeTree(W, x, z, R, { h = 9, y = 0, cols = G.dark, bark = G.barkDark, rad = 0.3, limbs = 0.13, leaf = false } = {}) {      // leaf: cols are its leaves in spring too
   const trunkH = h * 0.36, cr = h * 0.3, cy = y + trunkH + cr * 1.1;
-  const top = trunk(W, x, y, z, trunkH, 0.3, 0.23, G.barkDark, 9);
-  const u = R(), of = (list) => list[Math.floor(u * list.length) % list.length], col = () => of(treeCols(cols, 'shade', SEASON));
-  noteCrown(x, cy, z, cr * 1.5, cr * 1.2, ratio(of(treeCols(cols, 'shade', LOOK)), col()));
-  seasonal(W, (V) => { if (WINTER) branches(V, x, y + trunkH, z, cy + cr * 0.3, cr * 1.4, cr * 1.25, 0.09, G.barkDark, 13); });
-  crown(W, x, cy, z, cr * 1.5, cr * 1.2, col, { n: 13, per: Math.round(20 + cr * 7), size: 1.05 + cr * 0.12, from: top, th: 0.13, bark: G.barkDark });
+  const top = trunk(W, x, y, z, trunkH, rad, rad * 0.77, bark, rad > 0.35 ? 14 : 9), look = (s) => (leaf && s === 'spring' ? cols : treeCols(cols, 'shade', s));
+  const u = R(), of = (list) => list[Math.floor(u * list.length) % list.length], col = () => of(look(SEASON));
+  noteCrown(x, cy, z, cr * 1.5, cr * 1.2, ratio(of(look(LOOK)), col()));
+  seasonal(W, (V) => { if (WINTER) branches(V, x, y + trunkH, z, cy + cr * 0.3, cr * 1.4, cr * 1.25, 0.09, bark, 13); });
+  crown(W, x, cy, z, cr * 1.5, cr * 1.2, col, { n: 13, per: Math.round(20 + cr * 7), size: 1.05 + cr * 0.12, from: top, th: limbs, bark });
+}
+
+// A big smooth-barked shade tree that forks about 3 m up into three heavy stems, its crown wide and hanging low (the
+// science building's court: IMG_2439, 2442, 2444).
+export function forked(W, x, z, R, { h = 11.5, fork = 3.1, rad = 0.32, wide = 0.56, cols, bark }) {
+  const r = own(x, z + 7), a0 = r() * 6.283, sm = { seg: 14, rings: 12 }, lx = (r() - 0.5) * 0.3, lz = (r() - 0.5) * 0.3, F = [x + lx, fork, z + lz];
+  tube(W, [[x, -0.08, z], [x + lx * 0.2, fork * 0.4, z + lz * 0.2], [x + lx, fork + 0.25, z + lz]], (k) => rad * (1.12 - 0.22 * Math.sin(Math.min(1, k * 1.15) * 3.14) - 0.06 * k), bark, { ...sm, lobe: rootLobe(r, 5, 0.45, 0.12) });
+  const tips = [0, 1, 2].map((i) => {
+    const a = a0 + i * 2.1 + (r() - 0.5) * 0.5, o = i ? 1.5 + r() * 0.6 : 0.5, y1 = fork + (i ? 1.9 : 2.7) + r() * 0.4, at = (k, y) => [F[0] + Math.cos(a) * o * k, y, F[2] + Math.sin(a) * o * k], th = rad * (i ? 0.56 : 0.7);
+    tube(W, [[F[0], fork - 0.25, F[2]], at(0.42, fork + (i ? 0.45 : 0.9)), at(0.75, fork + (y1 - fork) * 0.55), at(1, y1)], (k) => th * (1 - 0.35 * k), bark, { ...sm, seg: 11 });
+    return at(1, y1);
+  });
+  const rx = h * wide, ry = (h - fork) * 0.56, cy = fork + ry * 1.02, u = R(), of = (list) => list[Math.floor(u * list.length) % list.length], look = (s) => (s === 'spring' ? cols : treeCols(cols, 'shade', s)), col = () => of(look(SEASON));
+  noteCrown(x, cy, z, rx, ry, ratio(of(look(LOOK)), col()));
+  seasonal(W, (V) => { if (WINTER) for (const t of tips) branches(V, ...t, cy + ry * 0.3, rx * 0.62, ry * 0.8, 0.045, bark, 7); });
+  crown(W, x, cy, z, rx, ry, col, { n: 20, per: 62, size: 0.95, from: tips, th: rad * 0.24, bark });
 }
 
 // One flat branchlet of needles, lying along `dir` from its foot and hanging a little at the tip. (12 corners, like

@@ -1387,7 +1387,15 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
     - The curved roofs use 'metal' so collide.js lets you stand on them.
     - Round it: the curved ramp to the hall's stage doors (walkable), its court, turf and bark strips with Adirondack chairs, the log fence, bike racks, the
       court's bark bed and trees, the mounded south lawn (`sciHill`) with ten redwoods. The creek trees there stand along the fence.
-    - Judged from the photos, not measured: how far back the two raised clerestory roofs and the shafts stand, where doors fall between bays, tree spots.
+    - **Redone the same day against the photos through the same lens** (Ethan: the first version "looks nothing like real life"). For each photo the
+      camera's place, heading, tilt and height were solved from known corners, then doors, bays, posts, scuppers, trees, tables and beds were read off the
+      photos as world positions, and the model was rendered from the same spot beside the photo. Do it this way for the next building: judging the model by
+      its own renders is what went wrong.
+    - What the measuring gave: from every free end the order is a door, a pair of tiled bays, two doors, another pair 12 m on. A bay is nine 1/3 m tiles
+      across, four under the windows, two windows of 3 × 3. Canopy posts stand 3.1 m out. Wall joints are hairlines (`face()`).
+    - The court: `forked()` trees (nature.js, pale trunk forking low into three stems), a dark red bark bed with one curved edge (`BED_EDGE` in layout.js; the
+      bark shader reddens any bed painted `RED`), square four-bench tables (`table4`). Office glass is the 'teal' material; wall lamps are flat black packs.
+    - Judged from the photos, not measured: how far back the raised roofs and most shafts stand, tree crowns, the ramp's outer curve.
       The plates' words (PHYSICS 101, CHEMISTRY 112…) are read off the photos.
     - Not done: the walls across the drive (B's south side and the P building's end), seen only in passing.
     - `python3 -m http.server` sometimes drops module requests on load (the page stays on "Starting…"): reload, or serve with a longer request queue.

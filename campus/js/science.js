@@ -20,17 +20,17 @@ import { canvasTex, decalMat } from './toon.js';
 import { LIGHTS } from './lights.js';
 import { seat, tap } from './things.js';
 import { addCircle, addHeight, addOBB, addSegment, addBox } from './collide.js';
-import { shadeTree, conifer, shrub, flax, grassTuft } from './nature.js';
+import { shadeTree, forked, conifer, shrub, flax, grassTuft } from './nature.js';
 import { picnic, poppies } from './quad.js';
 import { brute } from './quadwear.js';
 import { curb, arc } from './frontlot.js';
 
-const CREAM = color('#e9e2cf'), JOINT = color('#c6bfac'), BAND = color('#9a9994'), CAP = color('#d9d6cb'), ROOFG = color('#b0b3b4'), UNDER = color('#7d848b'), PALE = color('#d9dad8'),
-  POST = color('#d2d1cb'), DOOR = color('#aeaca6'), DFRAME = color('#9a9993'), GROUT = color('#c0a0a2'), BRONZE = color('#2a2624'), BLACK = color('#1b1c1f'), TEAL = color('#4cc4d8'), TEAL_D = color('#3ba6c0'),
-  NAVY = color('#25345f'), RAIL = color('#50565d'), CONC = color('#cbc6bb'), WHITE = color('#eceae3'), RED = color('#b3282d'), STEEL = color('#b3b8bd'), SHADE = color('#8d9297'), GALV = color('#a9aeb3'), LOG = color('#b39674');
-const TILE = ['#8a444f', '#904953', '#833f4a', '#964e58', '#8c454f'].map(color), CAP_M = color('#703a44');
-const Y1 = 2.4, Y2 = 3.7, ROOF = 4.75, TOP = 5.35, GAP = 0.015;                       // the level joints, the roof, the parapet
-const D = 3.7, RR = 6.77, roofY = (d) => Y2 - RR + Math.sqrt(RR * RR - d * d);         // the canopies' curve, d metres from the wall
+const CREAM = color('#efe7d0'), JOINT = color('#cbc2ab'), BAND = color('#8b918d'), CAP = color('#e0dac8'), ROOFG = color('#bfc2be'), UNDER = color('#8b959c'), PALE = color('#d9dad8'),
+  POST = color('#d2d6d0'), DOOR = color('#a4aaa6'), DFRAME = color('#939a96'), GROUT = color('#c9b3b0'), BRONZE = color('#2a2624'), BLACK = color('#1b1c1f'), TEAL = color('#4fc6d6'), TEAL_D = color('#3cb0c8'), BLIND = color('#7fc3c6'),
+  NAVY = color('#25345f'), RAIL = color('#6d7376'), CONC = color('#cbc6bb'), WHITE = color('#eceae3'), RED = color('#b3282d'), STEEL = color('#b3b8bd'), SHADE = color('#8d9297'), GALV = color('#a9aeb3'), LOG = color('#b39674');
+const TILE = ['#8d5562', '#925a67', '#87505d', '#965f6b', '#8f5764'].map(color), CAP_M = color('#703a44');
+const Y1 = 2.4, Y2 = 3.7, ROOF = 4.75, TOP = 5.35, GAP = 0.009;                       // the level joints, the roof, the parapet
+const D = 4.1, PD = 3.1, RR = 6.35, roofY = (d) => Y2 - RR + Math.sqrt(RR * RR - d * d);   // the canopies' curve, d metres from the wall: level at the wall, the eave down at 2.2 (measured off IMG_2415, 2430, 2439); PD: the posts
 const signs = [];
 
 export function buildScience(W, decals) {
@@ -39,16 +39,19 @@ export function buildScience(W, decals) {
   north(W); west(W); courtFaces(W); ends(W);
   office(W);
   // the raised roofs with clerestory windows (IMG_2412, 2424, 2442) and the plain shafts
-  clere(W, [-79.4, 92.6, -70.4, 102.2], 4.6, 7.55, -76, { n: [[5.0, 8.7, 4], [3.0, 4.5, 2]], w: [[0.35, 4.2, 4], [4.7, 6.2, 2]] });
+  clere(W, [-78.8, 91.9, -71.4, 100.3], 4.4, 7.1, -75.6, { n: [[4.45, 7.2, 4], [2.9, 4.15, 2]], w: [[0.3, 3.2, 4], [3.5, 4.9, 2]] }, 0.5);   // (placed by solving IMG_2423 and 2424 together)
   clere(W, [-50, 97.2, -38, 105.6], ROOF, 7.8, -44.5, { n: [[1, 5.4, 4], [6.6, 11, 4]], s: [[1, 5.4, 4], [6.6, 11, 4]], e: [[1, 3.8, 3], [4.6, 7.4, 3]] });
-  for (const [x, z, w, d, h] of [[-41.4, 92.8, 3, 3, 7.7], [-77.5, 136.2, 2.6, 2.6, 6.9], [-69.5, 136.4, 2.4, 2.4, 6.6]]) shaft(W, x, z, w, d, h);
+  for (const [x, z, w, d, h] of [[-34, 99.2, 2.4, 2.4, 9.1], [-44.8, 108.2, 2.3, 2, 7.9], [-41.8, 108.2, 1.5, 1.8, 7.7], [-63, 113, 2, 2, 8.2], [-66, 138.8, 2.8, 2.2, 7.9], [-72.6, 138.8, 2.8, 2.2, 7.9]]) shaft(W, x, z, w, d, h);
   tower(W); hall(W);
   ramp(W); court(W); strips(W); south(W);
   putSigns(decals);
 }
 
 // ── small parts ──
-const face = (W, e, y0, y1, o = {}) => courses(W, e, o.t0 ?? 0, o.t1 ?? e.len, y0, y1, { mat: 'plaster', col: CREAM, groove: JOINT, ...o });
+const face = (W, e, y0, y1, o = {}) => {
+  courses(W, e, o.t0 ?? 0, o.t1 ?? e.len, y0, y1, { mat: 'plaster', col: CREAM, groove: JOINT, ...o, ts: [] });
+  onWall(W, e, 0, 0, 0.0315, () => { for (const t of o.ts || []) if (!(o.holes || []).some((h) => t > h[0] && t < h[1])) W.quad('line', [t - 0.006, y0, 0], [t + 0.006, y0, 0], [t + 0.006, y1, 0], [t - 0.006, y1, 0], JOINT); });   // (the panels' joints are hairlines: IMG_2430)
+};
 // a stretch of wall, its two level joints and the band between them when it has one
 function wall(W, e, { band = false, top = TOP, ts = [], holes = [], t0, t1 } = {}) {
   face(W, e, 0, Y1 - GAP, { ts, holes, t0, t1 }); face(W, e, Y1 + GAP, Y2 - GAP, { ts, holes, t0, t1, col: band ? BAND : CREAM }); face(W, e, Y2 + GAP, top, { ts, holes, t0, t1 });
@@ -67,8 +70,8 @@ function door(W, e, t, name = null, s = -1, { w = DW, kick = false } = {}) {
 // the black half-shade lamps by the bays
 function lamp(W, e, t, y = 2.55, lit = true) {
   onWall(W, e, t, y, 0.03, () => {
-    W.box('coat', 0, 0, 0.03, 0.14, 0.2, 0.06, BLACK); W.cyl('coat', 0, -0.06, 0.15, 0.16, 0.07, 0.14, 14, BLACK, { bottom: false });
-    W.tris('glow', [[-0.1, -0.05, 0.1], [0.1, -0.05, 0.1], [0, -0.05, 0.26]], [[0, -1, 0], [0, -1, 0], [0, -1, 0]], null, color('#ffe6bd'));
+    W.bevel = true; W.box('coat', 0, 0.02, 0.07, 0.2, 0.3, 0.14, BLACK); W.bevel = false;                        // (a flat black wall pack with a pale lens: IMG_2417)
+    W.quad('glow', [-0.075, -0.1, 0.142], [0.075, -0.1, 0.142], [0.075, 0.06, 0.142], [-0.075, 0.06, 0.142], color('#ffe6bd'));
   });
   if (lit) LIGHTS.push([e.ax + e.dx * t + e.nx * 0.25, e.az + e.dz * t + e.nz * 0.25, y - 0.15, 3.6]);
 }
@@ -106,7 +109,7 @@ function body(W) {
 // ── the canopies ──
 // posts: where along the wall. open: the stretches (over the bays) where the roof starts 95 cm out from the wall. m0, m1:
 // this end is mitred into the other run.
-const DS = [0, 0.5, 0.95, 1.45, 1.95, 2.45, 2.9, 3.3, D];
+const DS = [0, 0.5, 0.95, 1.5, 2.05, 2.6, PD, 3.65, D];
 function canopy(W, e, t0, t1, posts, open, { m0 = false, m1 = false } = {}) {
   const A = (d) => (m0 ? t0 + d : t0), B = (d) => (m1 ? t1 - d : t1), nor = (d) => [0, Math.sqrt(RR * RR - d * d) / RR, d / RR], neg = (v) => v.map((q) => -q);
   const isOpen = (t) => open.some(([a, b]) => t > a && t < b);
@@ -123,7 +126,7 @@ function canopy(W, e, t0, t1, posts, open, { m0 = false, m1 = false } = {}) {
     for (let t = t0 + 0.2; t < t1; t += 0.42) {
       const lim = Math.min(m0 ? t - t0 : D, m1 ? t1 - t : D, D), from = isOpen(t) ? 0.95 : 0; if (lim < from + 0.1) continue;
       const n = 6; for (let i = 0; i < n; i++) {
-        const u = from + ((lim - from) * i) / n, v = from + ((lim - from) * (i + 1)) / n, yu = roofY(u), yv = roofY(v), h = 0.035, w = 0.011;
+        const u = from + ((lim - from) * i) / n, v = from + ((lim - from) * (i + 1)) / n, yu = roofY(u), yv = roofY(v), h = 0.055, w = 0.018;
         W.quad('coat', [t - w, yu, u], [t - w, yv, v], [t - w, yv + h, v], [t - w, yu + h, u], ROOFG); W.quad('coat', [t + w, yv, v], [t + w, yu, u], [t + w, yu + h, u], [t + w, yv + h, v], ROOFG);
         W.quad('coat', [t - w, yv + h, v], [t + w, yv + h, v], [t + w, yu + h, u], [t - w, yu + h, u], PALE);
         if (i % 2 === 0) { const v2 = from + ((lim - from) * (i + 2)) / n, y2 = roofY(v2); W.quad('coat', [t + 0.06, yu - 0.085, u], [t + 0.2, yu - 0.085, u], [t + 0.2, y2 - 0.085, v2], [t + 0.06, y2 - 0.085, v2], SHADE); }
@@ -143,18 +146,17 @@ function canopy(W, e, t0, t1, posts, open, { m0 = false, m1 = false } = {}) {
       for (const t of [p, q]) W.rod('coat', [t, roofY(0.05) - 0.05, 0.02], [t, roofY(0.95) - 0.05, 0.95], 0.08, PALE);
     }
     // purlins, the wall plate, the deep beam over the posts
-    for (const [d, h, w] of [[0.95, 0.1, 0.06], [1.75, 0.1, 0.06], [2.45, 0.1, 0.06], [3, 0.2, 0.1]]) { const p = A(d) + 0.1, q = B(d) - 0.1; W.box('coat', (p + q) / 2, roofY(d) - 0.09 - h / 2, d, q - p, h, w, POST); }
+    for (const [d, h, w] of [[0.95, 0.14, 0.09], [1.95, 0.14, 0.09], [PD, 0.24, 0.12], [3.85, 0.1, 0.09]]) { const p = A(d) + 0.1, q = B(d) - 0.1; W.box('coat', (p + q) / 2, roofY(d) - 0.09 - h / 2, d, q - p, h, w, POST); }
     // the posts, and a pair of arched beams from each to one plate on the wall
-    const beam = (t, f, w, d0 = 0.05, d1 = 3) => { let l = null; for (let i = 0; i <= 6; i++) { const d = d0 + ((d1 - d0) * i) / 6, c = [t, f(d), d]; if (l) W.rod('coat', l, c, w, POST); l = c; } };
-    const low = (d) => 2.42 + 0.92 * Math.sqrt(Math.max(0, 1 - (d / 3.35) ** 2)) - 0.1;
+    const beam = (t, f, w, d0 = 0.05, d1 = PD) => { let l = null; for (let i = 0; i <= 6; i++) { const d = d0 + ((d1 - d0) * i) / 6, c = [t, f(d), d]; if (l) W.rod('coat', l, c, w, POST); l = c; } };
+    const low = (d) => 2.24 + 1.0 * Math.sqrt(Math.max(0, 1 - (d / 3.36) ** 2));      // from the same plate on the wall down to the post's top (IMG_2417, 2438)
     posts.forEach((t, i) => {
-      W.box('coat', t, 1.26, 3, 0.15, 2.52, 0.15, POST); W.box('coat', t, 0.012, 3, 0.26, 0.024, 0.26, POST);
-      const corner = (m0 && t - t0 < 3.4) || (m1 && t1 - t < 3.4);
+      W.box('coat', t, 1.26, PD, 0.13, 2.52, 0.13, POST); W.box('coat', t, 0.012, PD, 0.24, 0.024, 0.24, POST);
+      const corner = (m0 && t - t0 < 3.6) || (m1 && t1 - t < 3.6);
       if (corner) return;
-      beam(t, (d) => roofY(d) - 0.17, 0.11, 0.05, 3.5); beam(t, low, 0.1);
-      W.rod('coat', [t, 2.3, 3], [t, roofY(3.55) - 0.12, 3.55], 0.08, POST);
+      beam(t, (d) => roofY(d) - 0.17, 0.13, 0.05, 3.95); beam(t, low, 0.12);
       W.box('coat', t, 3.36, 0.04, 0.24, 0.5, 0.03, PALE);
-      const n = posts[i + 1]; if (n) beam((t + n) / 2, (d) => roofY(d) - 0.15, 0.08, 0.05, 3.5);
+      const n = posts[i + 1]; if (n) beam((t + n) / 2, (d) => roofY(d) - 0.15, 0.11, 0.05, 3.95);
     });
   });
   for (const t of posts) addBox(...[0, 1].flatMap((k) => [e.ax + e.dx * t + e.nx * 3 + (k ? 0.08 : -0.08), e.az + e.dz * t + e.nz * 3 + (k ? 0.08 : -0.08)]), 2.7);
@@ -162,9 +164,9 @@ function canopy(W, e, t0, t1, posts, open, { m0 = false, m1 = false } = {}) {
 const evenly = (a, b, step) => { const n = Math.max(1, Math.round((b - a) / step)); return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n); };
 
 // ── a pair of tiled bays, and the scupper on the wall above ──
-const HW = 3, BD = 0.7, TS = 0.375;
+const HW = 3, BD = 0.6, TS = 1 / 3;                                                    // nine tiles across a half, four under its windows (IMG_2417, 2430)
 function bays(W, e, tc) {
-  const R = rng(700 + Math.round(e.ax * 3 + e.az * 7 + tc * 11)), top = (u) => 3 - 0.45 * (u / HW) ** 2;
+  const R = rng(700 + Math.round(e.ax * 3 + e.az * 7 + tc * 11)), top = (u) => 2.86 - 0.44 * (u / HW) ** 2;
   onWall(W, e, tc, 0, 0.02, () => {
     for (const s of [-1, 1]) {
       const x0 = s < 0 ? -HW - 0.05 : 0.05, x1 = x0 + HW, z = BD + (s > 0 ? 0.04 : 0), N = 8;     // (one half stands a little prouder)
@@ -176,19 +178,20 @@ function bays(W, e, tc) {
         W.quad('coat', [a, top(a) - 0.03, z + l], [b, top(b) - 0.03, z + l], [b, top(b) + h, z + l], [a, top(a) + h, z + l], PALE);
       }
       W.quad('flat', [x1, 0, z], [x1, 0, 0], [x1, top(x1), 0], [x1, top(x1), z], GROUT); W.quad('flat', [x0, 0, 0], [x0, 0, z], [x0, top(x0), z], [x0, top(x0), 0], GROUT);
-      const wide = s < 0 ? [1, 4] : [4, 7], slim = s < 0 ? [5, 7] : [1, 3];           // the wider window toward the outside
-      const win = (i, j) => j >= 3 && j < 6 && ((i >= wide[0] && i < wide[1]) || (i >= slim[0] && i < slim[1]));
+      const wide = [1, 4], slim = [5, 8];                                             // two windows a half, each three tiles by three
+      const win = (i, j) => j >= 4 && j < 7 && ((i >= wide[0] && i < wide[1]) || (i >= slim[0] && i < slim[1]));
       tiles(W, x0, x1, 0, top, z + 0.005, TS, R, win);
       for (const [p, q] of [wide, slim]) {
-        const a = x0 + p * TS, b = x0 + q * TS, y0 = 3 * TS, y1 = 6 * TS;
-        W.with(0, 0, z, 0, () => { glassIn(W, a + 0.05, b - 0.05, y0 + 0.05, y1 - 0.05, LIT, 0.004); rim(W, a, b, y0, y1, 0.08, BRONZE, 0.05); for (let y = y0 + 0.12; y < y1 - 0.6; y += 0.05) W.quad('line', [a + 0.08, y + 0.5, 0.012], [b - 0.08, y + 0.5, 0.012], [b - 0.08, y + 0.512, 0.012], [a + 0.08, y + 0.512, 0.012], color('#6f7478')); });
+        const a = x0 + p * TS, b = x0 + q * TS, y0 = 4 * TS, y1 = 7 * TS;
+        W.with(0, 0, z, 0, () => { glassIn(W, a + 0.05, b - 0.05, y0 + 0.05, y1 - 0.05, LIT, 0.004); rim(W, a, b, y0, y1, 0.055, BRONZE, 0.045); for (let y = y0 + 0.12; y < y1 - 0.6; y += 0.05) W.quad('line', [a + 0.08, y + 0.5, 0.012], [b - 0.08, y + 0.5, 0.012], [b - 0.08, y + 0.512, 0.012], [a + 0.08, y + 0.512, 0.012], color('#6f7478')); });
       }
-      if (s > 0) W.with(x1, 0, z, Math.PI / 2, () => tiles(W, 0.01, z, 0, () => top(x1), 0.005, 0.35, R, undefined, TS));
-      else W.with(x0, 0, 0, -Math.PI / 2, () => tiles(W, 0, z - 0.01, 0, () => top(x0), 0.005, 0.35, R, undefined, TS));
+      if (s > 0) W.with(x1, 0, z, Math.PI / 2, () => tiles(W, 0.01, z, 0, () => top(x1), 0.005, 0.6, R, undefined, TS));
+      else W.with(x0, 0, 0, -Math.PI / 2, () => tiles(W, 0, z - 0.01, 0, () => top(x0), 0.005, 0.6, R, undefined, TS));
     }
     // the arch's flashing, a line on the wall just above
     for (let i = 0; i < 12; i++) { const a = -HW + i * HW / 6, b = a + HW / 6; W.quad('coat', [a, top(a) + 0.1, 0.03], [b, top(b) + 0.1, 0.03], [b, top(b) + 0.13, 0.03], [a, top(a) + 0.13, 0.03], CAP); }
   });
+  if (e.nx < 0) onWall(W, e, tc, 0, 0.02, () => { W.box('plaster', 0, 1.36, BD + 0.04, 0.09, 2.7, 0.09, CREAM); });   // (IMG_2430)
   scupper(W, e, tc);
 }
 function scupper(W, e, t) {
@@ -213,36 +216,37 @@ function run(W, e, { doors, tcs, ts }) {
   for (const [t, name, s, o] of doors) door(W, e, t, name, s, o);
 }
 function north(W) {
-  const e = rWall(-71.6, 87.8, -30, 87.8, 0, -1);                                      // (t runs east to west)
-  const tcs = [7, 20.8, 33.2];
-  run(W, e, { tcs, ts: [2.8, 13.9, 27.7, 36.9, 40.6], doors: [[1.5, 'PHYSICS 101', 1], [12.5, null, 1], [15.3, null, -1], [26.2, null, 1], [28.6, null, -1], [37.9, null, -1], [39.8, 'BOYS', -1]] });
-  canopy(W, e, 0.9, 40.7, evenly(1.5, 40.1, 4.4), pairs(tcs));
-  lamp(W, e, 3.5); lamp(W, e, 17.4); lamp(W, e, 29.75); camera(W, e, 41.2); flood(W, e, 26.5); flood(W, e, 41.0);
-  covers(W, e, [10.6, 24.4]);
+  // (t runs east to west. The rhythm, measured off IMG_2415, 2439 and 2442, is the same from every free end: a door, a pair
+  // of bays, two doors, a pair of bays 12.1 m on.)
+  const e = rWall(-71.6, 87.8, -30, 87.8, 0, -1), tcs = [6.25, 18.4, 31.2];
+  run(W, e, { tcs, ts: [2.4, 9.6, 13.2, 21.8, 25.2, 34.6, 38.9], doors: [[1.27, 'PHYSICS 101', -1], [12.1, null, 1], [14.4, null, -1], [24, null, 1], [26.4, null, -1], [37.9, null, -1], [39.8, 'BOYS', -1]] });
+  canopy(W, e, 0.3, 41.2, evenly(0.45, 41.05, 4.25), pairs(tcs));
+  lamp(W, e, 2.65); lamp(W, e, 13.25); lamp(W, e, 25.2); camera(W, e, 41.2); camera(W, e, 0.25, 5.1); flood(W, e, 26.5); flood(W, e, 41.0);
+  covers(W, e, [10.6, 24.4]); brute(W, -36.9, 85.15);
 }
 function west(W) {
-  const e = rWall(-84.4, 100.4, -84.4, 141.8, -1, 0), tcs = [8.3, 21, 34.2];           // (north to south)
-  run(W, e, { tcs, ts: [4.9, 14.5, 27.9, 38.3], doors: [[1.9, 'GIRLS', -1], [3.8, 'CHEMISTRY 112', -1], [13.1, null, 1], [15.9, null, -1], [26.4, null, 1], [28.9, null, -1], [39.5, 'SCIENCE LAB 114', 1]] });
+  const e = rWall(-84.4, 100.4, -84.4, 141.8, -1, 0), tcs = [10.6, 23, 35.2];          // (north to south)
+  run(W, e, { tcs, ts: [4.9, 7.2, 16.8, 28.2, 39.0], doors: [[1.9, 'GIRLS', -1], [3.8, 'CHEMISTRY 112', -1], [15.7, null, 1], [17.9, null, -1], [27.1, null, 1], [29.3, null, -1], [40.15, 'SCIENCE LAB 114', 1]] });
   onWall(W, e, 1.9, 0, 0.1, () => slats(W, 0, 0.5, 0.5, 0.4, { col: DOOR, frame: DFRAME, out: 0.05 }));
   onWall(W, e, 0.6, 1.55, 0.035, () => W.box('coat', 0, 0, 0.004, 0.3, 0.13, 0.014, NAVY)); signs.push([e, 0.6, 1.55, 0.05, 0.29, 0.12, 'RISER ROOM']);
-  canopy(W, e, 1.1, 40.2, evenly(1.7, 39.6, 4.4), pairs(tcs));
-  lamp(W, e, 4.95); lamp(W, e, 17.6); lamp(W, e, 30.7); bell(W, e, 4.7, 3); camera(W, e, 0.4); camera(W, e, 41); flood(W, e, 0.9);
-  onWall(W, e, 37.75, 0, 0.03, () => {                                                 // the fire riser
+  canopy(W, e, 0.5, 41.1, evenly(0.65, 40.95, 4.25), pairs(tcs));
+  lamp(W, e, 6.2); lamp(W, e, 16.8); lamp(W, e, 28.2); bell(W, e, 4.7, 3); camera(W, e, 0.4); camera(W, e, 41); flood(W, e, 0.9);
+  onWall(W, e, 38.8, 0, 0.03, () => {                                                 // the fire riser
     W.cyl('coat', 0, 0, 0.16, 0.055, 0.055, 2.9, 10, WHITE); W.cyl('coat', 0, 0.75, 0.16, 0.09, 0.09, 0.1, 10, WHITE); W.cyl('coat', 0, 1.35, 0.16, 0.09, 0.09, 0.22, 10, RED);
     W.rod('steel', [-0.16, 1.02, 0.28], [0.16, 1.02, 0.28], 0.03, RED); W.rod('steel', [0, 1.02, 0.16], [0, 1.02, 0.28], 0.03, STEEL);
   });
   covers(W, e, [11.8, 25.2]);
-  const p = (t, d) => [e.ax + e.nx * d, e.az + t]; brute(W, ...p(16.9, 0.45));
+  const p = (t, d) => [e.ax + e.nx * d, e.az + t]; brute(W, ...p(16.8, 0.45));
 }
 function courtFaces(W) {
-  const a = rWall(-57, 114.5, -57, 141.8, 1, 0), ta = [6.6, 19];                       // (the west wing's: south to north)
-  run(W, a, { tcs: ta, ts: [2.9, 12.8, 23], doors: [[1.7, 'SCIENCE LAB 115', -1], [11.3, null, 1], [14.5, null, -1], [23.9, null, -1, { kick: true }], [25.7, null, 1]] });
-  canopy(W, a, 1.0, 27.3, evenly(1.6, 24.3, 4.5), pairs(ta), { m1: true });
-  const b = rWall(-57, 114.5, -30, 114.5, 0, 1), tb = [7.6, 19.6];                     // (the north wing's: west to east)
-  run(W, b, { tcs: tb, ts: [4, 13.6, 23.4], doors: [[1.4, null, 1], [3.2, null, 1], [12.2, null, 1], [15, null, -1], [24.7, 'PHYSICS 120', -1]] });
-  canopy(W, b, 0, 25.8, evenly(3, 25.3, 4.5).slice(1), pairs(tb), { m0: true });
-  lamp(W, a, 10.3); lamp(W, a, 22.6); lamp(W, b, 11.1); lamp(W, b, 23.4); camera(W, a, 0.5); covers(W, a, [15.6]); covers(W, b, [13.5]);
-  brute(W, -54.35, 140.9); brute(W, -31.2, 117.6);
+  const a = rWall(-57, 114.5, -57, 141.8, 1, 0), ta = [6.2, 18.1];                     // (the west wing's: south to north)
+  run(W, a, { tcs: ta, ts: [2.4, 9.6, 13.2, 21.6], doors: [[1.2, 'SCIENCE LAB 115', -1], [12.1, null, 1], [14.3, null, -1], [23.9, null, -1, { kick: true }], [25.7, null, 1]] });
+  canopy(W, a, 0.3, 27.3, evenly(0.45, 23.2, 4.3), pairs(ta), { m1: true });
+  const b = rWall(-57, 114.5, -30, 114.5, 0, 1), tb = [8.7, 20.7];                     // (the north wing's: west to east)
+  run(W, b, { tcs: tb, ts: [5.3, 13.7, 17.3, 24.4], doors: [[1.4, null, 1], [3.2, null, 1], [12.6, null, 1], [14.8, null, -1], [25.75, 'PHYSICS 120', 1]] });
+  canopy(W, b, 0, 26.7, evenly(3.8, 26.55, 4.3).slice(1), pairs(tb), { m0: true });
+  lamp(W, a, 9.9); lamp(W, a, 22.2); lamp(W, b, 13.7); lamp(W, b, 24.4); camera(W, a, 0.35, 5.0); covers(W, a, [15.6]); covers(W, b, [13.5]);
+  brute(W, -54.4, 140.75); brute(W, -29.75, 117.95);
 }
 function covers(W, e, ts) {                                                            // round brown covers in the walk
   for (const t of ts) { const x = e.ax + e.dx * t + e.nx * 1.9, z = e.az + e.dz * t + e.nz * 1.9; W.with(x, 0.034, z, 0, () => { W.with(0, 0, 0, 0, () => flatDisc(W, 0.31, color('#8f8a80'))); W.with(0, 0.004, 0, 0, () => flatDisc(W, 0.27, color('#6e4a38'))); }); }
@@ -263,7 +267,9 @@ function ends(W) {
   onWall(W, s, 11.5, 0, 0.03, () => { W.box('coat', 0, 3.4, 0.09, 0.42, 0.55, 0.18, SHADE); W.box('coat', 0.08, 4.4, 0.05, 0.05, 1.5, 0.05, SHADE); });
   onWall(W, s, 19.4, 0, 0.03, () => { for (const x of [0, 0.4]) W.box('coat', x, 0.55, 0.03, 0.09, 0.14, 0.05, SHADE); });
   for (const [t, y] of [[26.9, 3.75], [26.6, 3.4]]) onWall(W, s, t, y, 0.03, () => { W.rod('steel', [0, 0, 0], [0, 0, 0.16], 0.03, SHADE); W.with(0, 0, 0.16, 0, () => { W.box('coat', 0, 0, 0.06, 0.18, 0.18, 0.12, SHADE); disc(W, 0, 0, 0.122, 0.12, BLACK); }); });   // loudspeakers
-  camera(W, s, 27); flood(W, s, 25.9); onWall(W, s, 3.4, 4.4, 0.03, () => { for (const x of [0, 0.5]) { W.rod('steel', [x, -0.4, 0.12], [x, 0.7, 0.12], 0.03, WHITE); W.rod('steel', [x, 0, 0], [x, 0, 0.12], 0.03, SHADE); } });   // antennas
+  camera(W, s, 27.1, 5.15); onWall(W, s, 26.75, 3.75, 0.03, () => {        // two loudspeakers on the blue band (IMG_2438)
+    for (const [x, y, d] of [[0, 0, 0.36], [0.16, 0.42, 0.3]]) { W.rod('coat', [x, y, 0], [x, y, d - 0.16], 0.04, BLACK); W.cyl('coat', x, y - 0.13, d, 0.1, 0.17, 0.26, 14, BLACK, { bottom: true }); }
+  }); onWall(W, s, 3.4, 4.4, 0.03, () => { for (const x of [0, 0.5]) { W.rod('steel', [x, -0.4, 0.12], [x, 0.7, 0.12], 0.03, WHITE); W.rod('steel', [x, 0, 0], [x, 0, 0.12], 0.03, SHADE); } });   // antennas
   // beside the glass box: a wall each side with a tiled niche, a steel fountain in it, and a hose box (IMG_2423)
   const n1 = rWall(-71.6, 87.8, -71.6, 90.1, -1, 0), n2 = rWall(-84.4, 100.4, -81.5, 100.4, 0, -1);
   for (const [e, t, hx] of [[n1, 1.6, 0.62], [n2, 1.4, 2.2]]) {
@@ -282,30 +288,34 @@ function ends(W) {
 
 // ── the glass office on the corner ──
 function office(W) {
-  const [x0, z0, x1, z1] = SCI.office, H = 4.6, rows = [0.15, 1.24, 2.36, 3.48, H - 0.08];
+  const [x0, z0, x1, z1] = SCI.office, H = 4.4, rows = [0.15, 1.21, 2.32, 3.36, H - 0.1];
   W.prism('flat', [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], 0, H, color('#30363c'), { topMat: 'roof', topCol: color('#d9d8d3') });
   const n = rWall(x0, z0, x1, z0, 0, -1), w = rWall(x0, z0, x0, z1, -1, 0);              // (n: east to west; w: north to south)
-  for (const [e, nc, dr] of [[n, 11, -1], [w, 12, 1]]) onWall(W, e, 0, 0, 0.02, () => {
+  for (const [e, nc, dr] of [[n, 11, -1], [w, 11, 1]]) onWall(W, e, 0, 0, 0.02, () => {
     const cw = e.len / nc;
     W.box('conc', e.len / 2, 0.075, 0.06, e.len + (dr < 0 ? 0.2 : 0), 0.15, 0.2, WHITE);
     for (let i = 0; i < nc; i++) for (let j = 0; j < 4; j++) {
       if (i === dr && j < 2) continue;
       const a = i * cw, b = a + cw, p = rows[j], q = rows[j + 1];
       if (j === 0 || j === 3) W.quad('steel', [a, p, 0.02], [b, p, 0.02], [b, q, 0.02], [a, q, 0.02], j ? TEAL : TEAL_D);
-      else glassIn(W, a, b, p, q, LIT, 0.02);
+      else {                                                                        // clear teal glass, a blind over two thirds of it (IMG_2424, close up)
+        W.quad('teal', [a, p, 0.02], [b, p, 0.02], [b, q, 0.02], [a, q, 0.02], LIT, [[0, 0], [cw, 0], [cw, q - p], [0, q - p]]);
+        const u = a + (dr < 0 ? 0.26 : 0.05), v = b - (dr < 0 ? 0.05 : 0.26), lo = j === 2 ? p + 0.05 : p + 0.2 + 0.5 * ((i * 7 % 5) / 5);
+        for (let y = q - 0.12; y > lo; y -= 0.055) W.quad('line', [u, y - 0.036, 0.024], [v, y - 0.036, 0.024], [v, y, 0.024], [u, y, 0.024], BLIND);
+      }
     }
-    for (let i = 0; i <= nc; i++) bar(W, Math.min(Math.max(i * cw, 0.04), e.len - 0.04), (rows[0] + H) / 2, 0.07, H - rows[0], BLACK, 0.1, 0.01);
-    for (let j = 0; j < 5; j++) for (const [a, b] of dr > 0 && j < 2 ? [[0, cw], [2 * cw, e.len]] : [[0, e.len]]) bar(W, (a + b) / 2, rows[j], b - a, 0.07, BLACK, 0.095, 0.01);
-    W.box('coat', e.len / 2, H, 0, e.len + 0.2, 0.09, 0.26, BLACK);
+    for (let i = 0; i <= nc; i++) bar(W, Math.min(Math.max(i * cw, 0.04), e.len - 0.04), (rows[0] + H) / 2, 0.055, H - rows[0], BRONZE, 0.06, 0.01);
+    for (let j = 0; j < 5; j++) for (const [a, b] of dr > 0 && j < 2 ? [[0, cw], [2 * cw, e.len]] : [[0, e.len]]) bar(W, (a + b) / 2, rows[j], b - a, 0.06, BRONZE, 0.055, 0.01);
+    W.box('coat', e.len / 2, H - 0.02, 0, e.len + 0.24, 0.16, 0.3, color('#8f9896'));
   });
-  W.box('coat', x0, H / 2 + 0.07, z0, 0.26, H - 0.14, 0.26, BLACK);
-  deepDoor(W, w, (w.len / 12) * 1.5, w.len / 12 - 0.16, 2.2, BLACK, { glass: true, frameCol: BLACK, single: true });
+  W.box('coat', x0, H / 2 + 0.04, z0, 0.22, H - 0.22, 0.22, BRONZE);
+  deepDoor(W, w, (w.len / 11) * 1.5, w.len / 11 - 0.16, 2.2, BLACK, { glass: true, frameCol: BLACK, single: true });
 }
 
 // ── a raised block under an arched roof, with clerestory windows whose tops follow the arch ──
 // xm, yc: where the arch is highest, and how high. Windows: [from, to, columns] along each face, left to right from outside.
-function clere(W, [x0, z0, x1, z1], y0, yc, xm, win) {
-  const far = Math.max(x1 - xm, xm - x0), top = (x) => yc - 1.0 * ((x - xm) / far) ** 2, N = 14, xs = Array.from({ length: N + 1 }, (_, i) => x0 + ((x1 - x0) * i) / N);
+function clere(W, [x0, z0, x1, z1], y0, yc, xm, win, drop = 1) {
+  const far = Math.max(x1 - xm, xm - x0), top = (x) => yc - drop * ((x - xm) / far) ** 2, N = 14, xs = Array.from({ length: N + 1 }, (_, i) => x0 + ((x1 - x0) * i) / N);
   for (let i = 0; i < N; i++) {                                                         // the walls under the arch, the roof, its deep grey edge
     const a = xs[i], b = xs[i + 1], ya = top(a), yb = top(b), o = 0.3, k = [(ya - yb), b - a].map((v, _, l) => v / Math.hypot(...l));
     W.quad('plaster', [a, y0, z1], [b, y0, z1], [b, yb, z1], [a, ya, z1], CREAM); W.quad('plaster', [b, y0, z0], [a, y0, z0], [a, ya, z0], [b, yb, z0], CREAM);
@@ -317,7 +327,7 @@ function clere(W, [x0, z0, x1, z1], y0, yc, xm, win) {
   for (const k in win) { const e = E[k], yt = (t) => top(e.ax + e.dx * t) - 0.3, b0 = y0 + 0.35;
     for (const [a, b, n] of win[k]) onWall(W, e, 0, 0, 0.01, () => {
       const cw = (b - a) / n;
-      for (let i = 0; i < n; i++) { const p = a + i * cw, q = p + cw; W.quad('glass', [p, b0, 0.02], [q, b0, 0.02], [q, yt(q), 0.02], [p, yt(p), 0.02], color('#7fd0e6'), 'auto'); W.rod('coat', [p, yt(p), 0.05], [q, yt(q), 0.05], 0.08, BLACK); }
+      for (let i = 0; i < n; i++) { const p = a + i * cw, q = p + cw; W.quad('teal', [p, b0, 0.02], [q, b0, 0.02], [q, yt(q), 0.02], [p, yt(p), 0.02], LIT, 'auto'); W.rod('coat', [p, yt(p), 0.05], [q, yt(q), 0.05], 0.08, BLACK); }
       for (let i = 0; i <= n; i++) { const p = a + i * cw; bar(W, p, (b0 + yt(p)) / 2, 0.07, yt(p) - b0, BLACK, 0.09, 0); }
       bar(W, (a + b) / 2, b0, b - a, 0.07, BLACK, 0.09, 0); const m = b0 + 0.62; for (let y = m; y < Math.min(yt(a), yt(b)) - 0.25; y += 0.62) bar(W, (a + b) / 2, y, b - a, 0.055, BLACK, 0.085, 0);
     });
@@ -398,7 +408,7 @@ function ramp(W) {
   // its walls: white plaster outside, bare concrete toward the court, each a hand above the way
   const side = (pts, out, mat, col, lip) => {
     for (let k = 0; k + 1 < pts.length; k++) {
-      const [ax, az, ya] = pts[k], [bx, bz, yb] = pts[k + 1], l = Math.hypot(bx - ax, bz - az), nx = (out * (bz - az)) / l, nz = (-out * (bx - ax)) / l, t = 0.2, A = [ax + nx * t, az + nz * t], B = [bx + nx * t, bz + nz * t], p = ya + lip, q = yb + lip;
+      const [ax, az, ya] = pts[k], [bx, bz, yb] = pts[k + 1], t = 0.2 * out, u = S[Math.min(k, N)], v = S[Math.min(k + 1, N)], A = [ax + u[0] * t, az + u[1] * t], B = [bx + v[0] * t, bz + v[1] * t], p = ya + lip, q = yb + lip;
       const f = (a, b, c, d) => (out > 0 ? W.quad(mat, b, a, d, c, col) : W.quad(mat, a, b, c, d, col));
       f([A[0], 0, A[1]], [B[0], 0, B[1]], [B[0], q, B[1]], [A[0], p, A[1]]); f([bx, 0, bz], [ax, 0, az], [ax, p, az], [bx, q, bz]); f([A[0], p, A[1]], [B[0], q, B[1]], [bx, q, bz], [ax, p, az]);
     }
@@ -423,11 +433,16 @@ function rail(W, pts, h) {
     const [ax, ay, az] = pts[i], [bx, by, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 0.12)), rot = -Math.atan2(bz - az, bx - ax);
     for (const [y, t] of [[h, 0.05], [h - 0.12, 0.03], [0.1, 0.035]]) W.rod('steel', [ax, ay + y, az], [bx, by + y, bz], t, RAIL);
     for (let k = 0; k < n; k++) { const q = k / n; W.box('coat', ax + (bx - ax) * q, ay + (by - ay) * q + h / 2 + 0.02, az + (bz - az) * q, 0.018, h - 0.14, 0.018, RAIL, rot); }
-    run += L; if (run > 1.7 || !i) { run = 0; W.box('coat', ax, ay + h / 2, az, 0.055, h, 0.055, RAIL, rot); }
+    run += L; if (run > 1.7 || !i) { run = 0; W.box('coat', ax, ay + h / 2, az, 0.045, h, 0.045, RAIL, rot); }
     addSegment(ax, az, bx, bz, 0.08, Math.max(ay, by) + h, 0);
   }
   const [x, y, z] = pts[pts.length - 1]; W.box('coat', x, y + h / 2, z, 0.055, h, 0.055, RAIL);
 }
+
+// The trees: deep green ones with fluted grey-brown trunks by the drive (IMG_2411, 2424); in the court big ones with thick,
+// pale trunks that fork at about 3 m (IMG_2439, 2442, 2444)
+const PEAR = { cols: ['#7c9c4c', '#88a750', '#709045'].map(color), bark: color('#cdbfa8').multiplyScalar(1.1), rad: 0.2, fork: 1.9, wide: 0.44 };
+const OAK = { cols: ['#769a48', '#82a54d', '#6a8d42'].map(color), bark: color('#d6c8b0').multiplyScalar(1.7), rad: 0.31 };
 
 // ── the court inside the ramp ──
 const BLK = color('#28292b');
@@ -437,14 +452,30 @@ function curbed(W, P, h = 0.24, w = 0.26) {                                     
 }
 function court(W) {
   const R = rng(4451);
-  curbed(W, [[-24.6, 89.0], [-21.4, 90.3], [-22.2, 92.6], [-24.4, 92.2]]);              // (IMG_2413)
+  curbed(W, [[-24.9, 90.1], [-21.8, 90.9], [-22.4, 93], [-24.7, 92.8]]);              // (IMG_2413)
   curbed(W, [[-20.6, 90.2], [-18.6, 91.6], [-19.6, 93.6], [-21.2, 92.4]]);
   curbed(W, [[-18.4, 94.2], [-16.6, 94.2], [-16.4, 95.9], [-18.4, 95.9]], 0.1);
   W.cyl('bark', -19.9, 0.05, 92, 0.42, 0.34, 0.26, 14, color('#a08a70'));               // a stump in the middle one
   for (const [x, z, r] of [[-26, 95.1, 0], [-22.9, 95.1, 0], [-20.2, 95.3, 0]]) picnic(W, x, z, r, BLK, BLK, BLK, BLK);
-  curbed(W, [[-28.9, 84.9], [-25.9, 84.9], [-25.9, 87.9], [-28.9, 87.9]]);
-  shadeTree(W, -27.4, 86.4, R, { h: 8.6, y: 0.1 }); addCircle(-27.4, 86.4, 0.35);
+  curbed(W, [[-25.8, 86.1], [-22.9, 86.1], [-22.9, 88.4], [-25.8, 88.4]], 0.2);        // (placed from IMG_2411)
+  forked(W, -24.35, 87.25, R, { h: 9.4, ...PEAR }); addCircle(-24.35, 87.25, 0.3);
   W.cyl('steel', -13.4, 0, 79.6, 0.09, 0.09, 1.0, 14, GALV); addCircle(-13.4, 79.6, 0.1, 1.0);   // the bollard out in the drive
+}
+
+// a square table with four benches of its own, black mesh in rounded frames, on bent tubes (IMG_2439, 2444)
+function table4(W, x, z, rot) {
+  W.with(x, 0, z, rot, () => {
+    W.bevel = true; W.box('coat', 0, 0.75, 0, 1.22, 0.05, 1.22, BLK); W.bevel = false;
+    W.quad('coat', [-0.56, 0.777, 0.56], [0.56, 0.777, 0.56], [0.56, 0.777, -0.56], [-0.56, 0.777, -0.56], color('#55585b'));
+    for (let k = 0; k < 4; k++) W.with(0, 0, 0, (k * Math.PI) / 2, () => {
+      W.bevel = true; W.box('coat', 0, 0.45, 0.98, 1.1, 0.05, 0.28, BLK); W.bevel = false;
+      W.quad('coat', [-0.5, 0.477, 1.08], [0.5, 0.477, 1.08], [0.5, 0.477, 0.88], [-0.5, 0.477, 0.88], color('#55585b'));
+      for (const s of [-0.34, 0.34]) { const p = [[s, 0.43, 0.98], [s, 0.14, 0.98], [s, 0.06, 0.9], [s * 0.85, 0.06, 0.42], [s * 0.8, 0.14, 0.34], [s * 0.8, 0.73, 0.34]]; for (let i = 0; i + 1 < p.length; i++) W.rod('coat', p[i], p[i + 1], 0.05, BLK); W.box('coat', s, 0.03, 0.9, 0.05, 0.06, 0.05, BLK); }
+      seat(W, 0, 0.475, 0.98, [0, -1], [1, 0], 0);
+    });
+  });
+  addOBB(x, z, 1.22, 1.22, rot, 0.78);
+  for (let k = 0; k < 4; k++) { const a = rot + (k * Math.PI) / 2; addOBB(x + Math.sin(a) * 0.98, z + Math.cos(a) * 0.98, 1.1, 0.28, a, 0.48); }
 }
 
 // ── turf and bark along the canopies ──
@@ -460,7 +491,8 @@ function chair(W, x, z, rot) {                                                  
 function strips(W) {
   const R = rng(2430);
   // chairs in pairs on the turf, turned to the drive (IMG_2415, 2450)
-  for (const x of [-35.6, -42.9, -49.6, -56.2, -62.9, -70]) { const z = 83.3 + R() * 0.3; chair(W, x, z, Math.PI + 0.12); chair(W, x + 2.2, z + 0.1, Math.PI - 0.14); }
+  chair(W, -37.4, 82.5, Math.PI + 0.35); chair(W, -36.6, 83.5, Math.PI + 0.1);           // (IMG_2415, 2417)
+  for (const x of [-45, -49.6, -56.2, -62.9, -70]) { const z = 83.3 + R() * 0.3; chair(W, x, z, Math.PI + 0.12); chair(W, x + 2.2, z + 0.1, Math.PI - 0.14); }
   const edge = (a, b, c, d) => { for (const q of [[a, b, c, b], [c, b, c, d], [c, d, a, d], [a, d, a, b]]) W.beam('conc', ...q, 0, 0.055, 0.09, CONC); };
   for (const q of SCI.turf) edge(...q);
   for (const [a, b, c, d] of SCI.bark) {
@@ -472,7 +504,7 @@ function strips(W) {
     }
   }
   // the west end's bed: a wide shade tree, daisies and salvia, stepping stones, a log fence along the drive (IMG_2427, 2428)
-  shadeTree(W, -80.6, 83.4, R, { h: 8.2 }); addCircle(-80.6, 83.4, 0.35);
+  forked(W, -80.6, 83.4, R, { h: 8.8, ...PEAR }); addCircle(-80.6, 83.4, 0.35);
   for (const [x, z, s, c] of [[-86.6, 83.6, 0.75, '#c9a72c'], [-84.6, 84.4, 0.6, '#7d63a8'], [-77.6, 84.2, 0.7, '#7d63a8'], [-75.4, 83.2, 0.65, '#c9a72c'], [-83, 82.9, 0.5, '#7f9a62']]) shrub(W, x, z, R, { s, cols: [color(c).lerp(color('#6f8a44'), 0.55)], solid: false });
   poppies(W, -86, 82.9, R); for (let i = 0; i < 5; i++) W.cyl('conc', -79 + i * 0.75, 0, 82.7 + i * 0.42 + (i % 2) * 0.15, 0.24, 0.22, 0.06, 9, color('#a9a294'));
   for (let x = -88; x <= -73.3; x += 2.45) W.cyl('bark', x, 0, 81.95, 0.09, 0.08, 1.05, 9, LOG);
@@ -497,9 +529,9 @@ function rack(W, x, z) {
 // ── the court's oaks, the lawn's redwoods ──
 function south(W) {
   const R = rng(2442);
-  SCI.oaks.forEach(([x, z], i) => { shadeTree(W, x, z, R, { h: 9.6 + (i % 3) * 0.6, cols: [color('#86a24a'), color('#7b9845'), color('#94ab52')] }); addCircle(x, z, 0.38); });
-  for (const [x, z, r] of SCI.tables) picnic(W, x, z, r, BLK, BLK, BLK, BLK);
-  const B = SCI.bed.slice(1); for (let i = 0; i + 1 < B.length - 0; i++) { const [a, b] = [B[i], B[i + 1]]; W.beam('conc', a[0], a[1], b[0], b[1], 0, 0.07, 0.08, color('#b08a72')); }   // the bed's thin edging (IMG_2440, 2442)
+  SCI.oaks.forEach(([x, z], i) => { forked(W, x, z, R, { h: 11.4 + (i % 3) * 0.6, ...OAK }); addCircle(x, z, 0.42); });
+  for (const [x, z, r] of SCI.tables) table4(W, x, z, r);
+  const B = SCI.bed.slice(1); for (let i = 0; i + 1 < B.length - 0; i++) { const [a, b] = [B[i], B[i + 1]]; W.beam('conc', a[0], a[1], b[0], b[1], 0, 0.1, 0.09, color('#c9a896')); }   // the bed's thin edging (IMG_2440, 2442)
   for (const [x, z] of [[-14.9, 125.4], [-16.9, 130.6], [-20, 135.2], [-24.4, 139.2], [-29.8, 142.6], [-36, 145.4], [-42.8, 147.4], [-49.8, 148.8], [-57, 149.8], [-64.2, 150.6]]) {
     const y = sciHill(x, z); conifer(W, x, z, R, { h: 16.5 + R() * 4, y, bare: 0.25, bark: color('#8a5a44') }); addCircle(x, z, 0.42);
   }
