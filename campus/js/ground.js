@@ -12,8 +12,7 @@ import { color, offsetLine, clipLineZ, bankLine } from './geo.js';
 import { gbuffer, groundDetail, TOON, maxAniso } from './toon.js';
 import {
   WORLD, CAMPUS, LOTS, ROADS, BUILDINGS, FIELDS, TRACK, QUAD, STAGE,
-  LAWN_W, LAWN_E, lawnHeight, CEDAR, CREEK, TOWN, HOLES, cedarMound, holeY, polyBedY, BED_POLYS, bedDist, QBOX,
-} from './layout.js';
+  LAWN_W, LAWN_E, lawnHeight, CEDAR, CREEK, TOWN, HOLES, cedarMound, holeY, polyBedY, BED_POLYS, bedDist, QBOX, SCI, sciHill } from './layout.js';
 import { addHeight } from './collide.js';
 import { seasonMeadow, seasonGround, seasonGroundSlow } from './season.js';
 
@@ -204,8 +203,8 @@ export function buildGround(scene, q = 1) {
   // lawns and beds between buildings (from the satellite)
   p.rect(-176, -50, -160, 110, '#98b865');           // west edge by Calabazas
   p.rect(-93, -78, -88, 68, '#8fb35c');              // strip along B's west side
-  p.rect(-110, 100, -12, 150, '#97b765');            // round the science building
   p.rect(-160, 40, -148, 110, '#98b865');
+  sciPaint(p);
 
   // parking lots
   for (const L of LOTS) {
@@ -274,6 +273,14 @@ export function buildGround(scene, q = 1) {
   }
   addHeight((x, z) => { const h = cedarMound(x, z); return h > 0.005 ? h + 0.02 : null; });
 
+  // ── round the science building, in detail ──
+  const [ax0, az0, ax1, az1] = SCI.box, AW = Math.round(1100 * q), AH = Math.round(AW * (az1 - az0) / (ax1 - ax0)), ac = makeCanvas(AW, AH), ag = ac.getContext('2d'), ap = painter(ag, ax0, az0, ax1, az1, AW, AH);
+  sciPaint(ap, true);
+  const sciLook = seasonGround(ag, AW, AH, ap.sx);
+  MAPS.sci = { tex: texFrom(ac), b: SCI.box }; MAPS.sci.tex.userData.look = sciLook;
+  scene.add(hillPlane(ax0, az0, ax1, az1, 0.02, MAPS.sci.tex, SCI.box, sciHill, 0.6, [-87.9, 84.75, 3.05, 3.05, 1]));
+  addHeight((x, z) => { const h = sciHill(x, z); return h > 0.005 ? h + 0.02 : null; });
+
   // ── stadium detail ──
   const S = { x0: TRACK.x - 50, z0: TRACK.z - 92, x1: TRACK.x + 50, z1: TRACK.z + 92 };
   const SW = Math.round(1000 * q), SH = Math.round(SW * 1.84);
@@ -289,6 +296,7 @@ export function buildGround(scene, q = 1) {
   return { async repaint(rest) {
     paintWorld(); await rest(); await seasonGroundSlow(g, WW, WH, p.sx, rest);
     quadPaint(qp, qg, QW, QH, Q); await rest(); await seasonGroundSlow(qg, QW, QH, qp.sx, rest);
+    sciPaint(ap, true); await rest(); await seasonGroundSlow(ag, AW, AH, ap.sx, rest);
     stadiumPaint(painter(sg, S.x0, S.z0, S.x1, S.z1, SW, SH), sg, SW, SH); await rest(); await seasonGroundSlow(sg, SW, SH, SW / (S.x1 - S.x0), rest);
   }, show() { for (const k in MAPS) MAPS[k].tex.needsUpdate = true; } };
 }
@@ -386,6 +394,34 @@ function stadiumPaint(p, g, W, H) {
   // the gold bolt at midfield
   const bolt = [[-6, 1.2], [-1, 0.2], [-1.6, -1.4], [6.5, -0.8], [1.2, 0.2], [1.8, 1.8]].map(([x, z]) => [cx + x, cz + z]);
   p.poly(bolt, '#f0a92a');
+}
+
+// The ground round the science building (IMG_2411–2452): the drive, the walks, turf and bark in turn along the canopies, the
+// path by the creek, the court's bark bed and the south lawn. Painted twice: roughly on the world map, then on its own.
+function sciPaint(p, fine = false) {
+  const [x0, z0, x1, z1] = SCI.box, R = SCI.ramp, TAR = '#6c7075', WALK = '#dedad1', TURF = '#64a03c', BARK = '#74492f', RED = '#6d3f2c', LAWN = '#79b54a';
+  if (fine) {
+    p.rect(x0, z0, x1, z1, '#d6d2c9');
+  }
+  p.rect(-93.5, 69.6, -7.5, 81.6, TAR); p.rect(-7.5, 72, 30, 84, TAR); p.rect(-14, 81.4, -4.5, 122, TAR);        // the drive
+  p.rect(-92.6, 81.4, -89.6, 157, TAR);                                // the path by the creek
+  if (fine) {
+    p.rect(-93.2, 73.9, -30, 75.1, '#575a5f');                         // the long patch in the drive (IMG_2450)
+    p.rect(-45, 76.8, -33, 79.6, '#7b7d80');
+  }
+  const out = [[-88.2, SCI.curbZ], [R.x, SCI.curbZ]];
+  for (let i = 1; i <= 24; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI / 2; out.push([R.x + Math.cos(a) * SCI.curbR, R.z + Math.sin(a) * SCI.curbR]); }
+  out.push([-10, 120.4], [-53, 120.4], [-53, 144.3], [-88.2, 144.3]); p.poly(out, WALK);
+  p.rect(x0, 85.2, -92.6, z1, BARK);                                   // along the fence, under the bike racks
+  p.rect(-88.2, SCI.curbZ, -87.6, 85.2, WALK);
+  p.poly(SCI.lawn, LAWN);
+  p.line([[-9.6, 119], [-9.6, 124], [-11.4, 131.5], [-16, 139.6], [-23.6, 146.4], [-33.4, 151.2], [-46, 154.1], [-62, 155.6], [-92, 156.4]], 5, TAR, { cap: 'butt' });
+  for (const [a, b, c, d] of SCI.turf) p.rect(a, b, c, d, TURF);
+  for (const [a, b, c, d] of SCI.bark) p.rect(a, b, c, d, BARK);
+  p.poly(SCI.bed, RED);
+  if (fine) for (let a = -1.5; a < -0.05; a += 0.17) {                  // the court's joints fan out from the hall (IMG_2413)
+    const f = (r) => [R.x + Math.cos(a) * r, R.z + Math.sin(a) * r]; p.line([f(4), f(R.r - R.w - 0.2)], 0.03, 'rgba(110,104,94,0.5)');
+  }
 }
 
 function fields(p) {

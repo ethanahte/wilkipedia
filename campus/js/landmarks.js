@@ -431,17 +431,6 @@ export function buildLandmarks(W, group, fontFamily) {
     W.quad('glass', [x + 1.2, 0.05, gz - 0.1], [x + 0.1, 0.05, gz - 0.1], [x + 0.1, 2.6, gz - 0.1], [x + 1.2, 2.6, gz - 0.1], color('#fff'), 'auto');
   }
   W.slab('mosaic', 115.4, -47.2, 115.55, -31.9, 0.2, 5.1, color('#ffffff'));
-
-  // ── the lecture hall's blue glass front, on its curved east side ──
-  const lecture = BUILDINGS.find((b) => b.id === 'S-lecture');
-  for (const ed of wallEdges(lecture.poly)) {
-    if (ed.nx < 0.3) continue;
-    W.with(ed.ax + ed.dx * ed.len / 2 + ed.nx * 0.06, 3, ed.az + ed.dz * ed.len / 2 + ed.nz * 0.06, ed.rot, () => {
-      const hw = ed.len / 2 - 0.3;
-      W.quad('glass', [-hw, -2.8, 0], [hw, -2.8, 0], [hw, 2.8, 0], [-hw, 2.8, 0], color('#b9d3ff'), [[0, 0], [hw * 2, 0], [hw * 2, 5.6], [0, 5.6]]);
-      for (let t = -hw; t <= hw + 0.01; t += hw / 3) W.box('flat', t, 0, 0.03, 0.1, 5.6, 0.08, color('#2b3440'));
-    });
-  }
 }
 
 // A rounded fabric awning against a west-facing wall at x (the ASB Office's,

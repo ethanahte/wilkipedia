@@ -67,14 +67,16 @@ export function buildProps(W, scene, q, M) {
   for (const side of [-1, 1]) {
     for (let z = -92; z < CREEK.culvert[0] - 4; z += 8 + R() * 5) {
       if (BRIDGES.some((b) => Math.abs(z - b.z) < 5)) continue;
-      const x = CREEK.x + side * (CREEK.top + 3 + R() * 3);
+      let x = CREEK.x + side * (CREEK.top + 3 + R() * 3);
+      if (side > 0 && z > 78) x = -93.95;                       // by the science building they stand along the fence (IMG_2434)
       if (BUILDINGS.some((b) => inPoly(x, z, b.poly))) continue;
       shadeTree(W, x, z, R, { h: 8 + R() * 5 });
       addCircle(x, z, 0.4);
     }
   }
-  // tall conifers south of the science building and west of the theatre
-  for (let x = -84; x < -14; x += 8.5) { conifer(W, x + R() * 2, 142 + R() * 3, R, { h: 14 + R() * 6 }); }
+  // (the redwoods south of the science building are science.js's; these draws keep everything after them where it was)
+  for (let i = 0; i < 36; i++) R();
+  // west of the theatre
   // (the row along Calabazas, between the sidewalk and the theatre)
   for (const { x, z } of alongLine(CALABAZAS_PTS, -12.5, 9, (x, z) => z > -95 && z < 12 && x > WORLD.x0 + 3)) {
     if (BUILDINGS.some((b) => inPoly(x, z, b.poly))) continue;
@@ -87,7 +89,7 @@ export function buildProps(W, scene, q, M) {
   }
   // round the fields
   for (let x = -40; x < 60; x += 11) shadeTree(W, x, 265 - x * 0.3, R, { h: 9 + R() * 3 });
-  for (const [x, z] of [[-150, 60], [-150, 85], [-30, 150], [140, 60], [150, 205], [200, 190], [60, 214]]) {
+  for (const [x, z] of [[-150, 60], [-150, 85], [-76, 161], [140, 60], [150, 205], [200, 190], [60, 214]]) {
     shadeTree(W, x, z, R, { h: 8 + R() * 4 }); addCircle(x, z, 0.4);
   }
 

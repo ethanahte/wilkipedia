@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { gbuffer, TOON } from './toon.js';
 import { MAPS } from './ground.js';
-import { WORLD, CREEK, creekAt, FIELDS, lawnHeight } from './layout.js';
+import { WORLD, CREEK, creekAt, FIELDS, SCI, lawnHeight, sciHill } from './layout.js';
 import { distToLine, rng } from './geo.js';
 import { WINTER, DRY_K } from './season.js';
 
@@ -25,7 +25,7 @@ function creekTex() {
   }
   return data(d, w, h);
 }
-function hillTex([x0, z0, x1, z1]) {
+function hillTex([x0, z0, x1, z1], lawnHeight) {
   const w = 256, h = 192, d = new Uint16Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) d[j * w + i] = THREE.DataUtils.toHalfFloat(lawnHeight(x0 + ((i + 0.5) / w) * (x1 - x0), z0 + ((j + 0.5) / h) * (z1 - z0)));
   return data(d, w, h);
@@ -60,7 +60,7 @@ export function buildLawn(scene) {
   const U = {
     uAt: { value: new THREE.Vector2() }, uTime: { value: 0 }, uDry: DRY_K, uFeet: { value: new THREE.Vector3() },
     tWorld: { value: world.tex }, bWorld: V4(world.b), tQuad: { value: quad.tex }, bQuad: V4(quad.b), tField: { value: field.tex }, bField: V4(field.b),
-    tHill: { value: hillTex(quad.b) }, tCreek: { value: creekTex() },
+    tHill: { value: hillTex(quad.b, lawnHeight) }, tSci: { value: MAPS.sci.tex }, bSci: V4(SCI.box), tHillS: { value: hillTex(SCI.box, sciHill) }, tCreek: { value: creekTex() },
   };
   const T = FIELDS.tennis;
   const mat = gbuffer(new THREE.MeshToonMaterial({ gradientMap: TOON, side: THREE.DoubleSide }), { ink: 'soft', paint: false, rim: false });
@@ -69,8 +69,8 @@ export function buildLawn(scene) {
     prev(s, r);
     Object.assign(s.uniforms, U);
     s.vertexShader = `attribute vec4 aOff; attribute float aT; varying vec3 vBlade;
-uniform vec2 uAt; uniform float uTime, uDry; uniform vec3 uFeet; uniform vec4 bWorld, bQuad, bField;
-uniform sampler2D tWorld, tQuad, tField, tHill, tCreek;
+uniform vec2 uAt; uniform float uTime, uDry; uniform vec3 uFeet; uniform vec4 bWorld, bQuad, bField, bSci;
+uniform sampler2D tWorld, tQuad, tField, tHill, tCreek, tSci, tHillS;
 bool inB(vec2 p, vec4 b) { return p.x > b.x && p.x < b.z && p.y > b.y && p.y < b.w; }
 vec2 uvB(vec2 p, vec4 b) { vec2 u = (p - b.xy) / (b.zw - b.xy); return vec2(u.x, 1.0 - u.y); }
 ` + s.vertexShader.replace('#include <begin_vertex>', `
@@ -78,6 +78,7 @@ vec2 uvB(vec2 p, vec4 b) { vec2 u = (p - b.xy) / (b.zw - b.xy); return vec2(u.x,
   float gy = 0.0; vec3 gc;
   if (inB(wp, bQuad)) { gc = textureLod(tQuad, uvB(wp, bQuad), 0.0).rgb; gy = texture2D(tHill, (wp - bQuad.xy) / (bQuad.zw - bQuad.xy)).r + 0.02; }
   else if (inB(wp, bField)) { gc = textureLod(tField, uvB(wp, bField), 0.0).rgb; gy = 0.02; }
+  else if (inB(wp, bSci)) { gc = textureLod(tSci, uvB(wp, bSci), 0.0).rgb; gy = texture2D(tHillS, (wp - bSci.xy) / (bSci.zw - bSci.xy)).r + 0.02; }
   else gc = textureLod(tWorld, uvB(wp, bWorld), 0.0).rgb;
   // grass is what's painted green, or the season's dry gold; paint, paving, soil and courts are not
   float grass = step(gc.r * mix(0.86, 0.62, uDry), gc.g) * step(gc.b, gc.g * 0.55) * step(0.03, gc.g);
@@ -101,7 +102,7 @@ vec2 uvB(vec2 p, vec4 b) { vec2 u = (p - b.xy) / (b.zw - b.xy); return vec2(u.x,
       // both sides of a blade are lit like the ground it grows from
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); nonPerturbedNormal = normal;');
   };
-  mat.customProgramCacheKey = () => 'lawn3';
+  mat.customProgramCacheKey = () => 'lawn4';
   const m = new THREE.Mesh(g, mat);
   m.frustumCulled = false; m.receiveShadow = true; m.userData.noHero = true; m.name = 'lawn'; m.visible = false;
   scene.add(m);

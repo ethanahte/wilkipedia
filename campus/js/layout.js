@@ -125,11 +125,11 @@ export const BUILDINGS = [
   { id: 'M', name: 'M building', style: 'mn', h: 4.2, poly: rect(-131.8, 57.4, -117, 109.5) },
   { id: 'M-bump', name: 'M building', style: 'plain', h: 3.6, poly: rect(-137, 79.4, -131.8, 87.8) },
   // Science
-  { id: 'S-top', name: 'Science building', style: 's', h: 5.2, poly: rect(-70, 87, -28, 96.3), barrel: 'x' },
-  { id: 'S-west', name: 'Science building', style: 's', h: 5.2, poly: rect(-84, 87, -65.5, 133.7), barrel: 'z' },
-  { id: 'S-mid', name: 'Science building', style: 's', h: 5.2, poly: rect(-65.5, 96.3, -28, 115), barrel: 'x' },
-  { id: 'S-inner', name: 'Science building', style: 's', h: 5.2, poly: rect(-60, 115, -48, 133.7), barrel: 'z' },
-  { id: 'S-lecture', name: 'Lecture Hall', style: 's', h: 7, poly: [[-28, 83.7], [-16, 83.7], [-11.5, 90], [-9.4, 101], [-11.5, 112], [-16, 118.3], [-28, 118.3]] },
+  // (footprints from OpenStreetMap; heights and everything on them from Ethan's photos IMG_2411–2452: science.js draws these)
+  { id: 'S', name: 'Science building', style: 'science', h: 5.35, poly: [[-71.6, 87.8], [-30, 87.8], [-30, 114.5], [-57, 114.5], [-57, 141.8], [-84.4, 141.8], [-84.4, 100.4], [-83.3, 100.4], [-83.3, 100.95], [-82.5, 100.95], [-82.5, 100.4], [-71.6, 100.4], [-71.6, 89.8], [-71.05, 89.8], [-71.05, 89.0], [-71.6, 89.0]] },
+  { id: 'S-office', name: 'Science office', style: 'science', h: 4.6, poly: rect(-81.5, 90.1, -71.6, 100.4) },
+  { id: 'S-tower', name: 'Science building', style: 'science', h: 7.3, poly: rect(-30, 98.8, -27.5, 112.8) },
+  { id: 'S-hall', name: 'Lecture Hall', style: 'science', h: 6.9, poly: rect(-27.5, 97, -15, 117.6) },
 ];
 
 // ── ground ──
@@ -384,6 +384,26 @@ export const FIELDS = {
   pool: { deck: rect(62, -15, 95, 15), water: rect(66.5, -10, 89.4, 10) },
 };
 
+// ── round the science building (Ethan's photos IMG_2411–2452; science.js, ground.js) ──
+// ramp: the curved ramp to the lecture hall's stage doors, an arc from its foot (a0) round to due east, then straight along the
+// hall's east wall to z1. walk: the curb round it all. turf / bark: the strips under the canopies, [x0, z0, x1, z1].
+export const SCI = {
+  box: [-94.3, 69, -6, 158], hall: [-27.5, 97, -15, 117.6], tower: [-30, 98.8, -27.5, 112.8], office: [-81.5, 90.1, -71.6, 100.4],
+  ramp: { x: -25.6, z: 97, r: 12.6, w: 2, a0: -1.23, z1: 109.6, h: 1.15 }, curbR: 15.6, curbZ: 81.4,
+  turf: [[-37.2, 81.5, -31.4, 84.3], [-43.8, 81.5, -39.4, 84.3], [-50.4, 81.5, -46.8, 84.3], [-57.2, 81.5, -52.5, 84.3], [-63.8, 81.5, -59.4, 84.3], [-71.2, 81.5, -66.2, 84.3],
+    [-89.6, 103.6, -87.9, 109.4], [-89.6, 112, -87.9, 119.6], [-89.6, 122.6, -87.9, 130.4], [-89.6, 133.2, -87.9, 140.4]],
+  bark: [[-39.4, 81.5, -37.2, 84.3], [-52.5, 81.5, -50.4, 84.3], [-59.4, 81.5, -57.2, 84.3], [-88, 81.5, -73.4, 85.2],
+    [-89.6, 98.8, -87.9, 103.6], [-89.6, 109.4, -87.9, 112], [-89.6, 119.6, -87.9, 122.6], [-89.6, 130.4, -87.9, 133.2]],
+  bed: [[-53.3, 118.2], [-32, 118.2], [-32.1, 120.4], [-33.6, 123.2], [-36.4, 124.9], [-39.4, 124.8], [-42.4, 124.0], [-45, 125.2], [-46.8, 128.4], [-47.7, 132.4], [-48.9, 136.4], [-51, 139], [-53.3, 139.6]],
+  lawn: [[-89.6, 144.3], [-53.3, 144.3], [-53.3, 139.6], [-51, 139], [-48.9, 136.4], [-47.7, 132.4], [-46.8, 128.4], [-45, 125.2], [-42.4, 124.0], [-39.4, 124.8], [-36.4, 124.9], [-33.6, 123.2], [-32.1, 120.4],
+    [-12.8, 120.4], [-12.6, 124], [-14.2, 130.5], [-18.4, 137.5], [-25, 143.6], [-34, 148.2], [-46, 151], [-62, 152.6], [-89.6, 153.4]],
+  oaks: [[-51.2, 134.2], [-50.4, 125.6], [-42.6, 121.3], [-35.4, 121.6]],
+  tables: [[-50.6, 129.8, 0.2], [-48.6, 121.4, -0.15], [-45.8, 123.6, 0.3], [-39, 121.4, 0.1], [-37.6, 123, -0.4]],
+};
+export function sciHill(x, z) {                         // the south lawn swells gently (IMG_2440, 2442)
+  const [a, , c, d] = SCI.box; if (x < a || x > c || z < 120 || z > d || !inside(SCI.lawn, x, z)) return 0;
+  return mound(edgeDist(SCI.lawn, x, z), 0.75, 9);
+}
 // Everything inside this outline is campus; houses fill the rest of the world.
 // OpenStreetMap's school grounds, plus the theatre corner west of the creek.
 export const CAMPUS = [[-219, -96], [39.4, -95.8], [60.3, -94.5], [100.8, -88.6], [114.2, -85.5], [185.6, -61.2],
@@ -449,7 +469,7 @@ export const ROOM_XFORM = {
   'R1': { map: [1349, 724, 1425, 852], world: [33.2, -22.9, 54.7, 25.2] },
   'R2': { map: [1244, 724, 1320, 852], world: [33.2, -22.9, 54.7, 25.2] },
   'R3': { map: [1140, 723, 1216, 852], world: [33.2, -22.9, 54.7, 25.2] },
-  'S1': { map: [483, 745, 749, 955], world: [-84, 83.7, -9.4, 133.7] },
+  'S1': { map: [483, 745, 749, 955], world: [-84.4, 87.8, -15, 141.8] },
   'M1': { map: [184, 571, 286, 788], world: [-147.7, 45, -117, 109.5] },
   'N1': { map: [135, 476, 277, 541], world: [-159, 16.8, -118, 37] },
   'C1': { map: [777, 208, 1070, 287], world: [-17.8, -52.8, 62.6, -30.4] },

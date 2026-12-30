@@ -368,7 +368,7 @@ export function umbrellaTable(W, x, z, R) {
 // The picnic tables (IMG_2333, 2334): coated steel mesh with rolled edges, on legs bent from one tube that runs from
 // under the top, down along the ground and up under the bench. The blue one by the cedar is solid and painted, on square
 // posts (IMG_2333).
-function picnic(W, x, z, rot, top, benchA, benchB, frame = greenDark, len = 1.85) {
+export function picnic(W, x, z, rot, top, benchA, benchB, frame = greenDark, len = 1.85) {
   const solid = top.b > top.r * 1.35 && top.b > top.g && benchA.equals(top);
   if (solid) paintedTable(W, x, z, rot, len);
   W.with(x, 0, z, rot, () => {

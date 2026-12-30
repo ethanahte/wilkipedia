@@ -487,11 +487,12 @@ function bedMap() {                       // metres to the nearest bed's edge, a
   BEDS = new THREE.DataTexture(d, w, h, THREE.RGFormat, THREE.HalfFloatType); BEDS.magFilter = BEDS.minFilter = THREE.LinearFilter; BEDS.unpackAlignment = 4; BEDS.needsUpdate = true;
   return BEDS;
 }
+// (grid's fifth value: no joints where snow lies, for ground that is part asphalt)
 export function groundDetail(mat, { grid = null, bark = false } = {}) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (s, r) => {
     prev?.(s, r);
-    s.uniforms.tDetail = { value: detailTex() }; s.uniforms.uRealG = REAL; s.uniforms.uPixel = PIXEL; s.uniforms.uDry = DRY_K;
+    s.uniforms.tDetail = { value: detailTex() }; s.uniforms.uRealG = REAL; s.uniforms.uPixel = PIXEL; s.uniforms.uDry = DRY_K; s.uniforms.uSnowG = SNOW_K;
     s.uniforms.uPhoto = PHOTO; s.uniforms.tMulch = { value: mulchTex() };
     [s.uniforms.tCoC, s.uniforms.tCoN] = photo('concrete'); [s.uniforms.tAsC, s.uniforms.tAsN] = photo('asphalt'); [s.uniforms.tGrC, s.uniforms.tGrN] = photo('grass');
     s.uniforms.tBeds = { value: bedMap() }; s.uniforms.uQBox = { value: new THREE.Vector4(...QBOX) };
@@ -500,7 +501,7 @@ export function groundDetail(mat, { grid = null, bark = false } = {}) {
   vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;
   // (each photograph's own average: the same everywhere, so it is read here and not at every point)
   vCoA = 1.0 / max(textureLod(tCoC, vec2(0.5), 10.0).rgb, vec3(0.02)); vAsA = 1.0 / max(textureLod(tAsC, vec2(0.5), 10.0).rgb, vec3(0.02)); vGrA = 1.0 / max(textureLod(tGrC, vec2(0.5), 10.0).rgb, vec3(0.02));`);
-    s.fragmentShader = PHOTO_FNS + 'uniform float uDry;\nuniform sampler2D tCoC;\nuniform sampler2D tCoN;\nuniform sampler2D tAsC;\nuniform sampler2D tAsN;\nuniform sampler2D tMulch;\nuniform sampler2D tGrC;\nuniform sampler2D tGrN;\nfloat gGr = 0.0;\nvec3 gMix = vec3(0.0);\nuniform sampler2D tDetail;\nuniform vec4 uGrid;\nuniform sampler2D tBeds;\nuniform vec4 uQBox;\nvec2 gSl = vec2(0.0);\nuniform float uRealG;\nvarying vec3 vGW;\nflat varying vec3 vCoA, vAsA, vGrA;\nvec2 gDx, gDy;\nvec3 phC(sampler2D t, vec2 uv, float k){ return textureGrad(t, uv, gDx * k, gDy * k).rgb; }\nvec2 phS(sampler2D t, vec2 uv, float k){ vec3 n = phC(t, uv, k) * 2.0 - 1.0; return -n.xy / max(n.z, 0.35); }\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    s.fragmentShader = PHOTO_FNS + 'uniform float uDry, uSnowG;\nuniform sampler2D tCoC;\nuniform sampler2D tCoN;\nuniform sampler2D tAsC;\nuniform sampler2D tAsN;\nuniform sampler2D tMulch;\nuniform sampler2D tGrC;\nuniform sampler2D tGrN;\nfloat gGr = 0.0;\nvec3 gMix = vec3(0.0);\nuniform sampler2D tDetail;\nuniform vec4 uGrid;\nuniform sampler2D tBeds;\nuniform vec4 uQBox;\nvec2 gSl = vec2(0.0);\nuniform float uRealG;\nvarying vec3 vGW;\nflat varying vec3 vCoA, vAsA, vGrA;\nvec2 gDx, gDy;\nvec3 phC(sampler2D t, vec2 uv, float k){ return textureGrad(t, uv, gDx * k, gDy * k).rgb; }\nvec2 phS(sampler2D t, vec2 uv, float k){ vec3 n = phC(t, uv, k) * 2.0 - 1.0; return -n.xy / max(n.z, 0.35); }\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   {
     // gMix: how much of this point is concrete, asphalt, bark
     // (only what is really here is read: this shader covers half the screen)
@@ -564,7 +565,7 @@ export function groundDetail(mat, { grid = null, bark = false } = {}) {
       float d = min(d2.x, d2.y), w = 0.012 * (1.0 - zone * (0.35 + 0.4 * f1.r)) + fw * mix(0.5, 0.3, zone), e = min(fq.x, fq.y);
       float groove = 1.0 - smoothstep(w, w * 2.2, d);
       float lip = smoothstep(w, w * 1.6, e) * (1.0 - smoothstep(w * 1.6, w * 3.4, e));
-      float pave = hard * smoothstep(0.35, 0.5, mx) * (1.0 - smoothstep(0.05, 0.14, fw));
+      float pave = hard * smoothstep(0.35, 0.5, mx) * (1.0 - smoothstep(0.05, 0.14, fw))${grid?.[4] ? ' * (1.0 - uSnowG)' : ''};
       vec2 cell = floor((wp - uGrid.xy) / uGrid.zw);
       float tone = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;   // each slab poured a shade apart
       diffuseColor.rgb *= (1.0 - (0.5 + 0.2 * zone) * groove * pave) * (1.0 + 0.14 * lip * pave) * (1.0 + tone * 0.08 * hard * smoothstep(0.35, 0.5, mx));
@@ -587,7 +588,7 @@ export function groundDetail(mat, { grid = null, bark = false } = {}) {
   #include <alphamap_fragment>`);
   };
   const key = mat.customProgramCacheKey.bind(mat);
-  mat.customProgramCacheKey = () => `gdet|${bark ? 1 : 0}|` + key();
+  mat.customProgramCacheKey = () => `gdet|${bark ? 1 : 0}${grid?.[4] ? 's' : ''}|` + key();
   return mat;
 }
 

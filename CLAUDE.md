@@ -1377,6 +1377,20 @@ Founders: Ethan Liu and Jonathan Lee. README.md has setup and architecture;
       photo, not measured. Left out on purpose: the cones and orange posts (road works), the horse on the marquee, the red box's words.
     - The name stands off the wall in two layers (`raised`). Its face has never been photographed close up.
     - Decals must never be `transparent`: blending mixes the picture's depth and signs turn white at a slant (`decalMat` uses alphaToCoverage).
+  - **The science building (S) and round it** (Ethan 2026-12-30: "complete the details of the S building and maybe the surroundings"; his photos
+    IMG_2411–2452, taken in September and found in his Photos app; they stay out of the repo). All in `campus/js/science.js`; plan and ground in `SCI`
+    (layout.js), painted by `sciPaint` (ground.js) on its own detailed layer, `MAPS.sci`.
+    - The outline is OpenStreetMap's: an L with the glass office in its corner, the maroon tower, and the Lecture Hall. The older rounded hall with blue
+      glass was invented; it's gone. Style `science` means buildings.js only makes its collider.
+    - `run()` = a long face: grooved plaster walls, doors, pairs of maroon-tiled bays, scuppers. `canopy()` = the curved roofs, open beside the wall over the
+      bays, mitred in the court. The blue-grey band is only on the end walls and the hall.
+    - The curved roofs use 'metal' so collide.js lets you stand on them.
+    - Round it: the curved ramp to the hall's stage doors (walkable), its court, turf and bark strips with Adirondack chairs, the log fence, bike racks, the
+      court's bark bed and trees, the mounded south lawn (`sciHill`) with ten redwoods. The creek trees there stand along the fence.
+    - Judged from the photos, not measured: how far back the two raised clerestory roofs and the shafts stand, where doors fall between bays, tree spots.
+      The plates' words (PHYSICS 101, CHEMISTRY 112…) are read off the photos.
+    - Not done: the walls across the drive (B's south side and the P building's end), seen only in passing.
+    - `python3 -m http.server` sometimes drops module requests on load (the page stays on "Starting…"): reload, or serve with a longer request queue.
   - **The quad's ground, close up** (Ethan 2026-12-24: first a sample round the cedar, then "铺到整个广场… 不动其他楼"). Everything in it is
     from his photos (IMG_2330–2340, 2349–2352, 2366, 2386). The quad really is flat: only the beds and the two lawns have relief.
     - Light: `campus/light/summer.bin` / `winter.bin` (325 KB each, one is fetched), the sky and bounced light at 65 × 52 × 8 points, read

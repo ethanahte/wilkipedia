@@ -8,7 +8,7 @@
 //          teal glass, recessed entrances with grey canopies; see rFace()
 //   caf/p  single-storey wings with a covered walkway, warm yellow doors and a
 //          band of clerestory windows
-//   s      the science building: white walls, curved metal barrel roofs
+//   science  the science building and its lecture hall: science.js
 //   theatre, gym, mn, admin, library, plain
 // Special one-off pieces (the sign wall, ASB awning, gym lettering…) live in
 // landmarks.js.
@@ -41,7 +41,7 @@ function edges(poly) {
   }
   return out;
 }
-export { edges as wallEdges };
+export { edges as wallEdges, onWall, courses, slats, rim, bar, glassIn, deepDoor, LIT, DARK, RC };
 
 // ── where one building meets another ──
 // A kit spaces its windows evenly along a wall, and knows nothing about what stands against it. While a kit is
@@ -347,13 +347,6 @@ const KITS = {
       else windowAt(W, e, t, 2.0, 2.0, 1.2);
     }
   },
-  s(W, b, e) {
-    if (e.len < 4) return;
-    for (const { i, t } of bays(e.len, 4.0, 1.2)) {
-      if (i % 4 === 3) doorAt(W, e, t, 1.0, 2.2, C.doorTan);
-      else windowAt(W, e, t, 2.0, 2.4, 1.4);
-    }
-  },
   theatre(W, b, e) {
     // mostly blank walls; brick wainscot on the street and parking sides
     if (e.nz < -0.5 || e.nx < -0.5) onWall(W, e, e.len / 2, 1.5, 0.05, () => W.box('brick', 0, 0, 0, e.len, 3, 0.1, color('#ffffff')));
@@ -365,7 +358,7 @@ const KITS = {
 const WALL = {
   b: C.cream, r: color('#ece0c4'), caf: color('#efe6d0'), p: color('#efe5cf'), library: color('#efe5cf'),
   admin: color('#efe8d6'), gym: color('#eee6d3'), gymlobby: color('#eee6d3'), plain: color('#efe5cf'), mn: color('#f1efe7'),
-  yard: color('#efe6d0'), bentry: color('#e6dfce'), libblock: color('#ebe6da'), s: color('#f3f3ef'), theatre: color('#eef0ef'), 'theatre-lobby': color('#3d4e5a'),
+  yard: color('#efe6d0'), bentry: color('#e6dfce'), libblock: color('#ebe6da'), theatre: color('#eef0ef'), 'theatre-lobby': color('#3d4e5a'),
 };
 
 // ── Building R ──
@@ -1343,9 +1336,10 @@ export function buildBuildings(W) {
     DEEP = false;
     const wall = WALL[b.style] || C.cream;
     const roofY = b.h - 0.5;
-    if (b.style !== 'portable') addPoly(b.poly, b.style === 'theatre-lobby' ? b.h : roofY, b.h + 0.1);   // solid, and its roof can be climbed onto
+    if (b.style === 'science') addPoly(b.poly, b.id === 'S-hall' ? undefined : b.id === 'S' ? b.h - 0.6 : b.h, b.id === 'S-hall' ? undefined : b.h + 0.1);
+    else if (b.style !== 'portable') addPoly(b.poly, b.style === 'theatre-lobby' ? b.h : roofY, b.h + 0.1);   // solid, and its roof can be climbed onto
     if (b.style === 'theatre-lobby') { KIT = b; lobbyGlass(W, b); KIT = null; continue; }
-    if (b.style === 'portable') continue;           // portables.js
+    if (b.style === 'portable' || b.style === 'science') continue;           // portables.js, science.js
     WM = { library: 'panel', libblock: 'panel', r: 'panel', bentry: 'panel', caf: 'plaster', admin: 'plaster', yard: 'plaster' }[b.style] || 'stucco';
     DEEP = b.style === 'b' || b.style === 'r' || b.style === 'bentry';
     W.prism(WM, b.poly, 0, roofY, wall, { top: true, topMat: 'roof', topCol: C.roof });
@@ -1353,7 +1347,6 @@ export function buildBuildings(W) {
     // hidden, and its coping would overlap the neighbour's and flicker
     parapet(W, b.poly, b.h, wall, undefined, undefined, (e) => BUILDINGS.some((o) => o !== b && o.h >= b.h - 0.01 && sharesEdge(e, o)));
     if (b.gable) gable(W, b, roofY);
-    else if (b.barrel) barrels(W, b, roofY);
     else if (b.style !== 'r' && b.style !== 'yard' && b.style !== 'bentry') rooftop(W, b, R, roofY);
     const kit = KITS[b.style] || KITS.plain;
     KIT = b; for (const e of edges(b.poly)) kit(W, b, e, R); KIT = null;
@@ -1404,49 +1397,6 @@ function gable(W, b, y) {
   // gable ends
   W.tris('stucco', [[x0, y, z0], [xm, top, z0], [x1, y, z0]], [[0, 0, -1], [0, 0, -1], [0, 0, -1]], null, WALL.theatre);
   W.tris('stucco', [[x1, y, z1], [xm, top, z1], [x0, y, z1]], [[0, 0, 1], [0, 0, 1], [0, 0, 1]], null, WALL.theatre);
-}
-
-// The science building's curved metal barrel roofs, with a strip of clerestory under each.
-function barrels(W, b, y) {
-  const xs = b.poly.map((p) => p[0]), zs = b.poly.map((p) => p[1]);
-  const x0 = Math.min(...xs) + 0.8, x1 = Math.max(...xs) - 0.8, z0 = Math.min(...zs) + 0.8, z1 = Math.max(...zs) - 0.8;
-  const alongX = b.barrel === 'x';
-  const span = alongX ? z1 - z0 : x1 - x0, len = alongX ? x1 - x0 : z1 - z0;
-  const w = Math.min(6.5, span * 0.6), rise = 1.4, base = y + 0.9, seg = 10;
-  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-  W.with(cx, 0, cz, alongX ? 0 : Math.PI / 2, () => {
-    // clerestory box under the vault
-    W.box('stucco', 0, y + 0.45, 0, len, 0.9, w, WALL.s);
-    windowRow(W, len, y + 0.45, w / 2 + 0.01);
-    windowRow(W, len, y + 0.45, -(w / 2 + 0.01), true);
-    for (let i = 0; i < seg; i++) {
-      const a0 = Math.PI * (i / seg), a1 = Math.PI * ((i + 1) / seg);
-      const p = (a) => [-(w / 2) * Math.cos(a), base + rise * Math.sin(a)];
-      const [z_0, y_0] = p(a0), [z_1, y_1] = p(a1);
-      W.quad('metal', [-len / 2 - 0.3, y_0, z_0], [-len / 2 - 0.3, y_1, z_1], [len / 2 + 0.3, y_1, z_1], [len / 2 + 0.3, y_0, z_0], C.metalRoof,
-        [[0, 0], [0, 1], [len, 1], [len, 0]]);
-    }
-    // end caps
-    for (const s of [-1, 1]) {
-      const pos = [], nor = [];
-      for (let i = 0; i < seg; i++) {
-        const a0 = Math.PI * (i / seg), a1 = Math.PI * ((i + 1) / seg);
-        const q = (a) => [s * (len / 2 + 0.3), base + rise * Math.sin(a), -(w / 2) * Math.cos(a)];
-        const tri = s > 0 ? [[s * (len / 2 + 0.3), base, 0], q(a0), q(a1)] : [[s * (len / 2 + 0.3), base, 0], q(a1), q(a0)];
-        pos.push(...tri); nor.push([s, 0, 0], [s, 0, 0], [s, 0, 0]);
-      }
-      W.tris('flat', pos, nor, null, C.metalRoof);
-    }
-  });
-}
-
-function windowRow(W, len, y, z, back = false) {
-  const n = Math.floor(len / 2.2);
-  for (let i = 0; i < n; i++) {
-    const x = -len / 2 + 1.1 + i * 2.2;
-    const d = back ? -1 : 1;
-    W.quad('glass', [x - 0.9 * d, y - 0.3, z], [x + 0.9 * d, y - 0.3, z], [x + 0.9 * d, y + 0.3, z], [x - 0.9 * d, y + 0.3, z], pane(), 'auto');
-  }
 }
 
 // The theatre lobby: a dark glass box with a curved flat canopy reaching toward Monroe.

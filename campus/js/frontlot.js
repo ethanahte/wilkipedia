@@ -39,7 +39,7 @@ function arrow(W, x, z, rot, col) { shape(W, x, z, rot, [[-0.09, 1.3], [0.09, 1.
 
 // ── curbs ──
 // A rounded lip of concrete along a line, cast in lengths; `paint` colours it.
-function curb(W, pts, paint = null) {
+export function curb(W, pts, paint = null) {
   for (let i = 0; i + 1 < pts.length; i++) {
     const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 3)), rot = -Math.atan2(z1 - z0, x1 - x0);
     for (let k = 0; k < n; k++) {
@@ -54,7 +54,7 @@ function curb(W, pts, paint = null) {
     }
   }
 }
-const arc = (x, z, r, a0, a1, n = 6) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [x + Math.cos(a) * r, z + Math.sin(a) * r]; });
+export const arc = (x, z, r, a0, a1, n = 6) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [x + Math.cos(a) * r, z + Math.sin(a) * r]; });
 
 // ── the carports ──
 function carport(W, x0, z0, x1, z1) {

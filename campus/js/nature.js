@@ -228,15 +228,15 @@ function bough(W, r, from, a, L, { rise = 0.12, dip = 0.3, th = 0.08, col, deep,
 }
 
 // Tall conifer (the pines and redwoods along the edges of campus): drooping boughs of needles, all the way up.
-export function conifer(W, x, z, R, { h = 16, y = 0 } = {}) {
+export function conifer(W, x, z, R, { h = 16, y = 0, bare = 0.14, bark = G.barkDark } = {}) {      // bare: how much of the trunk has no boughs
   BARK = 'pine';
   const col = pick(G.dark, R).clone().multiplyScalar(1.7), r = own(x, z), deep = darker(col, 0.5), rt = 0.34 * Math.min(1.3, h / 14);
-  tube(W, [[x, y - 0.1, z], [x + (r() - 0.5) * 0.25, y + h * 0.35, z + (r() - 0.5) * 0.25], [x + (r() - 0.5) * 0.2, y + h * 0.7, z + (r() - 0.5) * 0.2], [x, y + h, z]], (t) => rt * (1 - t * 0.94) + 0.01, G.barkDark, { seg: 9, rings: 18, lobe: rootLobe(r, 6, 0.7, 0.05) });
+  tube(W, [[x, y - 0.1, z], [x + (r() - 0.5) * 0.25, y + h * 0.35, z + (r() - 0.5) * 0.25], [x + (r() - 0.5) * 0.2, y + h * 0.7, z + (r() - 0.5) * 0.2], [x, y + h, z]], (t) => rt * (1 - t * 0.94) + 0.01, bark, { seg: 9, rings: 18, lobe: rootLobe(r, 6, 0.7, 0.05) });
   // every bough starts at its own height, so they overlap into one ragged spire instead of a stack of rings
   const N = 58, axis = [x, y + h * 0.4, z];
   for (let i = 0; i < N; i++) {
     const t = Math.pow(i / N, 0.86), L = ((1 - t) * h * 0.19 + 0.45) * (0.72 + r() * 0.5);
-    bough(W, r, [x, y + h * (0.14 + t * 0.82), z], i * 2.4 + (r() - 0.5) * 0.7, L, { rise: 0.05, dip: 0.34, th: 0.02 + L * 0.013, col, deep, size: 0.75 + L * 0.13, dense: 0.62, axis });
+    bough(W, r, [x, y + h * (bare + t * (0.96 - bare)), z], i * 2.4 + (r() - 0.5) * 0.7, L, { rise: 0.05, dip: 0.34, th: 0.02 + L * 0.013, col, deep, size: 0.75 + L * 0.13, dense: 0.62, axis });
   }
   for (let k = 0; k < 5; k++) frond(W, [x, y + h * (0.93 + k * 0.012), z], [Math.cos(k * 1.3) * 0.35, 1, Math.sin(k * 1.3) * 0.35], 0.8, 0.5, 0, col, [0, 1, 0]);
   BARK = 'bark';

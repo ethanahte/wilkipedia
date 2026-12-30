@@ -19,6 +19,7 @@ import { makeTextures, makeMaterials, setAniso, setHardLight, SUN_VIEW, DAY as D
 import { buildGround } from './ground.js';
 import { buildBuildings } from './buildings.js';
 import { buildLandmarks } from './landmarks.js';
+import { buildScience } from './science.js';
 import { buildPortables } from './portables.js';
 import { buildQuad } from './quad.js';
 import { buildProps } from './props.js';
@@ -149,6 +150,7 @@ async function boot() {
   steps.push(['Raising the buildings', () => buildBuildings(W)]);
   const decals = new THREE.Group(); scene.add(decals);
   steps.push(['Hanging the signs', () => buildLandmarks(W, decals, fontFamily)]);
+  steps.push(['Opening the labs', () => buildScience(W, decals)]);
   steps.push(['Setting down the portables', () => buildPortables(W, decals)]);
   steps.push(['Planting the cedar', () => buildQuad(W, decals)]);
   steps.push([HERO ? 'Raising the island' : 'Filling in the neighbourhood', () => { buildProps(W, scene, quality, M); water = buildWater(scene); lawn = buildLawn(scene); island = HERO ? both(buildIsland(scene), buildSolidIsland(scene, M)) : null; }]);
